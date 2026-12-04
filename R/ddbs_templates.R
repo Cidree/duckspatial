@@ -651,3 +651,130 @@ template_new_column <- function(
   }
 
 }
+
+
+
+
+#' Template for spatial clustering window functions
+#'
+#' Adds a cluster id column computed with a DuckDB clustering window function
+#' (e.g. `ST_ClusterDBSCAN`, `ST_ClusterKMeans`). Rows are numbered first, the
+#' window is ordered by that number (so results are deterministic for the input
+#' order), and the output is returned in the input order.
+#'
+#' @template x
+#' @param by Character vector of columns to partition by, or `NULL`.
+#' @template new_column
+#' @template conn_null
+#' @template name
+#' @template mode
+#' @template overwrite
+#' @template quiet
+#' @param fun_sql A function taking the quoted geometry column name and
+#' returning the window function call without the `OVER` clause, e.g.
+#' `function(geom) glue::glue("ST_ClusterKMeans({geom}, 3)")`.
+#'
+#' @returns
+#' \itemize{
+#'   \item \code{mode = "duckspatial"} (default): A \code{duckspatial_df} with the new column.
+#'   \item \code{mode = "sf"}: An eagerly collected vector in R memory.
+#'   \item When \code{name} is provided: writes the table in the DuckDB connection and returns \code{TRUE} (invisibly).
+#' }
+#'
+#' @keywords internal
+#' @noRd
+template_cluster <- function(
+  x,
+  by = NULL,
+  new_column = "cluster_id",
+  conn = NULL,
+  name = NULL,
+  mode = NULL,
+  overwrite = FALSE,
+  quiet = FALSE,
+  fun_sql) {
+
+  # 0. Validate inputs
+  assert_xy(x, "x")
+  if (!is.null(by) && (!is.character(by) || length(by) == 0)) {
+    cli::cli_abort("{.arg by} must be a character vector of column names or {.code NULL}.")
+  }
+  assert_character_scalar(new_column, "new_column")
+  assert_name(name)
+  assert_name(mode, "mode")
+  assert_logic(overwrite, "overwrite")
+  assert_logic(quiet, "quiet")
+  assert_conn_x_name(conn, x, name)
+  assert_conn_character(conn, x)
+
+
+  # 1. Prepare inputs
+  x <- normalize_spatial_input(x, conn)
+
+  crs_x    <- ddbs_crs(x, conn)
+  sf_col_x <- attr(x, "sf_column")
+  mode     <- get_mode(mode, name)
+
+  resolve_conn <- resolve_spatial_connections(x, y = NULL, conn = conn, quiet = quiet)
+  target_conn  <- resolve_conn$conn
+  x            <- resolve_conn$x
+  on.exit(resolve_conn$cleanup(), add = TRUE)
+
+  x_list <- get_query_list(x, target_conn)
+  on.exit(x_list$cleanup(), add = TRUE)
+
+
+  # 2. Prepare the query
+  x_geom <- sf_col_x %||% get_geom_name(target_conn, x_list$query_name)
+  assert_geometry_column(x_geom, x_list)
+  if (!is.null(by)) assert_col_exists(target_conn, x_list$query_name, by, "x")
+
+  ## 2.1. Window clause: partition by `by`, ordered by the input row number,
+  ## so the clustering is deterministic for the input order
+  rn_col    <- sql_ident("__ddbs_rn__")
+  partition <- if (is.null(by)) "" else paste0("PARTITION BY ", paste0(sql_ident(by), collapse = ", "), " ")
+  cluster_expr <- glue::glue("({fun_sql(sql_ident(x_geom))} OVER ({partition}ORDER BY {rn_col}))::INTEGER")
+
+  ## 2.2. Number rows, compute the clusters, and restore the input order
+  src.query <- glue::glue("SELECT *, row_number() OVER () AS {rn_col} FROM {x_list$query_name}")
+
+  if (mode == "sf") {
+    base.query <- glue::glue("
+      SELECT {cluster_expr} AS {sql_ident(new_column)}
+      FROM ({src.query})
+      ORDER BY {rn_col};
+    ")
+  } else {
+    base.query <- glue::glue("
+      SELECT
+        * EXCLUDE ({sql_ident(x_geom)}, {rn_col}),
+        {cluster_expr} AS {sql_ident(new_column)},
+        {build_geom_query(sql_ident(x_geom), name, crs_x, mode)} AS {sql_ident(x_geom)}
+      FROM ({src.query})
+      ORDER BY {rn_col};
+    ")
+  }
+
+
+  # 3. Output
+  if (!is.null(name)) {
+    create_duckdb_table(
+      conn      = target_conn,
+      name      = name,
+      query     = base.query,
+      overwrite = overwrite,
+      quiet     = quiet
+    )
+  } else {
+    ddbs_handle_query(
+      query  = base.query,
+      conn   = target_conn,
+      mode   = mode,
+      crs    = crs_x,
+      x_geom = x_geom,
+      fun_group = 2,
+      units     = NULL
+    )
+  }
+
+}

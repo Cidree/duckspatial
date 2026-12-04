@@ -1,6 +1,14 @@
 
 # duckspatial 1.4.0
 
+## NEW FEATURES
+
+* `ddbs_cluster_dbscan()`: assigns a cluster id to each geometry using the DBSCAN algorithm, optionally within groups.
+
+* `ddbs_cluster_kmeans()`: assigns a cluster id to each geometry using the K-means algorithm, optionally within groups.
+
+# duckspatial 1.4.0
+
 * Updated the `duckdb` dependency to v2.0.0 See <https://r.duckdb.org/news/index.html#duckdb-200>.
 
 ## NEW FEATURES

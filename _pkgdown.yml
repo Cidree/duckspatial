@@ -207,6 +207,12 @@ reference:
   - ddbs_interpolate_aw
   - ddbs_join
 
+- title: Spatial Clustering
+  desc: Assign cluster ids to geometries
+  contents:
+  - ddbs_cluster_dbscan
+  - ddbs_cluster_kmeans
+
 - title: Geometry Construction
   desc: Create new geometries from scratch or from existing data
   contents:
