@@ -157,9 +157,17 @@
 
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="1.4.0" id="duckspatial-140">duckspatial 1.4.0<a class="anchor" aria-label="anchor" href="#duckspatial-140"></a></h2><p class="text-muted">CRAN release: 2026-11-16</p>
+<div class="section level3">
+<h3 id="new-features-1-4-0">NEW FEATURES<a class="anchor" aria-label="anchor" href="#new-features-1-4-0"></a></h3>
+<ul><li><p><code><a href="../reference/ddbs_cluster_funs.html">ddbs_cluster_dbscan()</a></code>: assigns a cluster id to each geometry using the DBSCAN algorithm, optionally within groups.</p></li>
+<li><p><code><a href="../reference/ddbs_cluster_funs.html">ddbs_cluster_kmeans()</a></code>: assigns a cluster id to each geometry using the K-means algorithm, optionally within groups.</p></li>
+</ul></div>
+</div>
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="1.4.0" id="duckspatial-140-1">duckspatial 1.4.0<a class="anchor" aria-label="anchor" href="#duckspatial-140-1"></a></h2><p class="text-muted">CRAN release: 2026-11-16</p>
 <ul><li>Updated the <code>duckdb</code> dependency to v2.0.0 See <a href="https://r.duckdb.org/news/index.html#duckdb-200" class="external-link uri">https://r.duckdb.org/news/index.html#duckdb-200</a>.</li>
 </ul><div class="section level3">
-<h3 id="new-features-1-4-0">NEW FEATURES<a class="anchor" aria-label="anchor" href="#new-features-1-4-0"></a></h3>
+<h3 id="new-features-1-4-0-1">NEW FEATURES<a class="anchor" aria-label="anchor" href="#new-features-1-4-0-1"></a></h3>
 <ul><li><p><code>duckspatial</code> defaults storage is now v2.0.0 (see <a href="https://duckdb.org/docs/2.0/internals/storage" class="external-link uri">https://duckdb.org/docs/2.0/internals/storage</a>).</p></li>
 <li><p><code><a href="../reference/ddbs_coverage_funs.html">ddbs_coverage_invalid_edges()</a></code>: returns the invalid edges in a polygonal coverage, which are edges that are not shared by two polygons (<a href="https://github.com/Cidree/duckspatial/issues/191" class="external-link">#191</a>).</p></li>
 <li><p><code><a href="../reference/ddbs_coverage_funs.html">ddbs_coverage_union()</a></code>: union all geometries in a polygonal coverage into a single geometry (<a href="https://github.com/Cidree/duckspatial/issues/191" class="external-link">#191</a>).</p></li>

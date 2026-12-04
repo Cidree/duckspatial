@@ -180,6 +180,14 @@ Combine or subset geometries based on spatial relationships
 - [`ddbs_join()`](https://cidree.github.io/duckspatial/reference/ddbs_join.md)
   : Perform a spatial join of two geometries
 
+## Spatial Clustering
+
+Assign cluster ids to geometries
+
+- [`ddbs_cluster_dbscan()`](https://cidree.github.io/duckspatial/reference/ddbs_cluster_funs.md)
+  [`ddbs_cluster_kmeans()`](https://cidree.github.io/duckspatial/reference/ddbs_cluster_funs.md)
+  : Spatial clustering
+
 ## Geometry Construction
 
 Create new geometries from scratch or from existing data

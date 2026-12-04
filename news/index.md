@@ -4,6 +4,20 @@
 
 CRAN release: 2026-11-16
 
+### NEW FEATURES
+
+- [`ddbs_cluster_dbscan()`](https://cidree.github.io/duckspatial/reference/ddbs_cluster_funs.md):
+  assigns a cluster id to each geometry using the DBSCAN algorithm,
+  optionally within groups.
+
+- [`ddbs_cluster_kmeans()`](https://cidree.github.io/duckspatial/reference/ddbs_cluster_funs.md):
+  assigns a cluster id to each geometry using the K-means algorithm,
+  optionally within groups.
+
+## duckspatial 1.4.0
+
+CRAN release: 2026-11-16
+
 - Updated the `duckdb` dependency to v2.0.0 See
   <https://r.duckdb.org/news/index.html#duckdb-200>.
 

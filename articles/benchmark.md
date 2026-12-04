@@ -11,13 +11,13 @@ release, and the results are stored in
 `vignettes/data/bench-results.csv`, which is what every number and
 figure in this document is generated from.
 
-Results shown here were produced on 2026-10-09 with:
+Results shown here were produced on 2026-12-04 with:
 
-- `duckspatial`: v1.2.1.9000
+- `duckspatial`: v1.4.0
 
-- `duckdb`: v1.5.6
+- `duckdb`: v2.0.1
 
-- `sf`: v1.1.3
+- `sf`: v1.1.4
 
 ### TL;DR
 
@@ -143,7 +143,7 @@ shown in [Figure 1](#fig-st-join).
 - Using 1 million points: {duckspatial} was about 37 times faster than
   {sf}, and allocated 16 times less memory.
 
-- Using 3 million points: {duckspatial} was about 27 times faster than
+- Using 3 million points: {duckspatial} was about 36 times faster than
   {sf}, and allocated 16 times less memory.
 
 Benchmark code - ddbs_join
@@ -192,10 +192,10 @@ In the current version of {duckspatial} we see an improvement in speed
 and memory usage in bigger datasets, as shown in
 [Figure 2](#fig-st-filter).
 
-- Using 1 million points: {duckspatial} was about 40 times faster than
+- Using 1 million points: {duckspatial} was about 25 times faster than
   {sf}, and allocated 4.9 times less memory.
 
-- Using 3 million points: {duckspatial} was about 31 times faster than
+- Using 3 million points: {duckspatial} was about 20 times faster than
   {sf}, and allocated 5.3 times less memory.
 
 Benchmark code - ddbs_filter
@@ -236,7 +236,7 @@ between those pairs of observations. In the case of `mode = 'sf'`, the
 result will be a sparse matrix. Note that {duckspatial} will use by
 default the best distance for the input CRS and geometry type.
 
-- Using 10,000 pairs of points: {duckspatial} was about 3.9 times faster
+- Using 10,000 pairs of points: {duckspatial} was about 4.1 times faster
   than {sf}, and allocated 141 times less memory.
 
 Benchmark code - ddbs_distance
@@ -279,10 +279,10 @@ In the current version of {duckspatial} we see an improvement in speed
 and memory usage in bigger datasets, as shown in
 [Figure 4](#fig-st-dissolve).
 
-- Using 1 million points: {duckspatial} was about 6 times faster than
+- Using 1 million points: {duckspatial} was about 6.3 times faster than
   {sf}, and allocated 9.5 times less memory.
 
-- Using 3 million points: {duckspatial} was about 4.5 times faster than
+- Using 3 million points: {duckspatial} was about 5.2 times faster than
   {sf}, and allocated 9.8 times less memory.
 
 Benchmark code - ddbs_union_agg
@@ -330,10 +330,10 @@ In the following example, we compare
 geometries share any point in common (their interiors or boundaries
 overlap in any way).
 
-- Using 1 million points: {duckspatial} was about 22 times faster than
+- Using 1 million points: {duckspatial} was about 21 times faster than
   {sf}, and allocated 2.9 times less memory.
 
-- Using 3 million points: {duckspatial} was about 28 times faster than
+- Using 3 million points: {duckspatial} was about 22 times faster than
   {sf}, and allocated 3.1 times less memory.
 
 Benchmark code - ddbs_intersects
