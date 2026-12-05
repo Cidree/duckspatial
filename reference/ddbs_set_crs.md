@@ -30,7 +30,8 @@ ddbs_set_crs(
 
   - A `tbl_lazy` from dbplyr
 
-  - A character string naming a table/view in `conn`
+  - A character string naming a table/view in `conn`, optionally
+    schema-qualified as `"schema.table"` or `c(schema, table)`
 
   Data is returned from this object.
 

@@ -195,7 +195,8 @@ each geometry is scaled relative to its own centroid.</p>
 <dd><p>Input spatial data. Can be:</p><ul><li><p>A <code>duckspatial_df</code> object (lazy spatial data frame via dbplyr)</p></li>
 <li><p>An <code>sf</code> object</p></li>
 <li><p>A <code>tbl_lazy</code> from dbplyr</p></li>
-<li><p>A character string naming a table/view in <code>conn</code></p></li>
+<li><p>A character string naming a table/view in <code>conn</code>, optionally
+schema-qualified as <code>"schema.table"</code> or <code>c(schema, table)</code></p></li>
 </ul><p>Data is returned from this object.</p></dd>
 
 
