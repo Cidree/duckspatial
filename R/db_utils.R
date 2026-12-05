@@ -30,7 +30,7 @@ ddbs_create_schema <- function(conn, name, quiet = FALSE) {
     # 1. Checks
     ## Check if connection is correct
     dbConnCheck(conn)
-    assert_name(name)
+    assert_name(name, allow_schema = FALSE)
     assert_logic(quiet, "quiet")
     ## Check if schema already exists
     namechar  <- DBI::dbQuoteString(conn,name)

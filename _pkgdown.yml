@@ -365,11 +365,21 @@ navbar:
     href: reference/index.html
   - text: Articles
     menu:
+    - text: "Core concepts"
+    - text: Reading and Writing Large Data
+      href: articles/io_large_data.html
+    - text: Using duckspatial with dplyr
+      href: articles/dplyr_integration.html
+    - text: "---"
     - text: "Workflows"
-    - text: Spatial Joins
+    - text: Geometry Processing and Measurements
+      href: articles/geometry_ops.html
+    - text: Spatial Joins, Filters and Predicates
       href: articles/spatial_joins.html
     - text: Areal-Weighted Interpolation
       href: articles/aw_interpolation.html
+    - text: Spatial Clustering
+      href: articles/clustering.html
     - text: "---"
     - text: "Performance"
     - text: Benchmarks

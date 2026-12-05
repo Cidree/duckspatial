@@ -101,7 +101,7 @@ describe("ddbs_generate_points()", {
     })
 
     it("requires name to be a single character string", {
-      expect_error(ddbs_generate_points(countries_ddbs, conn = conn_test, name = c('banana', 'banana')))
+      expect_error(ddbs_generate_points(countries_ddbs, conn = conn_test, name = c('banana', 'banana', 'banana')))
     })
   })
   

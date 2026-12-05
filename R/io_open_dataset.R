@@ -13,7 +13,8 @@
 #'   `.duckdb` files.
 #' @param layer Layer name or index to read (ST_Read). For DuckDB database
 #'   files, this is required and specifies the table name to read. Default is
-#'   NULL (first layer for ST_Read).
+#'   NULL (first layer for ST_Read, with a warning naming it when the file
+#'   has more than one layer).
 #' @param geom_col Name of the geometry column. Default is \code{NULL}, which attempts 
 #'   auto-detection.
 #' @param conn DuckDB connection to use. If NULL, uses the default connection.
@@ -258,33 +259,21 @@ ddbs_open_dataset <- function(path,
           }
       }
       
-      view_query <- create_temp_table(
-        name = view_name,
-        from = scan_query
-      )
+      view_from <- scan_query
       
   } else if (is_dedicated_shp) {      
       geom_col <- "geom" # Standard for ST_ReadSHP
       # Dedicated ST_ReadSHP path
       if (!is.null(shp_encoding)) {
-        view_query <- create_temp_table(
-            name = view_name,
-            from = glue::glue("ST_ReadSHP({ddbs_quote_sql_string(NULL, path)}, encoding := '{shp_encoding}')")
-        )
+        view_from <- glue::glue("ST_ReadSHP({ddbs_quote_sql_string(NULL, path)}, encoding := '{shp_encoding}')")
       } else {
-        view_query <- create_temp_table(
-            name = view_name,
-            from = glue::glue("ST_ReadSHP({ddbs_quote_sql_string(NULL, path)})")
-        )
+        view_from <- glue::glue("ST_ReadSHP({ddbs_quote_sql_string(NULL, path)})")
       }
 
   } else if (is_dedicated_osm) {
        # Dedicated ST_ReadOSM path
         geom_col <- NA_character_ # Signal no geometry
-        view_query <- create_temp_table(
-            name = view_name,
-            from = glue::glue("ST_ReadOSM({ddbs_quote_sql_string(NULL, path)})")
-        )
+        view_from <- glue::glue("ST_ReadOSM({ddbs_quote_sql_string(NULL, path)})")
 
   } else {
       # Standard ST_Read (GDAL)
@@ -336,6 +325,11 @@ ddbs_open_dataset <- function(path,
       }
       
       query_str <- glue::glue("ST_Read({ddbs_quote_sql_string(NULL, path)}{args_str})")
+
+      # Tell the user which layer is opened when the file has several
+      if (is.null(layer)) {
+          warn_default_layer(conn, path)
+      }
       
       if (is.null(geom_col)) {
          try_cols <- tryCatch({
@@ -375,12 +369,11 @@ ddbs_open_dataset <- function(path,
          }
       }
       
-      view_query <- create_temp_table(
-        name = view_name,
-        from = query_str
-      )
+      view_from <- query_str
 
   }
+
+  view_query <- create_temp_table(name = view_name, from = view_from)
 
   # -- EXECUTE VIEW CREATION --
   tryCatch({
@@ -443,7 +436,20 @@ ddbs_open_dataset <- function(path,
       path = path,
       fmt = if (is_likely_parquet) "parquet" else fmt
     )
-    
+
+    # Record the resolved CRS on the geometry column itself (e.g. ST_ReadSHP
+    # returns a bare GEOMETRY even when a .prj exists, and a `crs` override
+    # must replace the file's CRS), so that SQL-level consumers such as
+    # GeoParquet export see the same CRS as the R attribute
+    ddbs_set_view_geometry_crs(
+      conn = conn,
+      view_name = view_name,
+      view_from = view_from,
+      view_cols = view_cols,
+      geom_col = geom_col,
+      crs = crs
+    )
+
     # Return duckspatial if there's geometry col
     result <- new_duckspatial_df(
       duck_tbl, 
@@ -507,6 +513,52 @@ ddbs_describe_geometry_col <- function(desc, geom_col = NULL) {
   NULL
 }
 
+#' Set a CRS on the GEOMETRY column of an opened dataset view
+#'
+#' Recreates `view_name` with `ST_SetCRS()` applied to `geom_col` when the
+#' column's native CRS differs from `crs`. Non-GEOMETRY columns (WKB/BLOB) and
+#' CRS values DuckDB cannot represent are left untouched.
+#'
+#' @return Invisibly, `TRUE` if the view was recreated.
+#' @keywords internal
+#' @noRd
+ddbs_set_view_geometry_crs <- function(conn, view_name, view_from, view_cols,
+                                       geom_col, crs) {
+  if (is.null(crs) || is.na(crs) || is.null(view_cols)) {
+    return(invisible(FALSE))
+  }
+
+  col_type <- view_cols$column_type[view_cols$column_name == geom_col]
+  if (length(col_type) == 0 || !grepl("^GEOMETRY(\\(|$)", col_type[1], ignore.case = TRUE)) {
+    return(invisible(FALSE))
+  }
+
+  lit <- crs_to_duckdb_literal(crs)
+  if (identical(lit$kind, "none")) {
+    return(invisible(FALSE))
+  }
+
+  target_type <- duckdb_geometry_type(conn, crs)
+  if (identical(toupper(col_type[1]), toupper(target_type))) {
+    return(invisible(FALSE))
+  }
+
+  q_geom <- DBI::dbQuoteIdentifier(conn, geom_col)
+  q_crs <- ddbs_quote_sql_string(conn, lit$literal)
+  query <- glue::glue("
+    CREATE OR REPLACE TEMPORARY VIEW {view_name} AS
+    SELECT * REPLACE (ST_SetCRS({q_geom}, {q_crs}) AS {q_geom})
+    FROM {view_from};
+  ")
+
+  ok <- tryCatch({
+    DBI::dbExecute(conn, query)
+    TRUE
+  }, error = function(e) FALSE)
+
+  invisible(ok)
+}
+
 #' Resolve CRS for an opened DuckDB-backed dataset
 #'
 #' @keywords internal
@@ -563,4 +615,34 @@ ddbs_open_dataset_crs <- function(crs, conn, view_name, geom_col, path, fmt) {
 
   warning("CRS could not be auto-detected; returning NA CRS.", call. = FALSE)
   sf::st_crs(NA)
+}
+
+
+#' Warn when a multi-layer file is opened without choosing a layer
+#'
+#' `ST_Read()` opens the first layer when `layer` is not given. This warns
+#' with the layer that is opened and the available ones. Errors while reading
+#' the metadata are ignored (`ST_Read()` reports them later).
+#'
+#' @param conn DuckDB connection with the spatial extension loaded.
+#' @param path Path to the file.
+#' @noRd
+warn_default_layer <- function(conn, path) {
+  layers <- tryCatch({
+    meta <- DBI::dbGetQuery(
+      conn,
+      glue::glue("SELECT layers FROM ST_Read_Meta({ddbs_quote_sql_string(NULL, path)})")
+    )
+    meta$layers[[1]]$name
+  }, error = function(e) NULL)
+
+  if (length(layers) > 1) {
+    cli::cli_warn(c(
+      "{.path {basename(path)}} has {length(layers)} layers; opening the first one, {.val {layers[1]}}.",
+      "i" = "Available layers: {.val {layers}}.",
+      "i" = "Use the {.arg layer} argument to choose another one."
+    ), call = rlang::caller_env())
+  }
+
+  invisible(layers)
 }

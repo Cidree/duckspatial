@@ -139,7 +139,7 @@ describe("ddbs_make_polygon()", {
     })
 
     it("requires name to be single character string", {
-      expect_error(ddbs_make_polygon(ext_ring_ddbs, conn = conn_test, name = c("banana", "banana")))
+      expect_error(ddbs_make_polygon(ext_ring_ddbs, conn = conn_test, name = c("banana", "banana", "banana")))
     })
   })
 })
@@ -225,7 +225,7 @@ describe("ddbs_line_startpoint()", {
     })
 
     it("requires name to be single character string", {
-      expect_error(ddbs_line_startpoint(rivers_ddbs, conn = conn_test, name = c("banana", "banana")))
+      expect_error(ddbs_line_startpoint(rivers_ddbs, conn = conn_test, name = c("banana", "banana", "banana")))
     })
   })
 })
@@ -308,7 +308,7 @@ describe("ddbs_line_endpoint()", {
     })
 
     it("requires name to be single character string", {
-      expect_error(ddbs_line_endpoint(rivers_ddbs, conn = conn_test, name = c("banana", "banana")))
+      expect_error(ddbs_line_endpoint(rivers_ddbs, conn = conn_test, name = c("banana", "banana", "banana")))
     })
   })
 })
@@ -439,7 +439,7 @@ describe("ddbs_line_interpolate()", {
     })
 
     it("requires name to be single character string", {
-      expect_error(ddbs_line_interpolate(rivers_ddbs, conn = conn_test, name = c("banana", "banana")))
+      expect_error(ddbs_line_interpolate(rivers_ddbs, conn = conn_test, name = c("banana", "banana", "banana")))
     })
   })
 })
@@ -557,7 +557,7 @@ describe("ddbs_line_substring()", {
     })
 
     it("requires name to be single character string", {
-      expect_error(ddbs_line_substring(rivers_ddbs, conn = conn_test, name = c("banana", "banana")))
+      expect_error(ddbs_line_substring(rivers_ddbs, conn = conn_test, name = c("banana", "banana", "banana")))
     })
   })
 })
@@ -649,7 +649,7 @@ describe("ddbs_line_merge()", {
     })
 
     it("requires name to be single character string", {
-      expect_error(ddbs_line_merge(rivers_ddbs, conn = conn_test, name = c("banana", "banana")))
+      expect_error(ddbs_line_merge(rivers_ddbs, conn = conn_test, name = c("banana", "banana", "banana")))
     })
   })
 })
@@ -729,7 +729,7 @@ describe("ddbs_polygonize()", {
     })
 
     it("requires name to be single character string", {
-      expect_error(ddbs_polygonize(rivers_ddbs, conn = conn_test, name = c("banana", "banana")))
+      expect_error(ddbs_polygonize(rivers_ddbs, conn = conn_test, name = c("banana", "banana", "banana")))
     })
   })
 })
@@ -801,7 +801,7 @@ describe("ddbs_build_area()", {
     })
 
     it("requires name to be single character string", {
-      expect_error(ddbs_build_area(rivers_ddbs, conn = conn_test, name = c("banana", "banana")))
+      expect_error(ddbs_build_area(rivers_ddbs, conn = conn_test, name = c("banana", "banana", "banana")))
     })
   })
 })

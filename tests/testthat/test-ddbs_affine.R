@@ -142,7 +142,7 @@ describe("ddbs_rotate()", {
     })
 
     it("requires name to be single character string", {
-      expect_error(ddbs_rotate(argentina_ddbs, conn = conn_test, name = c("banana", "banana")))
+      expect_error(ddbs_rotate(argentina_ddbs, conn = conn_test, name = c("banana", "banana", "banana")))
     })
 
     it("validates required argument combinations", {
@@ -286,7 +286,7 @@ describe("ddbs_rotate_3d()", {
     })
 
     it("requires name to be single character string", {
-      expect_error(ddbs_rotate_3d(argentina_ddbs, conn = conn_test, name = c("banana", "banana")))
+      expect_error(ddbs_rotate_3d(argentina_ddbs, conn = conn_test, name = c("banana", "banana", "banana")))
     })
 
     it("validates units argument", {
@@ -435,7 +435,7 @@ describe("ddbs_shift()", {
     })
 
     it("requires name to be single character string", {
-      expect_error(ddbs_shift(argentina_ddbs, conn = conn_test, name = c("banana", "banana")))
+      expect_error(ddbs_shift(argentina_ddbs, conn = conn_test, name = c("banana", "banana", "banana")))
     })
   })
 })
@@ -571,7 +571,7 @@ describe("ddbs_flip()", {
     })
 
     it("requires name to be single character string", {
-      expect_error(ddbs_flip(argentina_ddbs, conn = conn_test, name = c("banana", "banana")))
+      expect_error(ddbs_flip(argentina_ddbs, conn = conn_test, name = c("banana", "banana", "banana")))
     })
   })
 })
@@ -705,7 +705,7 @@ describe("ddbs_scale()", {
     })
 
     it("requires name to be single character string", {
-      expect_error(ddbs_scale(argentina_ddbs, conn = conn_test, name = c("banana", "banana")))
+      expect_error(ddbs_scale(argentina_ddbs, conn = conn_test, name = c("banana", "banana", "banana")))
     })
   })
 })
@@ -839,7 +839,7 @@ describe("ddbs_shear()", {
     })
 
     it("requires name to be single character string", {
-      expect_error(ddbs_shear(argentina_ddbs, conn = conn_test, name = c("banana", "banana")))
+      expect_error(ddbs_shear(argentina_ddbs, conn = conn_test, name = c("banana", "banana", "banana")))
     })
   })
 })
@@ -1063,7 +1063,7 @@ describe("ddbs_affine()", {
     })
 
     it("requires name to be single character string", {
-      expect_error(ddbs_affine(argentina_ddbs, mat_identity_2d, conn = conn_test, name = c("banana", "banana")))
+      expect_error(ddbs_affine(argentina_ddbs, mat_identity_2d, conn = conn_test, name = c("banana", "banana", "banana")))
     })
   })
 })

@@ -390,3 +390,56 @@ describe("ddbs_write_table()", {
     expect_true(DBI::dbExistsTable(conn, "my-table"))
   })
 })
+
+
+# Schema-qualified `name` (#196) ----
+describe("schema-qualified `name`", {
+
+  it("assert_name() accepts table, schema.table and c(schema, table)", {
+    expect_no_error(duckspatial:::assert_name(NULL))
+    expect_no_error(duckspatial:::assert_name("tbl"))
+    expect_no_error(duckspatial:::assert_name("main.tbl"))
+    expect_no_error(duckspatial:::assert_name(c("main", "tbl")))
+  })
+
+  it("assert_name() rejects invalid values", {
+    expect_error(duckspatial:::assert_name(c("a", "b", "c")), "length-two")
+    expect_error(duckspatial:::assert_name(1))
+    expect_error(duckspatial:::assert_name(NA_character_))
+    expect_error(duckspatial:::assert_name(c("main", NA)))
+    expect_error(duckspatial:::assert_name(character(0)))
+  })
+
+  it("assert_name() keeps other arguments scalar", {
+    expect_error(duckspatial:::assert_name(c("a", "b"), "mode"), "single character")
+    expect_error(duckspatial:::assert_name(c("a", "b"), allow_schema = FALSE))
+  })
+
+  it("ddbs_create_schema() rejects a length-two name", {
+    conn <- ddbs_create_conn()
+    on.exit(ddbs_stop_conn(conn), add = TRUE)
+    expect_error(ddbs_create_schema(conn, c("a", "b")), "single character")
+  })
+
+  it("writes and reads tables with c(schema, table)", {
+    conn <- ddbs_create_conn()
+    on.exit(ddbs_stop_conn(conn), add = TRUE)
+    ddbs_create_schema(conn, "s1", quiet = TRUE)
+
+    expect_true(ddbs_write_table(conn, nc_sf, c("s1", "nc_w"), quiet = TRUE))
+    expect_true(ddbs_buffer(nc_sf, 1, conn = conn, name = c("s1", "nc_buf"), quiet = TRUE))
+
+    tbls <- DBI::dbGetQuery(
+      conn,
+      "SELECT table_name FROM information_schema.tables WHERE table_schema = 's1'"
+    )$table_name
+    expect_setequal(tbls, c("nc_w", "nc_buf"))
+
+    res <- ddbs_read_table(conn, c("s1", "nc_w"), quiet = TRUE)
+    expect_s3_class(res, "sf")
+    expect_equal(nrow(res), nrow(nc_sf))
+    expect_equal(sf::st_crs(res)$epsg, 4267L)
+
+    expect_message(ddbs_read_table(conn, c("s1", "nc_buf")), "s1.nc_buf")
+  })
+})

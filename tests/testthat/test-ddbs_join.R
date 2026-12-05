@@ -128,7 +128,7 @@ testthat::test_that("errors with incorrect input", {
     testthat::expect_error(tester(x = "999", conn = conn_test))
     testthat::expect_error(tester(y = "999", conn = conn_test))
 
-    testthat::expect_error(tester(conn = conn_test, name = c('banana', 'banana')))
+    testthat::expect_error(tester(conn = conn_test, name = c('banana', 'banana', 'banana')))
 
 
     })

@@ -26,14 +26,24 @@ assert_xy <- function(xy, ref = "x") { # nocov start
     }
 } # nocov end
 
-assert_name <- function(name = parent.frame()$name, ref = "name") { # nocov start
+assert_name <- function(name = parent.frame()$name,
+                        ref = "name",
+                        allow_schema = identical(ref, "name")) { # nocov start
 
-    if (!is.null(name) && (!is.character(name) || length(name) != 1)) {
-        cli::cli_abort(
-            "{.arg {ref}} must be a single character string or NULL.",
-            .frame = parent.frame()
-        )
+    if (is.null(name)) return(invisible(TRUE))
+
+    max_len <- if (isTRUE(allow_schema)) 2L else 1L
+    valid <- is.character(name) && length(name) %in% seq_len(max_len) && !anyNA(name)
+
+    if (!valid) {
+        msg <- if (isTRUE(allow_schema)) {
+            "{.arg {ref}} must be a character string (\"table\" or \"schema.table\"), a length-two character vector {.code c(schema, table)}, or NULL."
+        } else {
+            "{.arg {ref}} must be a single character string or NULL."
+        }
+        cli::cli_abort(msg, .frame = parent.frame())
     }
+    invisible(TRUE)
 } # nocov end
 
 assert_character_scalar <- function(arg, ref) { # nocov start

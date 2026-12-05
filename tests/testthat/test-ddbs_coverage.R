@@ -158,7 +158,7 @@ describe("ddbs_coverage_union()", {
     })
 
     it("requires name to be a single character string", {
-      expect_error(ddbs_coverage_union(grid_ddbs, conn = conn_test, name = c("a", "b")))
+      expect_error(ddbs_coverage_union(grid_ddbs, conn = conn_test, name = c("a", "b", "b")))
     })
 
     it("errors on unexpected arguments", {
@@ -292,7 +292,7 @@ describe("ddbs_coverage_invalid_edges()", {
     })
 
     it("requires name to be a single character string", {
-      expect_error(ddbs_coverage_invalid_edges(grid_ddbs, conn = conn_test, name = c("a", "b")))
+      expect_error(ddbs_coverage_invalid_edges(grid_ddbs, conn = conn_test, name = c("a", "b", "b")))
     })
 
     it("errors on unexpected arguments", {

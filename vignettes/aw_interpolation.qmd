@@ -37,11 +37,12 @@ This vignette demonstrates how to use `ddbs_interpolate_aw()` to perform areal-w
 
 `ddbs_interpolate_aw()` can be 9-30x faster than `sf::st_interpolate_aw` or [`areal::aw_interpolate`](https://chris-prener.github.io/areal/reference/aw_interpolate.html) (see benchmarks in [`{ducksf}`](https://www.ekotov.pro/ducksf/){target="_blank"} where prototype of `ddbs_interpolate_aw()` was originally developed).
 
-`duckspatial` handles these heavy geometric calculations efficiently using DuckDB. We will cover three scenarios:
+`duckspatial` handles these heavy geometric calculations efficiently using DuckDB. We will cover four scenarios:
 
 1.  **Extensive vs. Intensive**: Understanding the difference between mass-preserving counts and densities.
 2.  **Fast Output**: Returning a `tibble` (no geometry) for maximum speed.
-3.  **Database Mode**: Performing operations on persistent database tables.
+3.  **Geographic CRS**: Interpolating data in longitude/latitude with `join_crs`.
+4.  **Database Mode**: Performing operations on persistent database tables.
 
 ### Setup Data
 
@@ -69,6 +70,8 @@ grid <- st_make_grid(nc, n = c(10, 5)) |> st_as_sf()
 nc$source_id <- 1:nrow(nc)
 grid$target_id <- 1:nrow(grid)
 ```
+
+`ddbs_interpolate_aw()` accepts `sf` objects, `duckspatial_df` objects, or table names. In this vignette we pass `sf` objects and ask for an `sf` result with `mode = "sf"`; without it, the result would be a lazy `duckspatial_df`.
 
 ## 1) Extensive vs. Intensive Interpolation
 
@@ -102,14 +105,18 @@ sprintf("Original: %s | Interpolated: %s", orig_sum, round(new_sum, 1))
 ### Case B: Intensive Variables (Densities/Ratios)
 Variables like population density or infection rates are **spatially intensive**. If a source polygon is split, the density remains the same in both pieces. `duckspatial` handles this by calculating the area-weighted average.
 
+`BIR74` is a count, so we first derive an intensive variable from it: the birth density, in births per km².
+
 ```{r}
-# Interpolate 'BIR74' treating it as an intensive variable (e.g. density assumption)
+# Births per km2 (an intensive variable)
+nc$BIR74_DENS <- nc$BIR74 / as.numeric(st_area(nc) / 1e6)
+
 res_intensive <- ddbs_interpolate_aw(
   target = grid,
   source = nc,
   tid = "target_id",
   sid = "source_id",
-  intensive = "BIR74", # Treated as density here
+  intensive = "BIR74_DENS",
   weight = "sum",      # Standard behavior for intensive vars
   mode = "sf"
 )
@@ -117,15 +124,15 @@ res_intensive <- ddbs_interpolate_aw(
 
 ### Visual Comparison
 
-Notice the difference in patterns. Extensive interpolation accumulates values based on how much "stuff" falls into a grid cell, while intensive interpolation smoothes the values based on overlap.
+Notice the difference in patterns. Extensive interpolation accumulates values based on how much "stuff" falls into a grid cell, so cells that only partly cover the state get low counts. Intensive interpolation averages the densities of the counties that overlap each cell, weighted by the overlapping area.
 
 ```{r, fig.height=5, fig.width=7}
 # Combine for plotting
 plot_data <- res_extensive[, "BIR74"]
 names(plot_data)[1] <- "Extensive_Count"
-plot_data$Intensive_Value <- res_intensive$BIR74
+plot_data$Intensive_Density <- res_intensive$BIR74_DENS
 
-plot(plot_data[c("Extensive_Count", "Intensive_Value")], 
+plot(plot_data[c("Extensive_Count", "Intensive_Density")], 
      main = "Interpolation Methods Comparison",
      border = "grey90",
      key.pos = 4)
@@ -149,7 +156,30 @@ res_tbl <- ddbs_interpolate_aw(
 head(res_tbl)
 ```
 
-## 3) Database Mode: Large Data Workflows
+Alternatively, `ddbs_drop_geometry()` drops the geometry column but keeps the result lazy, inside DuckDB.
+
+## 3) Geographic CRS: `join_crs`
+
+Areas computed on longitude/latitude coordinates are not meaningful, so the source and target should be in a projected, equal-area CRS. If your data is in a geographic CRS, you don't need to reproject it yourself: `join_crs` reprojects both layers temporarily, only to compute the intersections and their areas. The result keeps the CRS of the target.
+
+```{r}
+nc_lonlat   <- st_transform(nc, 4326)
+grid_lonlat <- st_transform(grid, 4326)
+
+res_lonlat <- ddbs_interpolate_aw(
+  target = grid_lonlat,
+  source = nc_lonlat,
+  tid = "target_id",
+  sid = "source_id",
+  extensive = "BIR74",
+  weight = "total",
+  join_crs = 5070
+)
+
+res_lonlat
+```
+
+## 4) Database Mode: Large Data Workflows
 
 For datasets larger than memory, or for persistent pipelines, you can perform the interpolation directly inside the DuckDB database without pulling data into R until the end.
 
@@ -181,7 +211,7 @@ ddbs_interpolate_aw(
 )
 
 # Verify the table was created
-DBI::dbListTables(conn)
+ddbs_list_tables(conn)
 ```
 
 We can now query this table or read it back later.
@@ -193,24 +223,7 @@ final_sf <- ddbs_read_table(conn, "nc_grid_births")
 head(final_sf)
 ```
 
-If we only wanted the database table, without the geometry, we could do:
-
-```{r}
-ddbs_interpolate_aw(
-  conn = conn,
-  target = "grid_table",
-  source = "nc_table",
-  tid = "target_id",
-  sid = "source_id",
-  extensive = "BIR74",
-  weight = "total",
-  name = "nc_grid_births", # <--- Writes to DB
-  overwrite = TRUE,
-  mode = "tibble"
-)
-```
-
-And preview this table directly in the database:
+We can also open it lazily, to keep working on it inside DuckDB:
 
 ```{r}
 as_duckspatial_df("nc_grid_births", conn)
@@ -221,5 +234,5 @@ as_duckspatial_df("nc_grid_births", conn)
 Always close the connection when finished.
 
 ```{r}
-duckdb::dbDisconnect(conn)
+ddbs_stop_conn(conn)
 ```
