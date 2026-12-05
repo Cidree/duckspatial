@@ -1,5 +1,5 @@
 
-# duckspatial 1.4.0
+# development version
 
 ## NEW FEATURES
 

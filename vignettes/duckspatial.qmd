@@ -165,6 +165,52 @@ print(world_sf)
 plot(world_sf)
 ```
 
+## Mixing {duckspatial} and {dplyr}
+
+A `duckspatial_df` is also a lazy {dbplyr} table, so `ddbs_*()` functions and {dplyr} verbs can be chained in the same pipe. Everything is translated to SQL and runs inside DuckDB:
+
+```{r}
+countries_ddbs |>
+  filter(ISO3_CODE %in% c("ESP", "PRT", "FRA")) |>
+  ddbs_area() |>
+  mutate(area_km2 = area / 1e6) |>
+  select(NAME_ENGL, area_km2)
+```
+
+Several `ddbs_*()` functions are also available as DuckDB macros, so they can be used *inside* `mutate()` and `summarise()` on the geometry column (here called `geometry`):
+
+```{r}
+countries_ddbs |>
+  mutate(area_km2 = ddbs_area(geometry) / 1e6) |>
+  arrange(desc(area_km2)) |>
+  select(NAME_ENGL, area_km2) |>
+  head(5)
+```
+
+See `vignette("dplyr_integration")` for more details.
+
+## Choosing the output
+
+By default, {duckspatial} functions return a lazy `duckspatial_df`. If you prefer to get an `sf` object directly, use `mode = "sf"` in a single call, or set it globally with `ddbs_options()`:
+
+``` r
+# one call
+ddbs_union(countries_ddbs, mode = "sf")
+
+# all calls in the session
+ddbs_options(mode = "sf")
+```
+
+`ddbs_collect()` (and `collect()`) can also materialize the data in other formats with the `as` argument: `"sf"` (default), `"tibble"` (drops the geometry), `"raw"` (geometry as WKB) and `"geoarrow"`.
+
+If a lazy pipeline is long and you are going to reuse its result several times, `ddbs_compute()` executes it once and stores the result in a temporary DuckDB table. The result is still a `duckspatial_df`, but the next operations start from the stored table instead of running the whole pipeline again:
+
+``` r
+countries_valid <- countries_ddbs |>
+  ddbs_make_valid() |>
+  ddbs_compute()
+```
+
 # Working in a database
 
 So far we have been using the default, temporary DuckDB connection that {duckspatial} manages for us. For some use cases you may want to manage the connection yourself, most commonly when you need a **persistent database** that survives the R session.
@@ -189,6 +235,13 @@ conn <- ddbs_create_conn(
   threads         = 2,
   memory_limit_gb = 8
 )
+```
+
+The resources of an existing connection, including the default one, can be changed with `ddbs_set_resources()`, and `ddbs_sitrep()` prints a summary of the current options and of the default connection:
+
+``` r
+ddbs_set_resources(ddbs_default_conn(), threads = 4, memory_limit_gb = 4)
+ddbs_sitrep()
 ```
 
 Under the hood, `ddbs_create_conn()` is equivalent to:
@@ -276,21 +329,9 @@ ddbs_stop_conn(conn)
 
 You can easily reopen a saved DuckDB database and lazily "register" the spatial tables using either `ddbs_open_dataset()` directly on the file, or `as_duckspatial_df()` if you are manually managing connections.
 
-**A Note on CRS Persistence:** By default, `duckspatial` ensures that CRS metadata is preserved when saving tables to persistent DuckDB files. It achieves this using two complementary strategies:
+**A note on CRS persistence:** {duckspatial} keeps the CRS of the tables you write to a DuckDB database file. With DuckDB storage version v1.5.0 or later (the default is `"v2.0.0"`, set by `duckdb_storage_version` in `ddbs_create_conn()` and `ddbs_write_dataset()`), the CRS is stored natively in the `GEOMETRY` column type. With older storage versions, {duckspatial} stores it as a JSON comment on the geometry column instead. Other tools (QGIS, GDAL, other DuckDB clients) read the native CRS, but not that comment.
 
-1. **Native Spatial Storage** (`duckdb_storage_version = "v1.5.0"`): When using DuckDB 1.5.0+ (the default mode in both `ddbs_create_conn()` and `ddbs_write_dataset()`), CRS information is stored directly within the database catalog.
-2. **Legacy Compatibility** (`duckdb_storage_version = "v1.0.0"`): For older DuckDB versions or legacy storage modes, `duckspatial` embeds the CRS as a specialized JSON comment on the geometry column.
-
-For more information on DuckDB storage versions and compatibility guarantees, see the official [DuckDB Storage documentation](https://duckdb.org/docs/internals/storage).
-
-::: {.callout-note}
-### Technical Note on Interoperability
-The **Legacy Compatibility** strategy is a `duckspatial`-specific convention. Because DuckDB does not natively support CRS metadata in older storage versions, we "hijack" the column comment field to store this information. 
-
-While this ensures consistent behavior within `duckspatial`, **other spatial software (like QGIS, GDAL, or other DuckDB clients) will not recognize this metadata.** If you need to share your DuckDB files with other tools while preserving CRS, we strongly recommend using the **Native Spatial Storage** (default) or exporting to **GeoParquet**.
-:::
-
-This means that in most cases, you **do not** need to provide a `crs` argument when reopening a table:
+So, in most cases, you **do not** need to provide a `crs` argument when reopening a table:
 
 ```r
 # CRS is automatically detected in most cases
@@ -298,7 +339,19 @@ reopened_world <- ddbs_open_dataset("my_database.duckdb", layer = "world")
 ```
 
 Manual CRS input is typically only required if:
+
 * The original data lacked CRS information entirely.
-* You are reading a DuckDB file created by another tool that does not follow these persistence conventions.
+* You are reading a DuckDB file created by another tool that does not follow these conventions.
+
+See `vignette("io_large_data")` for more details on storage versions and file formats.
 
 **Recommendation:** While DuckDB storage is now robust for spatial metadata, **saving your data to GeoParquet files (`.parquet`) via `ddbs_write_dataset()`** remains an excellent choice for interoperability, as GeoParquet is a standardized format designed specifically for durable spatial data storage.
+
+# Where next
+
+* `vignette("io_large_data")`: reading and writing large files, GeoParquet, and out-of-memory workflows.
+* `vignette("dplyr_integration")`: using {dplyr} verbs and {duckspatial} macros together.
+* `vignette("geometry_ops")`: geometry processing and measurements, with their {sf} equivalents.
+* `vignette("spatial_joins")`: spatial joins, filters and predicates.
+* `vignette("aw_interpolation")`: areal-weighted interpolation.
+* `vignette("clustering")`: clustering geometries with DBSCAN and K-means.

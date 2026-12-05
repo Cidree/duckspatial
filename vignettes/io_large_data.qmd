@@ -1,0 +1,244 @@
+---
+title: "Reading and writing large spatial data"
+date: "`r Sys.Date()`"
+vignette: >
+  %\VignetteIndexEntry{Reading and writing large spatial data}
+  %\VignetteEngine{quarto::html}
+  %\VignetteEncoding{UTF-8}
+execute:
+  eval: !expr identical(tolower(Sys.getenv("NOT_CRAN")), "true")
+knitr:
+  opts_chunk:
+    collapse: true
+    comment: "#>"
+    out.width: "100%"
+---
+
+```{r}
+#| include: false
+
+# Limit threads to avoid a CRAN NOTE
+Sys.setenv(OMP_THREAD_LIMIT = 2)
+
+# Quarto spawns a new R subprocess during R CMD build and may not pick up
+# R_LIBS set by the build process; propagate it manually.
+local({
+  r_libs <- Sys.getenv("R_LIBS")
+  if (nzchar(r_libs)) {
+    paths <- unlist(strsplit(r_libs, .Platform$path.sep))
+    .libPaths(unique(c(paths, .libPaths())))
+  }
+})
+```
+
+{duckspatial} can process datasets that are larger than R's memory: files are read lazily by DuckDB, operations run inside DuckDB, and results can be written back to disk without passing through R. This vignette shows the typical workflow:
+
+1. Open a file lazily with `ddbs_open_dataset()`.
+2. Process it inside DuckDB with `ddbs_*()` functions and {dplyr} verbs.
+3. Write the result to a file with `ddbs_write_dataset()`, or to a DuckDB database with `ddbs_write_table()`.
+
+```{r}
+#| label: setup
+#| message: false
+#| warning: false
+library(duckspatial)
+library(dplyr)
+```
+
+We will write some files along the way; let's keep them in a temporary folder:
+
+```{r}
+out_dir <- file.path(tempdir(), "duckspatial-io")
+dir.create(out_dir, showWarnings = FALSE)
+```
+
+# Opening files
+
+`ddbs_open_dataset()` creates a `duckspatial_df` that points to a file, without reading it into R. It supports any vector format that GDAL can read (GeoPackage, Shapefile, GeoJSON, FlatGeobuf, ...), plus GeoParquet, which DuckDB reads natively:
+
+```{r}
+countries_ddbs <- ddbs_open_dataset(
+  system.file("spatial/countries.geojson", package = "duckspatial")
+)
+
+countries_ddbs
+```
+
+The CRS is detected from the file. If the file has no CRS, or a wrong one, use the `crs` argument. For files with several layers (e.g. a GeoPackage), choose one with `layer`. `ddbs_read_meta()` lists the layers and their properties without opening the data:
+
+```{r}
+meta <- ddbs_read_meta(
+  system.file("spatial/countries.geojson", package = "duckspatial")
+)
+
+meta$layers[[1]]
+```
+
+`ddbs_drivers()` lists the GDAL drivers available in DuckDB, and whether they can be used to read (`can_open`) and write (`can_create`) files:
+
+```{r}
+ddbs_drivers() |>
+  filter(short_name %in% c("GPKG", "ESRI Shapefile", "GeoJSON", "FlatGeobuf"))
+```
+
+## Remote files
+
+`ddbs_open_dataset()` can also read files from a URL or from cloud storage (e.g. `s3://`), using DuckDB's `httpfs` extension. With GeoParquet, DuckDB only downloads the parts of the file needed by the query, such as some columns, or the row groups that pass a filter:
+
+``` r
+buildings <- ddbs_open_dataset("https://example.com/buildings.parquet")
+```
+
+## Data already in R
+
+If the data is already in R as an `sf` object, `as_duckspatial_df()` copies it to DuckDB. From there, the workflow is the same:
+
+``` r
+countries_ddbs <- as_duckspatial_df(countries_sf)
+```
+
+# Processing lazily
+
+Every operation on a `duckspatial_df` runs inside DuckDB. Here we keep the European countries, compute their area in an equal-area projection, and add their centroids:
+
+```{r}
+europe_ddbs <- countries_ddbs |>
+  filter(ISO3_CODE %in% c(
+    "ESP", "PRT", "FRA", "ITA", "DEU", "POL", "SWE", "NOR", "FIN", "GBR"
+  )) |>
+  ddbs_transform("EPSG:3035") |>
+  ddbs_area(new_column = "area_m2") |>
+  mutate(area_km2 = area_m2 / 1e6) |>
+  select(NAME_ENGL, ISO3_CODE, area_km2)
+
+europe_ddbs
+```
+
+Nothing has been loaded into R so far: printing shows only the first rows.
+
+## Caching intermediate results
+
+Each `ddbs_*()` call stores its result in a temporary table, but the {dplyr} verbs (`filter()`, `mutate()`, ...) are only added to the query and run when the data is needed. If you reuse a result several times, `ddbs_compute()` runs the query once and stores the result in a temporary table:
+
+```{r}
+europe_ddbs <- ddbs_compute(europe_ddbs)
+```
+
+## Controlling resources
+
+By default, DuckDB uses all the cores of your machine and up to 80% of the RAM. When the data does not fit in that memory, DuckDB writes temporary data to disk. You can lower these limits for the default connection with `ddbs_set_resources()`:
+
+``` r
+ddbs_set_resources(ddbs_default_conn(), threads = 4, memory_limit_gb = 8)
+```
+
+`ddbs_get_resources()` returns the current limits, and `ddbs_sitrep()` prints a summary of the options and of the default connection:
+
+```{r}
+ddbs_sitrep()
+```
+
+# Writing files
+
+`ddbs_write_dataset()` writes a `duckspatial_df` (or an `sf` object) to a file. The format is guessed from the file extension. The data is written by DuckDB directly, without passing through R.
+
+## GeoParquet
+
+GeoParquet is the recommended format for large datasets: it is compressed, it stores the CRS, it is fast to read and write, and it can be read by most GIS software.
+
+```{r}
+europe_path <- file.path(out_dir, "europe.parquet")
+
+ddbs_write_dataset(europe_ddbs, europe_path, overwrite = TRUE)
+```
+
+Reading it back:
+
+```{r}
+ddbs_open_dataset(europe_path)
+```
+
+`parquet_compression` and `parquet_row_group_size` control the compression codec (e.g. `"zstd"`, `"snappy"`) and the number of rows per row group.
+
+## Partitioned datasets
+
+For very large datasets, it is common to split the data into several Parquet files, one folder per value of a column (*Hive partitioning*). Queries that filter by that column then only need to read the relevant files. With `ddbs_write_dataset()`, use the `partitioning` argument, or group the data with `group_by()`:
+
+```{r}
+points_ddbs <- ddbs_open_dataset(
+  system.file("spatial/points.gpkg", package = "duckspatial")
+)
+
+points_path <- file.path(out_dir, "points.parquet")
+
+points_ddbs |>
+  group_by(class) |>
+  ddbs_write_dataset(points_path, overwrite = TRUE)
+
+list.files(points_path, recursive = TRUE)
+```
+
+To open all the files together, use a glob pattern and `parquet_hive_partitioning = TRUE`, which adds the partitioning column back to the data:
+
+```{r}
+ddbs_open_dataset(
+  file.path(points_path, "**", "*.parquet"),
+  parquet_hive_partitioning = TRUE
+) |>
+  count(class)
+```
+
+## Other formats
+
+Any other format with a GDAL driver that can create files is also supported. For extensions that are not recognised, pass the driver name with `gdal_driver`:
+
+```{r}
+ddbs_write_dataset(
+  europe_ddbs,
+  file.path(out_dir, "europe.gpkg"),
+  overwrite = TRUE
+)
+```
+
+# Persistent DuckDB databases
+
+Instead of files, you can store the data in a DuckDB database file. This is convenient when you have several related tables, or when you want to run SQL queries on them later. Create a connection to a `.duckdb` file and write tables to it with `ddbs_write_table()`:
+
+```{r}
+db_path <- file.path(out_dir, "europe.duckdb")
+
+conn <- ddbs_create_conn(db_path)
+
+ddbs_write_table(conn, europe_ddbs, "europe", overwrite = TRUE)
+ddbs_write_table(conn, points_ddbs, "points", overwrite = TRUE)
+
+ddbs_list_tables(conn)
+
+ddbs_stop_conn(conn)
+```
+
+Both `europe_ddbs` and `points_ddbs` live in another connection (the default one), so {duckspatial} has to copy them to `conn`. `points_ddbs` is a view that reads a file, so its query is simply recreated in `conn` and the data never passes through R. `europe_ddbs`, however, is a temporary table that only exists in the default connection, so it is collected into R and then uploaded. For large data, avoid this round trip by working directly in the persistent connection: open the files with `ddbs_open_dataset(..., conn = conn)`, so that every intermediate table is created there.
+
+The database file can be reopened in another session with `ddbs_open_dataset()`, choosing the table with `layer`:
+
+```{r}
+ddbs_open_dataset(db_path, layer = "europe")
+```
+
+## CRS and storage versions
+
+The CRS of the tables is kept in the database file. How it is stored depends on the DuckDB storage version, set with the `duckdb_storage_version` argument of `ddbs_create_conn()` (default `"v2.0.0"`):
+
+* **v1.5.0 or later**: the CRS is stored natively in the `GEOMETRY` column type. Other software that reads DuckDB files (QGIS, GDAL, other DuckDB clients) will also read it.
+* **Older versions**: DuckDB cannot store the CRS, so {duckspatial} stores it as a comment on the geometry column. Only {duckspatial} reads this comment.
+
+Use an older storage version only if the file must be read by an older version of DuckDB. See the [DuckDB storage documentation](https://duckdb.org/docs/internals/storage) for the compatibility of each version.
+
+# Which format should I use?
+
+| Format | When to use it |
+|----|----|
+| GeoParquet | Large datasets, data you want to share, input for other tools. Fast and compressed. |
+| Partitioned GeoParquet | Very large datasets that are usually queried by one column (e.g. region, year). |
+| DuckDB database | Several related tables, intermediate results, SQL workflows. |
+| GeoPackage / Shapefile / GeoJSON | Small datasets, or when the receiving software requires them. |

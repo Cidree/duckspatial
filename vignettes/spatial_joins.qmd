@@ -1,10 +1,10 @@
 ---
-title: "Spatial joins"
+title: "Spatial joins, filters and predicates"
 date: "`r Sys.Date()`"
 code-annotations: hover
 urlcolor: blue
 vignette: >
-  %\VignetteIndexEntry{Spatial joins}
+  %\VignetteIndexEntry{Spatial joins, filters and predicates}
   %\VignetteEngine{quarto::html}
   %\VignetteEncoding{UTF-8}
 execute:
@@ -15,7 +15,7 @@ knitr:
     comment: "#>"
     out.width: "100%"
 ---
-  
+
 ```{r}
 #| include: false
 
@@ -33,26 +33,30 @@ local({
 })
 ```
 
-This vignette shows how to use `ddbs_join()` to perform fast spatial join 
-operations on large data sets with three different approaches:
+This vignette shows how to combine two spatial datasets based on the spatial relationship between their geometries. {duckspatial} provides three related functions:
 
-1 **In-memory**: pass `sf` objects and get an `sf` result (DuckDB runs under the hood, no persistent DataBase).
-2. **Connected**: pass table names stored in an existing DuckDB connection and get an `sf` result.
-3. **Write-to-DB**: same as (2), but write the result to a new DuckDB table.
+| Function | Equivalent in {sf} | What it returns |
+|----|----|----|
+| `ddbs_join()` | `sf::st_join()` | The rows of `x`, with the attributes of the matching rows of `y` |
+| `ddbs_filter()` | `sf::st_filter()` | The rows of `x` that match at least one row of `y` |
+| `ddbs_predicate()` | `sf::st_intersects()`, `sf::st_within()`, ... | The pairs of matching rows (sparse list or dense matrix) |
 
-Let's see a few examples. First, let's load a few libraries and our sample data:
+All three run inside DuckDB and accept the same inputs: `duckspatial_df` objects, `sf` objects, or names of tables stored in a DuckDB connection.
+
+# Setup
 
 ```{r}
+#| label: setup
 #| message: false
 #| warning: false
 library(duckspatial)
+library(dplyr)
 library(sf)
 
 # polygons
-countries_sf  <- sf::st_read(
-    system.file("spatial/countries.geojson",  package = "duckspatial"),
-    quiet = TRUE
-    )
+countries_ddbs <- ddbs_open_dataset(
+  system.file("spatial/countries.geojson", package = "duckspatial")
+)
 
 # random points
 set.seed(42)
@@ -62,108 +66,174 @@ points_sf <- data.frame(
   x  = runif(n, min = -180, max = 180),
   y  = runif(n, min =  -90, max =  90)
 ) |>
-  sf::st_as_sf(coords = c("x","y"), crs = 4326)
-
+  st_as_sf(coords = c("x", "y"), crs = 4326)
 ```
 
-# 1) In-memory: pass `sf`, return `sf`
+# Spatial join
 
-The simplest way to perform fast spatial join. You simply pass two `sf` objects,
-and `ddbs_join()` spins up a temporary DuckDB, runs the join, and returns an `sf.`
+`ddbs_join()` adds to each geometry of `x` the attributes of the geometries of `y` that satisfy a spatial predicate (`join`, `"intersects"` by default). Here we find in which country each point falls:
 
-- **When to use:** quick analysis, prototyping, or when you don’t need to persist 
-intermediate tables.
-
-```{r, message=FALSE}
-out_sf1 <- ddbs_join(
+```{r}
+points_countries <- ddbs_join(
   x    = points_sf,
-  y    = countries_sf,
+  y    = countries_ddbs,
   join = "within"
 )
 
-# quick peek
-# mapview(out_sf1, zcol="NAME_ENGL")
-
+points_countries
 ```
 
-# 2) Connected: pass table names in DuckDB, return `sf`
-
-In the second and third approaches, we make use of a connection to an existing 
-DuckDB database. So let's create a fresh DuckDB connection using the `ddbs_create_conn()` function, which automatically install and load DuckDB spatial extension to the connection.
+Note that `x` is an `sf` object and `y` a `duckspatial_df`: you can mix both. The output is a lazy `duckspatial_df`, so we can keep working on it inside DuckDB. For example, counting how many points fall in each country:
 
 ```{r}
-# create a fresh DuckDB connection
-conn <- duckspatial::ddbs_create_conn()
-
+points_countries |>
+  count(NAME_ENGL, sort = TRUE) |>
+  head()
 ```
-Now, in this second approach you need first to write your layers to DuckDB, and 
-perform the spatial join by referencing their table names. Like this:
 
-```{r, message=FALSE}
-# write data to DuckDB
-ddbs_write_table(conn, points_sf,   "points",    overwrite = TRUE)
-ddbs_write_table(conn, countries_sf, "countries", overwrite = TRUE)
+Points that fall in the ocean are not in the result, because `ddbs_join()` performs an inner join.
 
-# spatial join inside DuckDB; result returned as sf
-out_sf2 <- ddbs_join(
-  conn,
+## Getting an `sf` object
+
+To get the result as an `sf` object, collect it with `ddbs_collect()` or use `mode = "sf"`:
+
+```{r}
+points_countries_sf <- ddbs_join(
+  x    = points_sf,
+  y    = countries_ddbs,
+  join = "within",
+  mode = "sf"
+)
+
+plot(points_countries_sf["NAME_ENGL"], pch = 20, cex = 0.3, key.pos = NULL)
+```
+
+## Spatial predicates
+
+The `join` argument accepts the following predicates. For two geometries `a` (from `x`) and `b` (from `y`):
+
+| `join` | Whether... |
+|----|----|
+| `"intersects"` | a intersects b |
+| `"intersects_extent"` | the bounding boxes of a and b intersect |
+| `"contains"` | a contains b |
+| `"contains_properly"` | a contains b, and b does not touch the boundary of a |
+| `"within"` | a is within b |
+| `"within_properly"` | a is within b, and does not touch the boundary of b |
+| `"covers"` | a covers b |
+| `"covered_by"` | a is covered by b |
+| `"overlaps"` | a overlaps b |
+| `"touches"` | a touches b |
+| `"crosses"` | a crosses b |
+| `"equals"` | a is equal to b |
+| `"disjoint"` | a and b do not share any point |
+| `"dwithin"` | a is within `distance` of b |
+
+The `"dwithin"` predicate needs a `distance`. Its units are metres for geographic CRSs (lon/lat), and the units of the CRS for projected CRSs. Note that on a geographic CRS it only supports `POINT` geometries. For example, to find the pairs of points that are within 50 km of each other:
+
+```{r}
+ddbs_join(
+  x        = points_sf,
+  y        = points_sf,
+  join     = "dwithin",
+  distance = 50000
+) |>
+  filter(id != id_1)
+```
+
+Since both tables have a column called `id`, the column of `y` is renamed to `id_1`.
+
+# Spatial filter
+
+When you only need to keep the geometries of `x` that match `y`, without adding the attributes of `y`, use `ddbs_filter()`. Here we keep the points that fall in South America:
+
+```{r}
+south_america <- countries_ddbs |>
+  filter(ISO3_CODE %in% c(
+    "ARG", "BOL", "BRA", "CHL", "COL", "ECU",
+    "GUY", "PRY", "PER", "SUR", "URY", "VEN"
+  ))
+
+points_sa <- ddbs_filter(
+  x         = points_sf,
+  y         = south_america,
+  predicate = "intersects"
+)
+
+points_sa
+```
+
+Unlike a join, a point is returned only once even if it matches several geometries of `y`.
+
+# Spatial predicates
+
+`ddbs_predicate()` returns which pairs of geometries satisfy a predicate, like `sf::st_intersects()` and friends. By default it returns a lazy table with the pairs of row indices (`id_x`, `id_y`):
+
+```{r}
+ddbs_predicate(
+  x         = points_sf,
+  y         = countries_ddbs,
+  predicate = "within"
+)
+```
+
+With `mode = "sf"` it returns the same output as {sf}: a sparse list (`sparse = TRUE`, the default), or a logical matrix (`sparse = FALSE`). The `id_x` and `id_y` arguments use a column as names:
+
+```{r}
+ddbs_predicate(
+  x         = points_sf[1:5, ],
+  y         = countries_ddbs,
+  predicate = "within",
+  id_x      = "id",
+  id_y      = "NAME_ENGL",
+  mode      = "sf"
+)
+```
+
+There are also shortcuts for each predicate, such as `ddbs_intersects()`, `ddbs_within()` or `ddbs_is_within_distance()` (see `?ddbs_predicate`).
+
+# Working with database tables
+
+All the functions above also work with tables stored in a DuckDB connection: pass the table names to `x` and `y`, and the connection to `conn`. This is useful when you work with a persistent database, or with data that does not fit in memory.
+
+```{r}
+#| message: false
+conn <- ddbs_create_conn()
+
+ddbs_write_table(conn, points_sf, "points")
+ddbs_write_table(conn, countries_ddbs, "countries")
+
+ddbs_join(
   x    = "points",
   y    = "countries",
-  join = "within"
+  join = "within",
+  conn = conn
 )
 ```
-- **When to use:** iterative workflows, larger-than-memory data, or when you’ll run multiple queries on the same tables.
 
-
-# 3) Write-to-DB: create a new table with the join result
-
-The output of approaches 1 and 2 is an `sf` object loaded to your memory. In this 
-third approach, `ddbs_join()` writes a new table in the DuckDB database. You 
-simply need to the `name` of the new table.
-
-```{r, message=FALSE}
-ddbs_join(
-    conn = conn,
-    x = "points",
-    y = "countries",
-    join = "within",
-    name = "points_in_countries",
-    overwrite = TRUE
-)
-
-# use the result in SQL (or read back as sf later)
-# DBI::dbReadTable(conn, "points_in_countries") |>
-#     sf::st_as_sf(wkt = 'geometry') |> 
-#     head()
-
-```
-- **When to use:** iterative workflows, larger-than-memory data, or when you’ll run multiple queries on the same tables.
-
-
-# Spatial Join Predicates:
-
-A spatial predicate is really just a function that evaluates some spatial 
-relation between two geometries and returns true or false, e.g., “does a contain 
-b” or “is a within distance x of b”. The `join` argument accepts the spatial 
-predicates:
-
-- `"ST_Intersects"`: Whether a intersects b
-- `"ST_Contains"`: Whether a contains b
-- `"ST_ContainsProperly"`: Whether a contains b without b touching a's boundary
-- `"ST_Within"`: Whether a is within b
-- `"ST_Overlaps"`: Whether a overlaps b
-- `"ST_Touches"`: Whether a touches b
-- `"ST_Equals"`: Whether a is equal to b
-- `"ST_Crosses"`: Whether a crosses b
-- `"ST_Covers"`: Whether a covers b
-- `"ST_CoveredBy"`: Whether a is covered by b
-- `"ST_DWithin"`: x)	Whether a is within distance x of b
-
-
-# Clean up
-
-Don’t forget to disconnect from the database.
+With the `name` argument, the result is written to a new table in the database instead of being returned:
 
 ```{r}
-duckdb::dbDisconnect(conn)
+ddbs_join(
+  x    = "points",
+  y    = "countries",
+  join = "within",
+  conn = conn,
+  name = "points_in_countries"
+)
+
+ddbs_list_tables(conn)
+```
+
+The table can be read back as `sf` later:
+
+```{r}
+ddbs_read_table(conn, "points_in_countries") |>
+  head()
+```
+
+When you are done, close the connection:
+
+```{r}
+ddbs_stop_conn(conn)
 ```
