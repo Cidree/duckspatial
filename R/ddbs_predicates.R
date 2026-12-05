@@ -345,19 +345,7 @@ ddbs_predicate <- function(
     
     ## Write the result to `name` if provided; otherwise, create a temporary
     ## table and return a pointer to it
-    if (!is.null(name)) {
-      return(create_duckdb_table(
-        conn      = target_conn,
-        name      = name,
-        query     = base.query,
-        overwrite = overwrite,
-        quiet     = quiet
-      ))
-    }
-
-    view_name <- ddbs_temp_table_name()
-    DBI::dbExecute(target_conn, glue::glue("CREATE TEMP TABLE {view_name} AS {base.query}"))
-    result <- dplyr::tbl(target_conn, view_name)
+    result <- write_or_temp_table(target_conn, base.query, name, overwrite, quiet)
     
   }
 

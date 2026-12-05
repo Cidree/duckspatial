@@ -743,6 +743,30 @@ describe("ddbs_distance()", {
       expect_s3_class(spheroid_res, "tbl_duckdb_connection")
     })
 
+    it("writes the result to `name` and returns TRUE invisibly (#202)", {
+      conn <- ddbs_create_conn()
+      on.exit(ddbs_stop_conn(conn), add = TRUE)
+      ddbs_create_schema(conn, "s1", quiet = TRUE)
+
+      ref <- ddbs_distance(points_sample_sf, points_sample_sf) |> collect()
+
+      expect_invisible(
+        res <- ddbs_distance(points_sample_sf, points_sample_sf, conn = conn,
+                             name = "dist", quiet = TRUE)
+      )
+      expect_true(res)
+      out <- DBI::dbGetQuery(conn, "SELECT * FROM dist ORDER BY id_y, id_x")
+      expect_equal(out, as.data.frame(dplyr::arrange(ref, id_y, id_x)), ignore_attr = TRUE)
+
+      expect_error(ddbs_distance(points_sample_sf, points_sample_sf, conn = conn,
+                                 name = "dist", quiet = TRUE))
+      expect_message(ddbs_distance(points_sample_sf, points_sample_sf, conn = conn,
+                                   name = "dist", overwrite = TRUE))
+      expect_true(ddbs_distance(points_sample_sf, points_sample_sf, conn = conn,
+                                name = c("s1", "dist"), quiet = TRUE))
+      expect_equal(DBI::dbGetQuery(conn, "SELECT count(*) AS n FROM s1.dist")$n, nrow(ref))
+    })
+
   })
 
   
@@ -1223,6 +1247,25 @@ describe("ddbs_azimuth()", {
       output_sf   <- ddbs_azimuth(origin_sf, dirs_sf, mode = "sf")
       output_conn <- ddbs_azimuth("azimuth_origin", "azimuth_dirs", conn = conn_test, mode = "sf")
       expect_equal(output_sf, output_conn)
+    })
+
+    it("writes the result to `name` and returns TRUE invisibly (#202)", {
+      conn <- ddbs_create_conn()
+      on.exit(ddbs_stop_conn(conn), add = TRUE)
+      ddbs_create_schema(conn, "s1", quiet = TRUE)
+
+      expect_invisible(
+        res <- ddbs_azimuth(origin_sf, dirs_sf, conn = conn, name = "az", quiet = TRUE)
+      )
+      expect_true(res)
+      out <- DBI::dbGetQuery(conn, "SELECT * FROM az ORDER BY id_y")
+      expect_equal(names(out), c("id_x", "id_y", "azimuth"))
+      expect_equal(out$azimuth, c(0, pi / 2, pi, 3 * pi / 2), tolerance = 1e-6)
+
+      expect_error(ddbs_azimuth(origin_sf, dirs_sf, conn = conn, name = "az", quiet = TRUE))
+      expect_message(ddbs_azimuth(origin_sf, dirs_sf, conn = conn, name = "az", overwrite = TRUE))
+      expect_true(ddbs_azimuth(origin_sf, dirs_sf, conn = conn, name = c("s1", "az"), quiet = TRUE))
+      expect_equal(DBI::dbGetQuery(conn, "SELECT count(*) AS n FROM s1.az")$n, 4)
     })
   })
 

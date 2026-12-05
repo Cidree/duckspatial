@@ -1421,6 +1421,37 @@ create_duckdb_table <- function(
 
 
 
+#' Write a non-spatial query result to `name`, or to a temporary table
+#'
+#' Used by functions that return a plain lazy table (e.g. predicates,
+#' distances). When `name` is provided the result is written with
+#' `create_duckdb_table()` and `TRUE` is returned invisibly; otherwise a
+#' temporary table is created and a lazy `tbl` pointing to it is returned.
+#'
+#' @param conn DuckDB connection
+#' @param query SELECT query (without CREATE)
+#' @param name NULL, table name, "schema.table" or c(schema, table)
+#' @param overwrite,quiet logical
+#'
+#' @keywords internal
+#' @noRd
+write_or_temp_table <- function(conn, query, name, overwrite, quiet) { # nocov start
+  if (!is.null(name)) {
+    return(create_duckdb_table(
+      conn      = conn,
+      name      = name,
+      query     = query,
+      overwrite = overwrite,
+      quiet     = quiet
+    ))
+  }
+  view_name <- ddbs_temp_table_name()
+  DBI::dbExecute(conn, glue::glue("CREATE TEMP TABLE {view_name} AS {query}"))
+  dplyr::tbl(conn, view_name)
+} # nocov end
+
+
+
 
 #' Helper to create a the predicate clause for a spatial join/filter
 #' 
