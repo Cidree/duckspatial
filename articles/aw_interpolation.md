@@ -18,13 +18,15 @@ prototype of
 was originally developed).
 
 `duckspatial` handles these heavy geometric calculations efficiently
-using DuckDB. We will cover three scenarios:
+using DuckDB. We will cover four scenarios:
 
 1.  **Extensive vs. Intensive**: Understanding the difference between
     mass-preserving counts and densities.
 2.  **Fast Output**: Returning a `tibble` (no geometry) for maximum
     speed.
-3.  **Database Mode**: Performing operations on persistent database
+3.  **Geographic CRS**: Interpolating data in longitude/latitude with
+    `join_crs`.
+4.  **Database Mode**: Performing operations on persistent database
     tables.
 
 ### Setup Data
@@ -54,6 +56,11 @@ nc$source_id <- 1:nrow(nc)
 grid$target_id <- 1:nrow(grid)
 ```
 
+[`ddbs_interpolate_aw()`](https://cidree.github.io/duckspatial/reference/ddbs_interpolate_aw.md)
+accepts `sf` objects, `duckspatial_df` objects, or table names. In this
+vignette we pass `sf` objects and ask for an `sf` result with
+`mode = "sf"`; without it, the result would be a lazy `duckspatial_df`.
+
 ## 1) Extensive vs. Intensive Interpolation
 
 Areal interpolation works differently depending on the nature of the
@@ -79,7 +86,7 @@ res_extensive <- ddbs_interpolate_aw(
   mode = "sf"
 )
 #> duckdb keeps downloaded extensions and secrets in a temporary directory:
-#> ℹ /tmp/RtmpxE6PqG/duckdb
+#> ℹ /tmp/RtmpkVD8VL/duckdb
 #> This is removed when the R session ends.
 #> • Extensions are re-downloaded each session.
 #> • Secrets are lost.
@@ -107,15 +114,20 @@ intensive**. If a source polygon is split, the density remains the same
 in both pieces. `duckspatial` handles this by calculating the
 area-weighted average.
 
+`BIR74` is a count, so we first derive an intensive variable from it:
+the birth density, in births per km².
+
 ``` r
 
-# Interpolate 'BIR74' treating it as an intensive variable (e.g. density assumption)
+# Births per km2 (an intensive variable)
+nc$BIR74_DENS <- nc$BIR74 / as.numeric(st_area(nc) / 1e6)
+
 res_intensive <- ddbs_interpolate_aw(
   target = grid,
   source = nc,
   tid = "target_id",
   sid = "source_id",
-  intensive = "BIR74", # Treated as density here
+  intensive = "BIR74_DENS",
   weight = "sum",      # Standard behavior for intensive vars
   mode = "sf"
 )
@@ -124,17 +136,19 @@ res_intensive <- ddbs_interpolate_aw(
 ### Visual Comparison
 
 Notice the difference in patterns. Extensive interpolation accumulates
-values based on how much “stuff” falls into a grid cell, while intensive
-interpolation smoothes the values based on overlap.
+values based on how much “stuff” falls into a grid cell, so cells that
+only partly cover the state get low counts. Intensive interpolation
+averages the densities of the counties that overlap each cell, weighted
+by the overlapping area.
 
 ``` r
 
 # Combine for plotting
 plot_data <- res_extensive[, "BIR74"]
 names(plot_data)[1] <- "Extensive_Count"
-plot_data$Intensive_Value <- res_intensive$BIR74
+plot_data$Intensive_Density <- res_intensive$BIR74_DENS
 
-plot(plot_data[c("Extensive_Count", "Intensive_Value")], 
+plot(plot_data[c("Extensive_Count", "Intensive_Density")], 
      main = "Interpolation Methods Comparison",
      border = "grey90",
      key.pos = 4)
@@ -174,7 +188,60 @@ head(res_tbl)
 #> 6         6  753.
 ```
 
-## 3) Database Mode: Large Data Workflows
+Alternatively,
+[`ddbs_drop_geometry()`](https://cidree.github.io/duckspatial/reference/ddbs_drop_geometry.md)
+drops the geometry column but keeps the result lazy, inside DuckDB.
+
+## 3) Geographic CRS: `join_crs`
+
+Areas computed on longitude/latitude coordinates are not meaningful, so
+the source and target should be in a projected, equal-area CRS. If your
+data is in a geographic CRS, you don’t need to reproject it yourself:
+`join_crs` reprojects both layers temporarily, only to compute the
+intersections and their areas. The result keeps the CRS of the target.
+
+``` r
+
+nc_lonlat   <- st_transform(nc, 4326)
+grid_lonlat <- st_transform(grid, 4326)
+
+res_lonlat <- ddbs_interpolate_aw(
+  target = grid_lonlat,
+  source = nc_lonlat,
+  tid = "target_id",
+  sid = "source_id",
+  extensive = "BIR74",
+  weight = "total",
+  join_crs = 5070
+)
+
+res_lonlat
+#> # A duckspatial lazy spatial table
+#> # ● CRS: EPSG:4326 
+#> # ● Geometry column: x 
+#> # ● Geometry type: POLYGON 
+#> # ● Bounding box: xmin: -84.382 ymin: 33.457 xmax: -75.192 ymax: 37.636 
+#> # Data backed by DuckDB (dbplyr lazy evaluation)
+#> # Use ddbs_collect() or st_as_sf() to materialize to sf
+#> #
+#> # A query:  ?? x 3
+#> # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1020-azure:R 4.6.2/:memory:]
+#>    target_id x                                                             BIR74
+#>        <int> <wk_wkb>                                                      <dbl>
+#>  1         1 <POLYGON ((-84.38198 34.61287, -83.53281 34.52481, -83.43402… 1168.
+#>  2         2 <POLYGON ((-83.53281 34.52481, -82.68563 34.43058, -82.58031…  379.
+#>  3         3 <POLYGON ((-82.68563 34.43058, -81.84058 34.3302, -81.72877 …   NA 
+#>  4         4 <POLYGON ((-81.84058 34.3302, -80.99778 34.22368, -80.87953 …   NA 
+#>  5         5 <POLYGON ((-80.99778 34.22368, -80.15735 34.11105, -80.03272…   NA 
+#>  6         6 <POLYGON ((-80.15735 34.11105, -79.31942 33.99233, -79.18846…  753.
+#>  7         7 <POLYGON ((-79.31942 33.99233, -78.4841 33.86755, -78.34688 … 5731.
+#>  8         8 <POLYGON ((-78.4841 33.86755, -77.6515 33.73673, -77.50808 3… 8000.
+#>  9         9 <POLYGON ((-77.6515 33.73673, -76.82175 33.59991, -76.6722 3…   NA 
+#> 10        10 <POLYGON ((-76.82175 33.59991, -75.99495 33.45709, -75.83933…   NA 
+#> # ℹ more rows
+```
+
+## 4) Database Mode: Large Data Workflows
 
 For datasets larger than memory, or for persistent pipelines, you can
 perform the interpolation directly inside the DuckDB database without
@@ -188,7 +255,7 @@ tables.
 # Create connection
 conn <- ddbs_create_conn()
 #> duckdb keeps downloaded extensions and secrets in a temporary directory:
-#> ℹ /tmp/RtmpxE6PqG/duckdb
+#> ℹ /tmp/RtmpkVD8VL/duckdb
 #> This is removed when the R session ends.
 #> • Extensions are re-downloaded each session.
 #> • Secrets are lost.
@@ -227,8 +294,11 @@ ddbs_interpolate_aw(
 #> ✔ Query successful
 
 # Verify the table was created
-DBI::dbListTables(conn)
-#> [1] "grid_table"     "nc_grid_births" "nc_table"
+ddbs_list_tables(conn)
+#>   table_schema     table_name table_type
+#> 1         main     grid_table BASE TABLE
+#> 2         main nc_grid_births BASE TABLE
+#> 3         main       nc_table BASE TABLE
 ```
 
 We can now query this table or read it back later.
@@ -254,27 +324,7 @@ head(final_sf)
 #> 6         6  752.9156 POLYGON ((1443895 1348021, ...
 ```
 
-If we only wanted the database table, without the geometry, we could do:
-
-``` r
-
-ddbs_interpolate_aw(
-  conn = conn,
-  target = "grid_table",
-  source = "nc_table",
-  tid = "target_id",
-  sid = "source_id",
-  extensive = "BIR74",
-  weight = "total",
-  name = "nc_grid_births", # <--- Writes to DB
-  overwrite = TRUE,
-  mode = "tibble"
-)
-#> ℹ Table <nc_grid_births> dropped
-#> ✔ Query successful
-```
-
-And preview this table directly in the database:
+We can also open it lazily, to keep working on it inside DuckDB:
 
 ``` r
 
@@ -310,5 +360,5 @@ Always close the connection when finished.
 
 ``` r
 
-duckdb::dbDisconnect(conn)
+ddbs_stop_conn(conn)
 ```

@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta http-equiv="X-UA-Compatible" content="IE=edge">
 <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
-<title>Spatial joins • duckspatial</title>
+<title>Spatial joins, filters and predicates • duckspatial</title>
 <!-- favicons --><link rel="icon" type="image/png" sizes="96x96" href="../favicon-96x96.png">
 <link rel="icon" type="”image/svg+xml”" href="../favicon.svg">
 <link rel="apple-touch-icon" sizes="180x180" href="../apple-touch-icon.png">
@@ -18,7 +18,7 @@
 <link href="../deps/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet">
 <script src="../deps/headroom-0.11.0/headroom.min.js"></script><script src="../deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="../deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="../deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="../deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="../deps/search-1.0.0/fuse.min.js"></script><script src="../deps/search-1.0.0/mark.min.js"></script><script src="spatial_joins_files/libs/quarto-html/popper.min.js"></script><script src="spatial_joins_files/libs/quarto-html/tippy.umd.min.js"></script><link href="spatial_joins_files/libs/quarto-html/tippy.css" rel="stylesheet">
 <link href="spatial_joins_files/libs/quarto-html/light-border.css" rel="stylesheet">
-<!-- pkgdown --><script src="../pkgdown.js"></script><meta property="og:title" content="Spatial joins">
+<!-- pkgdown --><script src="../pkgdown.js"></script><meta property="og:title" content="Spatial joins, filters and predicates">
 <meta property="og:image" content="https://cidree.github.io/duckspatial/logo.png">
 <style>
 /* ── Navbar ─────────────────────────────────────────────────── */
@@ -137,7 +137,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">duckspatial</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.0.9000</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -152,9 +152,15 @@
 <li class="active nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles">
-<li><h6 class="dropdown-header" data-toc-skip>Workflows</h6></li>
-    <li><a class="dropdown-item" href="../articles/spatial_joins.html">Spatial Joins</a></li>
+<li><h6 class="dropdown-header" data-toc-skip>Core concepts</h6></li>
+    <li><a class="dropdown-item" href="../articles/io_large_data.html">Reading and Writing Large Data</a></li>
+    <li><a class="dropdown-item" href="../articles/dplyr_integration.html">Using duckspatial with dplyr</a></li>
+    <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Workflows</h6></li>
+    <li><a class="dropdown-item" href="../articles/geometry_ops.html">Geometry Processing and Measurements</a></li>
+    <li><a class="dropdown-item" href="../articles/spatial_joins.html">Spatial Joins, Filters and Predicates</a></li>
     <li><a class="dropdown-item" href="../articles/aw_interpolation.html">Areal-Weighted Interpolation</a></li>
+    <li><a class="dropdown-item" href="../articles/clustering.html">Spatial Clustering</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Performance</h6></li>
     <li><a class="dropdown-item" href="../articles/benchmark.html">Benchmarks</a></li>
@@ -183,10 +189,10 @@
 </nav><div class="container template-quarto">
 <div class="row">
   <main id="main" class="col-md-9"><div class="page-header">
-      <img src="../logo.png" class="logo" alt=""><h1>Spatial joins</h1>
+      <img src="../logo.png" class="logo" alt=""><h1>Spatial joins, filters and predicates</h1>
 
 
-      <p class="date">2026-12-04</p>
+      <p class="date">2026-12-05</p>
 
       <small class="dont-index">Source: <a href="https://github.com/Cidree/duckspatial/blob/main/vignettes/spatial_joins.qmd" class="external-link"><code>vignettes/spatial_joins.qmd</code></a></small>
       <div class="d-none name"><code></code></div>
@@ -197,19 +203,52 @@
 
 
 
-    <p>This vignette shows how to use <code><a href="../reference/ddbs_join.html">ddbs_join()</a></code> to perform fast spatial join operations on large data sets with three different approaches:</p>
-<p>1 <strong>In-memory</strong>: pass <code>sf</code> objects and get an <code>sf</code> result (DuckDB runs under the hood, no persistent DataBase). 2. <strong>Connected</strong>: pass table names stored in an existing DuckDB connection and get an <code>sf</code> result. 3. <strong>Write-to-DB</strong>: same as (2), but write the result to a new DuckDB table.</p>
-<p>Let’s see a few examples. First, let’s load a few libraries and our sample data:</p>
+    <p>This vignette shows how to combine two spatial datasets based on the spatial relationship between their geometries. {duckspatial} provides three related functions:</p>
+<table class="table caption-top">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead><tr class="header">
+<th>Function</th>
+<th>Equivalent in {sf}</th>
+<th>What it returns</th>
+</tr></thead>
+<tbody>
+<tr class="odd">
+<td><code><a href="../reference/ddbs_join.html">ddbs_join()</a></code></td>
+<td><code><a href="https://r-spatial.github.io/sf/reference/st_join.html" class="external-link">sf::st_join()</a></code></td>
+<td>The rows of <code>x</code>, with the attributes of the matching rows of <code>y</code>
+</td>
+</tr>
+<tr class="even">
+<td><code><a href="../reference/ddbs_filter.html">ddbs_filter()</a></code></td>
+<td><code><a href="https://r-spatial.github.io/sf/reference/st_join.html" class="external-link">sf::st_filter()</a></code></td>
+<td>The rows of <code>x</code> that match at least one row of <code>y</code>
+</td>
+</tr>
+<tr class="odd">
+<td><code><a href="../reference/ddbs_predicate.html">ddbs_predicate()</a></code></td>
+<td>
+<code><a href="https://r-spatial.github.io/sf/reference/geos_binary_pred.html" class="external-link">sf::st_intersects()</a></code>, <code><a href="https://r-spatial.github.io/sf/reference/geos_binary_pred.html" class="external-link">sf::st_within()</a></code>, …</td>
+<td>The pairs of matching rows (sparse list or dense matrix)</td>
+</tr>
+</tbody>
+</table>
+<p>All three run inside DuckDB and accept the same inputs: <code>duckspatial_df</code> objects, <code>sf</code> objects, or names of tables stored in a DuckDB connection.</p>
+<section class="section level2"><h2 id="setup">Setup<a class="anchor" aria-label="anchor" href="#setup"></a>
+</h2>
 <div class="cell">
 <div class="sourceCode cell-code" id="cb1"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://cidree.github.io/duckspatial/">duckspatial</a></span><span class="op">)</span></span>
+<span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://dplyr.tidyverse.org" class="external-link">dplyr</a></span><span class="op">)</span></span>
 <span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://r-spatial.github.io/sf/" class="external-link">sf</a></span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># polygons</span></span>
-<span><span class="va">countries_sf</span>  <span class="op">&lt;-</span> <span class="fu">sf</span><span class="fu">::</span><span class="fu"><a href="https://r-spatial.github.io/sf/reference/st_read.html" class="external-link">st_read</a></span><span class="op">(</span></span>
-<span>    <span class="fu"><a href="https://rdrr.io/r/base/system.file.html" class="external-link">system.file</a></span><span class="op">(</span><span class="st">"spatial/countries.geojson"</span>,  package <span class="op">=</span> <span class="st">"duckspatial"</span><span class="op">)</span>,</span>
-<span>    quiet <span class="op">=</span> <span class="cn">TRUE</span></span>
-<span>    <span class="op">)</span></span>
+<span><span class="va">countries_ddbs</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ddbs_open_dataset.html">ddbs_open_dataset</a></span><span class="op">(</span></span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/base/system.file.html" class="external-link">system.file</a></span><span class="op">(</span><span class="st">"spatial/countries.geojson"</span>, package <span class="op">=</span> <span class="st">"duckspatial"</span><span class="op">)</span></span>
+<span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># random points</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">42</span><span class="op">)</span></span>
@@ -219,116 +258,374 @@
 <span>  x  <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/stats/Uniform.html" class="external-link">runif</a></span><span class="op">(</span><span class="va">n</span>, min <span class="op">=</span> <span class="op">-</span><span class="fl">180</span>, max <span class="op">=</span> <span class="fl">180</span><span class="op">)</span>,</span>
 <span>  y  <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/stats/Uniform.html" class="external-link">runif</a></span><span class="op">(</span><span class="va">n</span>, min <span class="op">=</span>  <span class="op">-</span><span class="fl">90</span>, max <span class="op">=</span>  <span class="fl">90</span><span class="op">)</span></span>
 <span><span class="op">)</span> <span class="op">|&gt;</span></span>
-<span>  <span class="fu">sf</span><span class="fu">::</span><span class="fu"><a href="https://r-spatial.github.io/sf/reference/st_as_sf.html" class="external-link">st_as_sf</a></span><span class="op">(</span>coords <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"x"</span>,<span class="st">"y"</span><span class="op">)</span>, crs <span class="op">=</span> <span class="fl">4326</span><span class="op">)</span></span></code></pre></div>
+<span>  <span class="fu"><a href="https://r-spatial.github.io/sf/reference/st_as_sf.html" class="external-link">st_as_sf</a></span><span class="op">(</span>coords <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"x"</span>, <span class="st">"y"</span><span class="op">)</span>, crs <span class="op">=</span> <span class="fl">4326</span><span class="op">)</span></span></code></pre></div>
 </div>
-<section class="section level2"><h2 id="in-memory-pass-sf-return-sf">1) In-memory: pass <code>sf</code>, return <code>sf</code>
-<a class="anchor" aria-label="anchor" href="#in-memory-pass-sf-return-sf"></a>
+</section><section class="section level2"><h2 id="spatial-join">Spatial join<a class="anchor" aria-label="anchor" href="#spatial-join"></a>
 </h2>
-<p>The simplest way to perform fast spatial join. You simply pass two <code>sf</code> objects, and <code><a href="../reference/ddbs_join.html">ddbs_join()</a></code> spins up a temporary DuckDB, runs the join, and returns an <code>sf.</code></p>
-<ul>
-<li>
-<strong>When to use:</strong> quick analysis, prototyping, or when you don’t need to persist intermediate tables.</li>
-</ul>
+<p><code><a href="../reference/ddbs_join.html">ddbs_join()</a></code> adds to each geometry of <code>x</code> the attributes of the geometries of <code>y</code> that satisfy a spatial predicate (<code>join</code>, <code>"intersects"</code> by default). Here we find in which country each point falls:</p>
 <div class="cell">
 <div class="sourceCode cell-code" id="cb2"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">out_sf1</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ddbs_join.html">ddbs_join</a></span><span class="op">(</span></span>
+<code class="sourceCode R"><span><span class="va">points_countries</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ddbs_join.html">ddbs_join</a></span><span class="op">(</span></span>
 <span>  x    <span class="op">=</span> <span class="va">points_sf</span>,</span>
-<span>  y    <span class="op">=</span> <span class="va">countries_sf</span>,</span>
+<span>  y    <span class="op">=</span> <span class="va">countries_ddbs</span>,</span>
 <span>  join <span class="op">=</span> <span class="st">"within"</span></span>
 <span><span class="op">)</span></span>
 <span></span>
-<span><span class="co"># quick peek</span></span>
-<span><span class="co"># mapview(out_sf1, zcol="NAME_ENGL")</span></span></code></pre></div>
+<span><span class="va">points_countries</span></span>
+<span><span class="co">#&gt; # A duckspatial lazy spatial table</span></span>
+<span><span class="co">#&gt; # ● CRS: EPSG:4326 </span></span>
+<span><span class="co">#&gt; # ● Geometry column: geometry </span></span>
+<span><span class="co">#&gt; # ● Geometry type: POINT </span></span>
+<span><span class="co">#&gt; # ● Bounding box: xmin: -165.64 ymin: -85.069 xmax: 179.75 ymax: 82.525 </span></span>
+<span><span class="co">#&gt; # Data backed by DuckDB (dbplyr lazy evaluation)</span></span>
+<span><span class="co">#&gt; # Use ddbs_collect() or st_as_sf() to materialize to sf</span></span>
+<span><span class="co">#&gt; #</span></span>
+<span><span class="co">#&gt; # A query:  ?? x 9</span></span>
+<span><span class="co">#&gt; # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1020-azure:R 4.6.2/:memory:]</span></span>
+<span><span class="co">#&gt;       id geometry OGC_FID CNTR_ID NAME_ENGL ISO3_CODE CNTR_NAME FID   date      </span></span>
+<span><span class="co">#&gt;    &lt;int&gt; &lt;wk_wkb&gt;   &lt;dbl&gt; &lt;chr&gt;   &lt;chr&gt;     &lt;chr&gt;     &lt;chr&gt;     &lt;chr&gt; &lt;date&gt;    </span></span>
+<span><span class="co">#&gt;  1   708 &lt;POINT …       0 AR      Argentina ARG       Argentina AR    2021-01-01</span></span>
+<span><span class="co">#&gt;  2  3041 &lt;POINT …       0 AR      Argentina ARG       Argentina AR    2021-01-01</span></span>
+<span><span class="co">#&gt;  3  9309 &lt;POINT …       0 AR      Argentina ARG       Argentina AR    2021-01-01</span></span>
+<span><span class="co">#&gt;  4  2446 &lt;POINT …       0 AR      Argentina ARG       Argentina AR    2021-01-01</span></span>
+<span><span class="co">#&gt;  5  8456 &lt;POINT …       0 AR      Argentina ARG       Argentina AR    2021-01-01</span></span>
+<span><span class="co">#&gt;  6  2707 &lt;POINT …       0 AR      Argentina ARG       Argentina AR    2021-01-01</span></span>
+<span><span class="co">#&gt;  7  2830 &lt;POINT …       0 AR      Argentina ARG       Argentina AR    2021-01-01</span></span>
+<span><span class="co">#&gt;  8  7438 &lt;POINT …       0 AR      Argentina ARG       Argentina AR    2021-01-01</span></span>
+<span><span class="co">#&gt;  9  6245 &lt;POINT …       0 AR      Argentina ARG       Argentina AR    2021-01-01</span></span>
+<span><span class="co">#&gt; 10  6635 &lt;POINT …       0 AR      Argentina ARG       Argentina AR    2021-01-01</span></span>
+<span><span class="co">#&gt; # ℹ more rows</span></span></code></pre></div>
 </div>
-</section><section class="section level2"><h2 id="connected-pass-table-names-in-duckdb-return-sf">2) Connected: pass table names in DuckDB, return <code>sf</code>
-<a class="anchor" aria-label="anchor" href="#connected-pass-table-names-in-duckdb-return-sf"></a>
-</h2>
-<p>In the second and third approaches, we make use of a connection to an existing DuckDB database. So let’s create a fresh DuckDB connection using the <code><a href="../reference/ddbs_create_conn.html">ddbs_create_conn()</a></code> function, which automatically install and load DuckDB spatial extension to the connection.</p>
+<p>Note that <code>x</code> is an <code>sf</code> object and <code>y</code> a <code>duckspatial_df</code>: you can mix both. The output is a lazy <code>duckspatial_df</code>, so we can keep working on it inside DuckDB. For example, counting how many points fall in each country:</p>
 <div class="cell">
 <div class="sourceCode cell-code" id="cb3"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="co"># create a fresh DuckDB connection</span></span>
-<span><span class="va">conn</span> <span class="op">&lt;-</span> <span class="fu">duckspatial</span><span class="fu">::</span><span class="fu"><a href="../reference/ddbs_create_conn.html">ddbs_create_conn</a></span><span class="op">(</span><span class="op">)</span></span>
-<span><span class="co">#&gt; duckdb keeps downloaded extensions and secrets in a temporary directory:</span></span>
-<span><span class="co">#&gt; ℹ /tmp/RtmpM74zna/duckdb</span></span>
-<span><span class="co">#&gt; This is removed when the R session ends.</span></span>
-<span><span class="co">#&gt; • Extensions are re-downloaded each session.</span></span>
-<span><span class="co">#&gt; • Secrets are lost.</span></span>
-<span><span class="co">#&gt; ℹ Run duckdb(shared_home = TRUE) (or create ~/.duckdb) to keep them (suitable for most users).</span></span>
-<span><span class="co">#&gt; ℹ Run duckdb(shared_home = FALSE) to accept the temporary directory (and silence this message).</span></span>
-<span><span class="co">#&gt; ℹ See ?duckdb_storage for details and alternatives.</span></span></code></pre></div>
+<code class="sourceCode R"><span><span class="va">points_countries</span> <span class="op">|&gt;</span></span>
+<span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/count.html" class="external-link">count</a></span><span class="op">(</span><span class="va">NAME_ENGL</span>, sort <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span> <span class="op">|&gt;</span></span>
+<span>  <span class="fu"><a href="https://rspatial.github.io/terra/reference/headtail.html" class="external-link">head</a></span><span class="op">(</span><span class="op">)</span></span>
+<span><span class="co">#&gt; # A query:    ?? x 2</span></span>
+<span><span class="co">#&gt; # Database:   DuckDB 2.0.1 [unknown@Linux 7.0.0-1020-azure:R 4.6.2/:memory:]</span></span>
+<span><span class="co">#&gt; # Ordered by: desc(n)</span></span>
+<span><span class="co">#&gt;   NAME_ENGL              n</span></span>
+<span><span class="co">#&gt;   &lt;chr&gt;              &lt;dbl&gt;</span></span>
+<span><span class="co">#&gt; 1 Antarctica           662</span></span>
+<span><span class="co">#&gt; 2 Russian Federation   437</span></span>
+<span><span class="co">#&gt; 3 Canada               220</span></span>
+<span><span class="co">#&gt; 4 China                150</span></span>
+<span><span class="co">#&gt; 5 Australia            124</span></span>
+<span><span class="co">#&gt; 6 United States        111</span></span></code></pre></div>
 </div>
-<p>Now, in this second approach you need first to write your layers to DuckDB, and perform the spatial join by referencing their table names. Like this:</p>
+<p>Points that fall in the ocean are not in the result, because <code><a href="../reference/ddbs_join.html">ddbs_join()</a></code> performs an inner join.</p>
+<section class="level2"><h3 id="getting-an-sf-object">Getting an <code>sf</code> object<a class="anchor" aria-label="anchor" href="#getting-an-sf-object"></a>
+</h3>
+<p>To get the result as an <code>sf</code> object, collect it with <code><a href="../reference/ddbs_collect.html">ddbs_collect()</a></code> or use <code>mode = "sf"</code>:</p>
 <div class="cell">
 <div class="sourceCode cell-code" id="cb4"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="co"># write data to DuckDB</span></span>
-<span><span class="fu"><a href="../reference/ddbs_write_table.html">ddbs_write_table</a></span><span class="op">(</span><span class="va">conn</span>, <span class="va">points_sf</span>,   <span class="st">"points"</span>,    overwrite <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
-<span><span class="fu"><a href="../reference/ddbs_write_table.html">ddbs_write_table</a></span><span class="op">(</span><span class="va">conn</span>, <span class="va">countries_sf</span>, <span class="st">"countries"</span>, overwrite <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
+<code class="sourceCode R"><span><span class="va">points_countries_sf</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ddbs_join.html">ddbs_join</a></span><span class="op">(</span></span>
+<span>  x    <span class="op">=</span> <span class="va">points_sf</span>,</span>
+<span>  y    <span class="op">=</span> <span class="va">countries_ddbs</span>,</span>
+<span>  join <span class="op">=</span> <span class="st">"within"</span>,</span>
+<span>  mode <span class="op">=</span> <span class="st">"sf"</span></span>
+<span><span class="op">)</span></span>
 <span></span>
-<span><span class="co"># spatial join inside DuckDB; result returned as sf</span></span>
-<span><span class="va">out_sf2</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ddbs_join.html">ddbs_join</a></span><span class="op">(</span></span>
-<span>  <span class="va">conn</span>,</span>
-<span>  x    <span class="op">=</span> <span class="st">"points"</span>,</span>
-<span>  y    <span class="op">=</span> <span class="st">"countries"</span>,</span>
-<span>  join <span class="op">=</span> <span class="st">"within"</span></span>
-<span><span class="op">)</span></span></code></pre></div>
+<span><span class="fu"><a href="https://rspatial.github.io/terra/reference/plot.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">points_countries_sf</span><span class="op">[</span><span class="st">"NAME_ENGL"</span><span class="op">]</span>, pch <span class="op">=</span> <span class="fl">20</span>, cex <span class="op">=</span> <span class="fl">0.3</span>, key.pos <span class="op">=</span> <span class="cn">NULL</span><span class="op">)</span></span></code></pre></div>
+<div class="cell-output-display">
+<div>
+<figure><p><img src="spatial_joins_files/figure-html/unnamed-chunk-4-1.png" style="width:100.0%"></p>
+</figure>
 </div>
-<ul>
-<li>
-<strong>When to use:</strong> iterative workflows, larger-than-memory data, or when you’ll run multiple queries on the same tables.</li>
-</ul></section><section class="section level2"><h2 id="write-to-db-create-a-new-table-with-the-join-result">3) Write-to-DB: create a new table with the join result<a class="anchor" aria-label="anchor" href="#write-to-db-create-a-new-table-with-the-join-result"></a>
-</h2>
-<p>The output of approaches 1 and 2 is an <code>sf</code> object loaded to your memory. In this third approach, <code><a href="../reference/ddbs_join.html">ddbs_join()</a></code> writes a new table in the DuckDB database. You simply need to the <code>name</code> of the new table.</p>
+</div>
+</div>
+</section><section class="level2"><h3 id="spatial-predicates">Spatial predicates<a class="anchor" aria-label="anchor" href="#spatial-predicates"></a>
+</h3>
+<p>The <code>join</code> argument accepts the following predicates. For two geometries <code>a</code> (from <code>x</code>) and <code>b</code> (from <code>y</code>):</p>
+<table class="table caption-top">
+<colgroup>
+<col style="width: 50%">
+<col style="width: 50%">
+</colgroup>
+<thead><tr class="header">
+<th><code>join</code></th>
+<th>Whether…</th>
+</tr></thead>
+<tbody>
+<tr class="odd">
+<td><code>"intersects"</code></td>
+<td>a intersects b</td>
+</tr>
+<tr class="even">
+<td><code>"intersects_extent"</code></td>
+<td>the bounding boxes of a and b intersect</td>
+</tr>
+<tr class="odd">
+<td><code>"contains"</code></td>
+<td>a contains b</td>
+</tr>
+<tr class="even">
+<td><code>"contains_properly"</code></td>
+<td>a contains b, and b does not touch the boundary of a</td>
+</tr>
+<tr class="odd">
+<td><code>"within"</code></td>
+<td>a is within b</td>
+</tr>
+<tr class="even">
+<td><code>"within_properly"</code></td>
+<td>a is within b, and does not touch the boundary of b</td>
+</tr>
+<tr class="odd">
+<td><code>"covers"</code></td>
+<td>a covers b</td>
+</tr>
+<tr class="even">
+<td><code>"covered_by"</code></td>
+<td>a is covered by b</td>
+</tr>
+<tr class="odd">
+<td><code>"overlaps"</code></td>
+<td>a overlaps b</td>
+</tr>
+<tr class="even">
+<td><code>"touches"</code></td>
+<td>a touches b</td>
+</tr>
+<tr class="odd">
+<td><code>"crosses"</code></td>
+<td>a crosses b</td>
+</tr>
+<tr class="even">
+<td><code>"equals"</code></td>
+<td>a is equal to b</td>
+</tr>
+<tr class="odd">
+<td><code>"disjoint"</code></td>
+<td>a and b do not share any point</td>
+</tr>
+<tr class="even">
+<td><code>"dwithin"</code></td>
+<td>a is within <code>distance</code> of b</td>
+</tr>
+</tbody>
+</table>
+<p>The <code>"dwithin"</code> predicate needs a <code>distance</code>. Its units are metres for geographic CRSs (lon/lat), and the units of the CRS for projected CRSs. Note that on a geographic CRS it only supports <code>POINT</code> geometries. For example, to find the pairs of points that are within 50 km of each other:</p>
 <div class="cell">
 <div class="sourceCode cell-code" id="cb5"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/ddbs_join.html">ddbs_join</a></span><span class="op">(</span></span>
-<span>    conn <span class="op">=</span> <span class="va">conn</span>,</span>
-<span>    x <span class="op">=</span> <span class="st">"points"</span>,</span>
-<span>    y <span class="op">=</span> <span class="st">"countries"</span>,</span>
-<span>    join <span class="op">=</span> <span class="st">"within"</span>,</span>
-<span>    name <span class="op">=</span> <span class="st">"points_in_countries"</span>,</span>
-<span>    overwrite <span class="op">=</span> <span class="cn">TRUE</span></span>
-<span><span class="op">)</span></span>
-<span></span>
-<span><span class="co"># use the result in SQL (or read back as sf later)</span></span>
-<span><span class="co"># DBI::dbReadTable(conn, "points_in_countries") |&gt;</span></span>
-<span><span class="co">#     sf::st_as_sf(wkt = 'geometry') |&gt; </span></span>
-<span><span class="co">#     head()</span></span></code></pre></div>
+<span>  x        <span class="op">=</span> <span class="va">points_sf</span>,</span>
+<span>  y        <span class="op">=</span> <span class="va">points_sf</span>,</span>
+<span>  join     <span class="op">=</span> <span class="st">"dwithin"</span>,</span>
+<span>  distance <span class="op">=</span> <span class="fl">50000</span></span>
+<span><span class="op">)</span> <span class="op">|&gt;</span></span>
+<span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/filter.html" class="external-link">filter</a></span><span class="op">(</span><span class="va">id</span> <span class="op">!=</span> <span class="va">id_1</span><span class="op">)</span></span>
+<span><span class="co">#&gt; # A duckspatial lazy spatial table</span></span>
+<span><span class="co">#&gt; # ● CRS: EPSG:4326 </span></span>
+<span><span class="co">#&gt; # ● Geometry column: geometry </span></span>
+<span><span class="co">#&gt; # ● Geometry type: POINT </span></span>
+<span><span class="co">#&gt; # ● Bounding box: xmin: -179.75 ymin: -89.995 xmax: 179.94 ymax: 89.999 </span></span>
+<span><span class="co">#&gt; # Data backed by DuckDB (dbplyr lazy evaluation)</span></span>
+<span><span class="co">#&gt; # Use ddbs_collect() or st_as_sf() to materialize to sf</span></span>
+<span><span class="co">#&gt; #</span></span>
+<span><span class="co">#&gt; # A query:  ?? x 3</span></span>
+<span><span class="co">#&gt; # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1020-azure:R 4.6.2/:memory:]</span></span>
+<span><span class="co">#&gt;       id geometry                       id_1</span></span>
+<span><span class="co">#&gt;    &lt;int&gt; &lt;wk_wkb&gt;                      &lt;int&gt;</span></span>
+<span><span class="co">#&gt;  1   662 &lt;POINT (144.3866 -87.65362)&gt;     21</span></span>
+<span><span class="co">#&gt;  2   693 &lt;POINT (135.5165 -88.07146)&gt;     21</span></span>
+<span><span class="co">#&gt;  3   864 &lt;POINT (-105.0288 48.25659)&gt;     38</span></span>
+<span><span class="co">#&gt;  4  1949 &lt;POINT (170.4508 70.82482)&gt;      49</span></span>
+<span><span class="co">#&gt;  5  1831 &lt;POINT (-119.1035 -84.45309)&gt;    82</span></span>
+<span><span class="co">#&gt;  6   583 &lt;POINT (61.99783 88.09943)&gt;      91</span></span>
+<span><span class="co">#&gt;  7   423 &lt;POINT (172.5025 -88.43336)&gt;    105</span></span>
+<span><span class="co">#&gt;  8   557 &lt;POINT (149.9216 -88.58379)&gt;    105</span></span>
+<span><span class="co">#&gt;  9  1886 &lt;POINT (84.18431 -51.98433)&gt;    108</span></span>
+<span><span class="co">#&gt; 10  1512 &lt;POINT (-178.2881 -86.38619)&gt;   110</span></span>
+<span><span class="co">#&gt; # ℹ more rows</span></span></code></pre></div>
 </div>
-<ul>
-<li>
-<strong>When to use:</strong> iterative workflows, larger-than-memory data, or when you’ll run multiple queries on the same tables.</li>
-</ul></section><section class="section level2"><h2 id="spatial-join-predicates">Spatial Join Predicates:<a class="anchor" aria-label="anchor" href="#spatial-join-predicates"></a>
+<p>Since both tables have a column called <code>id</code>, the column of <code>y</code> is renamed to <code>id_1</code>.</p>
+</section></section><section class="section level2"><h2 id="spatial-filter">Spatial filter<a class="anchor" aria-label="anchor" href="#spatial-filter"></a>
 </h2>
-<p>A spatial predicate is really just a function that evaluates some spatial relation between two geometries and returns true or false, e.g., “does a contain b” or “is a within distance x of b”. The <code>join</code> argument accepts the spatial predicates:</p>
-<ul>
-<li>
-<code>"ST_Intersects"</code>: Whether a intersects b</li>
-<li>
-<code>"ST_Contains"</code>: Whether a contains b</li>
-<li>
-<code>"ST_ContainsProperly"</code>: Whether a contains b without b touching a’s boundary</li>
-<li>
-<code>"ST_Within"</code>: Whether a is within b</li>
-<li>
-<code>"ST_Overlaps"</code>: Whether a overlaps b</li>
-<li>
-<code>"ST_Touches"</code>: Whether a touches b</li>
-<li>
-<code>"ST_Equals"</code>: Whether a is equal to b</li>
-<li>
-<code>"ST_Crosses"</code>: Whether a crosses b</li>
-<li>
-<code>"ST_Covers"</code>: Whether a covers b</li>
-<li>
-<code>"ST_CoveredBy"</code>: Whether a is covered by b</li>
-<li>
-<code>"ST_DWithin"</code>: x) Whether a is within distance x of b</li>
-</ul></section><section class="section level2"><h2 id="clean-up">Clean up<a class="anchor" aria-label="anchor" href="#clean-up"></a>
-</h2>
-<p>Don’t forget to disconnect from the database.</p>
+<p>When you only need to keep the geometries of <code>x</code> that match <code>y</code>, without adding the attributes of <code>y</code>, use <code><a href="../reference/ddbs_filter.html">ddbs_filter()</a></code>. Here we keep the points that fall in South America:</p>
 <div class="cell">
 <div class="sourceCode cell-code" id="cb6"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu">duckdb</span><span class="fu">::</span><span class="fu">dbDisconnect</span><span class="op">(</span><span class="va">conn</span><span class="op">)</span></span></code></pre></div>
+<code class="sourceCode R"><span><span class="va">south_america</span> <span class="op">&lt;-</span> <span class="va">countries_ddbs</span> <span class="op">|&gt;</span></span>
+<span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/filter.html" class="external-link">filter</a></span><span class="op">(</span><span class="va">ISO3_CODE</span> <span class="op"><a href="https://rspatial.github.io/terra/reference/match.html" class="external-link">%in%</a></span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span></span>
+<span>    <span class="st">"ARG"</span>, <span class="st">"BOL"</span>, <span class="st">"BRA"</span>, <span class="st">"CHL"</span>, <span class="st">"COL"</span>, <span class="st">"ECU"</span>,</span>
+<span>    <span class="st">"GUY"</span>, <span class="st">"PRY"</span>, <span class="st">"PER"</span>, <span class="st">"SUR"</span>, <span class="st">"URY"</span>, <span class="st">"VEN"</span></span>
+<span>  <span class="op">)</span><span class="op">)</span></span>
+<span></span>
+<span><span class="va">points_sa</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ddbs_filter.html">ddbs_filter</a></span><span class="op">(</span></span>
+<span>  x         <span class="op">=</span> <span class="va">points_sf</span>,</span>
+<span>  y         <span class="op">=</span> <span class="va">south_america</span>,</span>
+<span>  predicate <span class="op">=</span> <span class="st">"intersects"</span></span>
+<span><span class="op">)</span></span>
+<span></span>
+<span><span class="va">points_sa</span></span>
+<span><span class="co">#&gt; # A duckspatial lazy spatial table</span></span>
+<span><span class="co">#&gt; # ● CRS: EPSG:4326 </span></span>
+<span><span class="co">#&gt; # ● Geometry column: geometry </span></span>
+<span><span class="co">#&gt; # ● Geometry type: POINT </span></span>
+<span><span class="co">#&gt; # ● Bounding box: xmin: -80.965 ymin: -53.82 xmax: -35.008 ymax: 10.685 </span></span>
+<span><span class="co">#&gt; # Data backed by DuckDB (dbplyr lazy evaluation)</span></span>
+<span><span class="co">#&gt; # Use ddbs_collect() or st_as_sf() to materialize to sf</span></span>
+<span><span class="co">#&gt; #</span></span>
+<span><span class="co">#&gt; # A query:  ?? x 2</span></span>
+<span><span class="co">#&gt; # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1020-azure:R 4.6.2/:memory:]</span></span>
+<span><span class="co">#&gt;       id geometry                     </span></span>
+<span><span class="co">#&gt;    &lt;int&gt; &lt;wk_wkb&gt;                     </span></span>
+<span><span class="co">#&gt;  1    78 &lt;POINT (-44.82361 -3.00756)&gt; </span></span>
+<span><span class="co">#&gt;  2    90 &lt;POINT (-70.12139 -52.52845)&gt;</span></span>
+<span><span class="co">#&gt;  3   149 &lt;POINT (-74.29542 7.169709)&gt; </span></span>
+<span><span class="co">#&gt;  4   213 &lt;POINT (-58.88911 -4.878843)&gt;</span></span>
+<span><span class="co">#&gt;  5   225 &lt;POINT (-67.07382 -20.05527)&gt;</span></span>
+<span><span class="co">#&gt;  6   231 &lt;POINT (-53.60151 -26.79397)&gt;</span></span>
+<span><span class="co">#&gt;  7   251 &lt;POINT (-59.67672 6.547135)&gt; </span></span>
+<span><span class="co">#&gt;  8   304 &lt;POINT (-62.09783 10.68524)&gt; </span></span>
+<span><span class="co">#&gt;  9   310 &lt;POINT (-69.49238 -15.26701)&gt;</span></span>
+<span><span class="co">#&gt; 10   338 &lt;POINT (-65.89794 -21.6752)&gt; </span></span>
+<span><span class="co">#&gt; # ℹ more rows</span></span></code></pre></div>
+</div>
+<p>Unlike a join, a point is returned only once even if it matches several geometries of <code>y</code>.</p>
+</section><section class="section level2"><h2 id="spatial-predicates-1">Spatial predicates<a class="anchor" aria-label="anchor" href="#spatial-predicates-1"></a>
+</h2>
+<p><code><a href="../reference/ddbs_predicate.html">ddbs_predicate()</a></code> returns which pairs of geometries satisfy a predicate, like <code><a href="https://r-spatial.github.io/sf/reference/geos_binary_pred.html" class="external-link">sf::st_intersects()</a></code> and friends. By default it returns a lazy table with the pairs of row indices (<code>id_x</code>, <code>id_y</code>):</p>
+<div class="cell">
+<div class="sourceCode cell-code" id="cb7"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/ddbs_predicate.html">ddbs_predicate</a></span><span class="op">(</span></span>
+<span>  x         <span class="op">=</span> <span class="va">points_sf</span>,</span>
+<span>  y         <span class="op">=</span> <span class="va">countries_ddbs</span>,</span>
+<span>  predicate <span class="op">=</span> <span class="st">"within"</span></span>
+<span><span class="op">)</span></span>
+<span><span class="co">#&gt; # A query:  ?? x 2</span></span>
+<span><span class="co">#&gt; # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1020-azure:R 4.6.2/:memory:]</span></span>
+<span><span class="co">#&gt;     id_x  id_y</span></span>
+<span><span class="co">#&gt;    &lt;dbl&gt; &lt;dbl&gt;</span></span>
+<span><span class="co">#&gt;  1   708     1</span></span>
+<span><span class="co">#&gt;  2  3041     1</span></span>
+<span><span class="co">#&gt;  3  9309     1</span></span>
+<span><span class="co">#&gt;  4  2446     1</span></span>
+<span><span class="co">#&gt;  5  8456     1</span></span>
+<span><span class="co">#&gt;  6  2707     1</span></span>
+<span><span class="co">#&gt;  7  2830     1</span></span>
+<span><span class="co">#&gt;  8  7438     1</span></span>
+<span><span class="co">#&gt;  9  6245     1</span></span>
+<span><span class="co">#&gt; 10  6635     1</span></span>
+<span><span class="co">#&gt; # ℹ more rows</span></span></code></pre></div>
+</div>
+<p>With <code>mode = "sf"</code> it returns the same output as {sf}: a sparse list (<code>sparse = TRUE</code>, the default), or a logical matrix (<code>sparse = FALSE</code>). The <code>id_x</code> and <code>id_y</code> arguments use a column as names:</p>
+<div class="cell">
+<div class="sourceCode cell-code" id="cb8"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/ddbs_predicate.html">ddbs_predicate</a></span><span class="op">(</span></span>
+<span>  x         <span class="op">=</span> <span class="va">points_sf</span><span class="op">[</span><span class="fl">1</span><span class="op">:</span><span class="fl">5</span>, <span class="op">]</span>,</span>
+<span>  y         <span class="op">=</span> <span class="va">countries_ddbs</span>,</span>
+<span>  predicate <span class="op">=</span> <span class="st">"within"</span>,</span>
+<span>  id_x      <span class="op">=</span> <span class="st">"id"</span>,</span>
+<span>  id_y      <span class="op">=</span> <span class="st">"NAME_ENGL"</span>,</span>
+<span>  mode      <span class="op">=</span> <span class="st">"sf"</span></span>
+<span><span class="op">)</span></span>
+<span><span class="co">#&gt; $`1`</span></span>
+<span><span class="co">#&gt; integer(0)</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; $`2`</span></span>
+<span><span class="co">#&gt; integer(0)</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; $`3`</span></span>
+<span><span class="co">#&gt; [1] "Canada"</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; $`4`</span></span>
+<span><span class="co">#&gt; [1] "Australia"</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; $`5`</span></span>
+<span><span class="co">#&gt; [1] "Saudi Arabia"</span></span></code></pre></div>
+</div>
+<p>There are also shortcuts for each predicate, such as <code><a href="../reference/ddbs_predicate.html">ddbs_intersects()</a></code>, <code><a href="../reference/ddbs_predicate.html">ddbs_within()</a></code> or <code><a href="../reference/ddbs_predicate.html">ddbs_is_within_distance()</a></code> (see <code><a href="../reference/ddbs_predicate.html">?ddbs_predicate</a></code>).</p>
+</section><section class="section level2"><h2 id="working-with-database-tables">Working with database tables<a class="anchor" aria-label="anchor" href="#working-with-database-tables"></a>
+</h2>
+<p>All the functions above also work with tables stored in a DuckDB connection: pass the table names to <code>x</code> and <code>y</code>, and the connection to <code>conn</code>. This is useful when you work with a persistent database, or with data that does not fit in memory.</p>
+<div class="cell">
+<div class="sourceCode cell-code" id="cb9"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">conn</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ddbs_create_conn.html">ddbs_create_conn</a></span><span class="op">(</span><span class="op">)</span></span>
+<span></span>
+<span><span class="fu"><a href="../reference/ddbs_write_table.html">ddbs_write_table</a></span><span class="op">(</span><span class="va">conn</span>, <span class="va">points_sf</span>, <span class="st">"points"</span><span class="op">)</span></span>
+<span><span class="fu"><a href="../reference/ddbs_write_table.html">ddbs_write_table</a></span><span class="op">(</span><span class="va">conn</span>, <span class="va">countries_ddbs</span>, <span class="st">"countries"</span><span class="op">)</span></span>
+<span></span>
+<span><span class="fu"><a href="../reference/ddbs_join.html">ddbs_join</a></span><span class="op">(</span></span>
+<span>  x    <span class="op">=</span> <span class="st">"points"</span>,</span>
+<span>  y    <span class="op">=</span> <span class="st">"countries"</span>,</span>
+<span>  join <span class="op">=</span> <span class="st">"within"</span>,</span>
+<span>  conn <span class="op">=</span> <span class="va">conn</span></span>
+<span><span class="op">)</span></span>
+<span><span class="co">#&gt; # A duckspatial lazy spatial table</span></span>
+<span><span class="co">#&gt; # ● CRS: EPSG:4326 </span></span>
+<span><span class="co">#&gt; # ● Geometry column: geometry </span></span>
+<span><span class="co">#&gt; # ● Geometry type: POINT </span></span>
+<span><span class="co">#&gt; # ● Bounding box: xmin: -165.64 ymin: -85.069 xmax: 179.75 ymax: 82.525 </span></span>
+<span><span class="co">#&gt; # Data backed by DuckDB (dbplyr lazy evaluation)</span></span>
+<span><span class="co">#&gt; # Use ddbs_collect() or st_as_sf() to materialize to sf</span></span>
+<span><span class="co">#&gt; #</span></span>
+<span><span class="co">#&gt; # A query:  ?? x 9</span></span>
+<span><span class="co">#&gt; # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1020-azure:R 4.6.2/:memory:]</span></span>
+<span><span class="co">#&gt;       id geometry OGC_FID CNTR_ID NAME_ENGL ISO3_CODE CNTR_NAME FID   date      </span></span>
+<span><span class="co">#&gt;    &lt;int&gt; &lt;wk_wkb&gt;   &lt;dbl&gt; &lt;chr&gt;   &lt;chr&gt;     &lt;chr&gt;     &lt;chr&gt;     &lt;chr&gt; &lt;date&gt;    </span></span>
+<span><span class="co">#&gt;  1     3 &lt;POINT …      54 CA      Canada    CAN       Canada-C… CA    2021-01-01</span></span>
+<span><span class="co">#&gt;  2     4 &lt;POINT …      12 AU      Australia AUS       Australia AU    2021-01-01</span></span>
+<span><span class="co">#&gt;  3     5 &lt;POINT …     186 SA      Saudi Ar… SAU       ????????  SA    2021-01-01</span></span>
+<span><span class="co">#&gt;  4     6 &lt;POINT …     100 DZ      Algeria   DZA       ???????   DZ    2021-01-01</span></span>
+<span><span class="co">#&gt;  5    10 &lt;POINT …       3 AQ      Antarcti… ATA       Antarcti… AQ    2021-01-01</span></span>
+<span><span class="co">#&gt;  6    12 &lt;POINT …     184 RU      Russian … RUS       ??????    RU    2021-01-01</span></span>
+<span><span class="co">#&gt;  7    13 &lt;POINT …     184 RU      Russian … RUS       ??????    RU    2021-01-01</span></span>
+<span><span class="co">#&gt;  8    15 &lt;POINT …     235 SN      Senegal   SEN       Sénégal   SN    2021-01-01</span></span>
+<span><span class="co">#&gt;  9    16 &lt;POINT …     184 RU      Russian … RUS       ??????    RU    2021-01-01</span></span>
+<span><span class="co">#&gt; 10    28 &lt;POINT …      12 AU      Australia AUS       Australia AU    2021-01-01</span></span>
+<span><span class="co">#&gt; # ℹ more rows</span></span></code></pre></div>
+</div>
+<p>With the <code>name</code> argument, the result is written to a new table in the database instead of being returned:</p>
+<div class="cell">
+<div class="sourceCode cell-code" id="cb10"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/ddbs_join.html">ddbs_join</a></span><span class="op">(</span></span>
+<span>  x    <span class="op">=</span> <span class="st">"points"</span>,</span>
+<span>  y    <span class="op">=</span> <span class="st">"countries"</span>,</span>
+<span>  join <span class="op">=</span> <span class="st">"within"</span>,</span>
+<span>  conn <span class="op">=</span> <span class="va">conn</span>,</span>
+<span>  name <span class="op">=</span> <span class="st">"points_in_countries"</span></span>
+<span><span class="op">)</span></span>
+<span><span class="co">#&gt; ✔ Query successful</span></span>
+<span></span>
+<span><span class="fu"><a href="../reference/ddbs_list_tables.html">ddbs_list_tables</a></span><span class="op">(</span><span class="va">conn</span><span class="op">)</span></span>
+<span><span class="co">#&gt;   table_schema                                      table_name      table_type</span></span>
+<span><span class="co">#&gt; 1         main                                       countries      BASE TABLE</span></span>
+<span><span class="co">#&gt; 2         main                                          points      BASE TABLE</span></span>
+<span><span class="co">#&gt; 3         main                             points_in_countries      BASE TABLE</span></span>
+<span><span class="co">#&gt; 4         main temp_table_789fff06_90cd_42e6_8c6e_11e48b58b1c5 LOCAL TEMPORARY</span></span></code></pre></div>
+</div>
+<p>The table can be read back as <code>sf</code> later:</p>
+<div class="cell">
+<div class="sourceCode cell-code" id="cb11"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/ddbs_read_table.html">ddbs_read_table</a></span><span class="op">(</span><span class="va">conn</span>, <span class="st">"points_in_countries"</span><span class="op">)</span> <span class="op">|&gt;</span></span>
+<span>  <span class="fu"><a href="https://rspatial.github.io/terra/reference/headtail.html" class="external-link">head</a></span><span class="op">(</span><span class="op">)</span></span>
+<span><span class="co">#&gt; ✔ table points_in_countries successfully imported.</span></span>
+<span><span class="co">#&gt; Simple feature collection with 6 features and 8 fields</span></span>
+<span><span class="co">#&gt; Geometry type: POINT</span></span>
+<span><span class="co">#&gt; Dimension:     XY</span></span>
+<span><span class="co">#&gt; Bounding box:  xmin: -76.98977 ymin: -82.55425 xmax: 118.9611 ymax: 65.27606</span></span>
+<span><span class="co">#&gt; Geodetic CRS:  WGS 84</span></span>
+<span><span class="co">#&gt;   id OGC_FID CNTR_ID          NAME_ENGL ISO3_CODE     CNTR_NAME FID       date</span></span>
+<span><span class="co">#&gt; 1  3      54      CA             Canada       CAN Canada-Canada  CA 2021-01-01</span></span>
+<span><span class="co">#&gt; 2  4      12      AU          Australia       AUS     Australia  AU 2021-01-01</span></span>
+<span><span class="co">#&gt; 3  5     186      SA       Saudi Arabia       SAU      ????????  SA 2021-01-01</span></span>
+<span><span class="co">#&gt; 4  6     100      DZ            Algeria       DZA       ???????  DZ 2021-01-01</span></span>
+<span><span class="co">#&gt; 5 10       3      AQ         Antarctica       ATA    Antarctica  AQ 2021-01-01</span></span>
+<span><span class="co">#&gt; 6 12     184      RU Russian Federation       RUS        ??????  RU 2021-01-01</span></span>
+<span><span class="co">#&gt;                     geometry</span></span>
+<span><span class="co">#&gt; 1 POINT (-76.98977 60.12882)</span></span>
+<span><span class="co">#&gt; 2 POINT (118.9611 -27.76274)</span></span>
+<span><span class="co">#&gt; 3  POINT (51.02839 21.91193)</span></span>
+<span><span class="co">#&gt; 4  POINT (6.874542 29.37515)</span></span>
+<span><span class="co">#&gt; 5 POINT (73.82332 -82.55425)</span></span>
+<span><span class="co">#&gt; 6  POINT (78.88041 65.27606)</span></span></code></pre></div>
+</div>
+<p>When you are done, close the connection:</p>
+<div class="cell">
+<div class="sourceCode cell-code" id="cb12"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/ddbs_stop_conn.html">ddbs_stop_conn</a></span><span class="op">(</span><span class="va">conn</span><span class="op">)</span></span></code></pre></div>
 </div>
 </section><script id="quarto-html-after-body" type="application/javascript">
   window.document.addEventListener("DOMContentLoaded", function (event) {
@@ -639,7 +936,8 @@
       }
     }
   });
-  </script></main>
+  </script></main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
+    </nav></aside>
 </div>
 
 

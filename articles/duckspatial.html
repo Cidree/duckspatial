@@ -137,7 +137,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">duckspatial</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.0.9000</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -152,9 +152,15 @@
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles">
-<li><h6 class="dropdown-header" data-toc-skip>Workflows</h6></li>
-    <li><a class="dropdown-item" href="../articles/spatial_joins.html">Spatial Joins</a></li>
+<li><h6 class="dropdown-header" data-toc-skip>Core concepts</h6></li>
+    <li><a class="dropdown-item" href="../articles/io_large_data.html">Reading and Writing Large Data</a></li>
+    <li><a class="dropdown-item" href="../articles/dplyr_integration.html">Using duckspatial with dplyr</a></li>
+    <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Workflows</h6></li>
+    <li><a class="dropdown-item" href="../articles/geometry_ops.html">Geometry Processing and Measurements</a></li>
+    <li><a class="dropdown-item" href="../articles/spatial_joins.html">Spatial Joins, Filters and Predicates</a></li>
     <li><a class="dropdown-item" href="../articles/aw_interpolation.html">Areal-Weighted Interpolation</a></li>
+    <li><a class="dropdown-item" href="../articles/clustering.html">Spatial Clustering</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Performance</h6></li>
     <li><a class="dropdown-item" href="../articles/benchmark.html">Benchmarks</a></li>
@@ -186,7 +192,7 @@
       <img src="../logo.png" class="logo" alt=""><h1>Getting started</h1>
 
 
-      <p class="date">2026-12-04</p>
+      <p class="date">2026-12-05</p>
 
       <small class="dont-index">Source: <a href="https://github.com/Cidree/duckspatial/blob/main/vignettes/duckspatial.qmd" class="external-link"><code>vignettes/duckspatial.qmd</code></a></small>
       <div class="d-none name"><code></code></div>
@@ -233,7 +239,7 @@
 <span>  <span class="op">)</span></span>
 <span><span class="op">)</span></span>
 <span><span class="co">#&gt; duckdb keeps downloaded extensions and secrets in a temporary directory:</span></span>
-<span><span class="co">#&gt; ℹ /tmp/Rtmp7yeW0G/duckdb</span></span>
+<span><span class="co">#&gt; ℹ /tmp/RtmpMoqEdx/duckdb</span></span>
 <span><span class="co">#&gt; This is removed when the R session ends.</span></span>
 <span><span class="co">#&gt; • Extensions are re-downloaded each session.</span></span>
 <span><span class="co">#&gt; • Secrets are lost.</span></span>
@@ -410,7 +416,75 @@
 </div>
 </div>
 </div>
-</section><section class="section level2"><h2 id="working-in-a-database">Working in a database<a class="anchor" aria-label="anchor" href="#working-in-a-database"></a>
+<section class="level2"><h3 id="mixing-duckspatial-and-dplyr">Mixing {duckspatial} and {dplyr}<a class="anchor" aria-label="anchor" href="#mixing-duckspatial-and-dplyr"></a>
+</h3>
+<p>A <code>duckspatial_df</code> is also a lazy {dbplyr} table, so <code>ddbs_*()</code> functions and {dplyr} verbs can be chained in the same pipe. Everything is translated to SQL and runs inside DuckDB:</p>
+<div class="cell">
+<div class="sourceCode cell-code" id="cb12"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">countries_ddbs</span> <span class="op">|&gt;</span></span>
+<span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/filter.html" class="external-link">filter</a></span><span class="op">(</span><span class="va">ISO3_CODE</span> <span class="op"><a href="https://rspatial.github.io/terra/reference/match.html" class="external-link">%in%</a></span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"ESP"</span>, <span class="st">"PRT"</span>, <span class="st">"FRA"</span><span class="op">)</span><span class="op">)</span> <span class="op">|&gt;</span></span>
+<span>  <span class="fu"><a href="../reference/ddbs_measure_funs.html">ddbs_area</a></span><span class="op">(</span><span class="op">)</span> <span class="op">|&gt;</span></span>
+<span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/mutate.html" class="external-link">mutate</a></span><span class="op">(</span>area_km2 <span class="op">=</span> <span class="va">area</span> <span class="op">/</span> <span class="fl">1e6</span><span class="op">)</span> <span class="op">|&gt;</span></span>
+<span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/select.html" class="external-link">select</a></span><span class="op">(</span><span class="va">NAME_ENGL</span>, <span class="va">area_km2</span><span class="op">)</span></span>
+<span><span class="co">#&gt; # A duckspatial lazy spatial table</span></span>
+<span><span class="co">#&gt; # ● CRS: EPSG:4326 </span></span>
+<span><span class="co">#&gt; # ● Geometry column: geometry </span></span>
+<span><span class="co">#&gt; # ● Geometry type: POLYGON </span></span>
+<span><span class="co">#&gt; # ● Bounding box: xmin: -9.487 ymin: 36.023 xmax: 8.2326 ymax: 51.089 </span></span>
+<span><span class="co">#&gt; # Data backed by DuckDB (dbplyr lazy evaluation)</span></span>
+<span><span class="co">#&gt; # Use ddbs_collect() or st_as_sf() to materialize to sf</span></span>
+<span><span class="co">#&gt; #</span></span>
+<span><span class="co">#&gt; # A query:  ?? x 3</span></span>
+<span><span class="co">#&gt; # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1020-azure:R 4.6.2/:memory:]</span></span>
+<span><span class="co">#&gt;   NAME_ENGL area_km2 geometry                                                   </span></span>
+<span><span class="co">#&gt;   &lt;chr&gt;        &lt;dbl&gt; &lt;wk_wkb&gt;                                                   </span></span>
+<span><span class="co">#&gt; 1 Spain      493513. &lt;POLYGON ((-1.78598 43.35048, -1.7289 43.29609, -1.38927 4…</span></span>
+<span><span class="co">#&gt; 2 France     540321. &lt;POLYGON ((2.54601 51.08938, 2.57769 51.00052, 2.60704 50.…</span></span>
+<span><span class="co">#&gt; 3 Portugal    89260. &lt;POLYGON ((-7.40192 37.17483, -7.8877 36.97288, -8.17413 3…</span></span></code></pre></div>
+</div>
+<p>Several <code>ddbs_*()</code> functions are also available as DuckDB macros, so they can be used <em>inside</em> <code><a href="https://dplyr.tidyverse.org/reference/mutate.html" class="external-link">mutate()</a></code> and <code><a href="https://dplyr.tidyverse.org/reference/summarise.html" class="external-link">summarise()</a></code> on the geometry column (here called <code>geometry</code>):</p>
+<div class="cell">
+<div class="sourceCode cell-code" id="cb13"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">countries_ddbs</span> <span class="op">|&gt;</span></span>
+<span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/mutate.html" class="external-link">mutate</a></span><span class="op">(</span>area_km2 <span class="op">=</span> <span class="fu"><a href="../reference/ddbs_measure_funs.html">ddbs_area</a></span><span class="op">(</span><span class="va">geometry</span><span class="op">)</span> <span class="op">/</span> <span class="fl">1e6</span><span class="op">)</span> <span class="op">|&gt;</span></span>
+<span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/arrange.html" class="external-link">arrange</a></span><span class="op">(</span><span class="fu"><a href="https://dplyr.tidyverse.org/reference/desc.html" class="external-link">desc</a></span><span class="op">(</span><span class="va">area_km2</span><span class="op">)</span><span class="op">)</span> <span class="op">|&gt;</span></span>
+<span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/select.html" class="external-link">select</a></span><span class="op">(</span><span class="va">NAME_ENGL</span>, <span class="va">area_km2</span><span class="op">)</span> <span class="op">|&gt;</span></span>
+<span>  <span class="fu"><a href="https://rspatial.github.io/terra/reference/headtail.html" class="external-link">head</a></span><span class="op">(</span><span class="fl">5</span><span class="op">)</span></span>
+<span><span class="co">#&gt; # A duckspatial lazy spatial table</span></span>
+<span><span class="co">#&gt; # ● CRS: EPSG:4326 </span></span>
+<span><span class="co">#&gt; # ● Geometry column: geometry </span></span>
+<span><span class="co">#&gt; # ● Geometry type: POLYGON </span></span>
+<span><span class="co">#&gt; # ● Bounding box: xmin: -178.91 ymin: -89.9 xmax: 180 ymax: 77.708 </span></span>
+<span><span class="co">#&gt; # Data backed by DuckDB (dbplyr lazy evaluation)</span></span>
+<span><span class="co">#&gt; # Use ddbs_collect() or st_as_sf() to materialize to sf</span></span>
+<span><span class="co">#&gt; #</span></span>
+<span><span class="co">#&gt; # A query:  ?? x 3</span></span>
+<span><span class="co">#&gt; # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1020-azure:R 4.6.2/:memory:]</span></span>
+<span><span class="co">#&gt;   NAME_ENGL           area_km2 geometry                                         </span></span>
+<span><span class="co">#&gt;   &lt;chr&gt;                  &lt;dbl&gt; &lt;wk_wkb&gt;                                         </span></span>
+<span><span class="co">#&gt; 1 Russian Federation 16532227. &lt;POLYGON ((130.6749 42.28361, 130.6339 42.41417,…</span></span>
+<span><span class="co">#&gt; 2 Antarctica         12383030. &lt;POLYGON ((-57.17601 -63.28141, -56.88297 -63.52…</span></span>
+<span><span class="co">#&gt; 3 China               9313529. &lt;POLYGON ((130.6339 42.41417, 130.5238 42.56606,…</span></span>
+<span><span class="co">#&gt; 4 Canada              8990324. &lt;POLYGON ((-67.27016 45.18856, -67.36083 45.1690…</span></span>
+<span><span class="co">#&gt; 5 Brazil              8481088. &lt;POLYGON ((-56.47737 1.94594, -56.03171 1.84199,…</span></span></code></pre></div>
+</div>
+<p>See <code><a href="../articles/dplyr_integration.html">vignette("dplyr_integration")</a></code> for more details.</p>
+</section><section class="level2"><h3 id="choosing-the-output">Choosing the output<a class="anchor" aria-label="anchor" href="#choosing-the-output"></a>
+</h3>
+<p>By default, {duckspatial} functions return a lazy <code>duckspatial_df</code>. If you prefer to get an <code>sf</code> object directly, use <code>mode = "sf"</code> in a single call, or set it globally with <code><a href="../reference/ddbs_options.html">ddbs_options()</a></code>:</p>
+<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="co"># one call</span></span>
+<span><span class="fu"><a href="../reference/ddbs_union_funs.html">ddbs_union</a></span><span class="op">(</span><span class="va">countries_ddbs</span>, mode <span class="op">=</span> <span class="st">"sf"</span><span class="op">)</span></span>
+<span></span>
+<span><span class="co"># all calls in the session</span></span>
+<span><span class="fu"><a href="../reference/ddbs_options.html">ddbs_options</a></span><span class="op">(</span>mode <span class="op">=</span> <span class="st">"sf"</span><span class="op">)</span></span></code></pre></div>
+<p><code><a href="../reference/ddbs_collect.html">ddbs_collect()</a></code> (and <code><a href="https://dplyr.tidyverse.org/reference/compute.html" class="external-link">collect()</a></code>) can also materialize the data in other formats with the <code>as</code> argument: <code>"sf"</code> (default), <code>"tibble"</code> (drops the geometry), <code>"raw"</code> (geometry as WKB) and <code>"geoarrow"</code>.</p>
+<p>If a lazy pipeline is long and you are going to reuse its result several times, <code><a href="../reference/ddbs_compute.html">ddbs_compute()</a></code> executes it once and stores the result in a temporary DuckDB table. The result is still a <code>duckspatial_df</code>, but the next operations start from the stored table instead of running the whole pipeline again:</p>
+<div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">countries_valid</span> <span class="op">&lt;-</span> <span class="va">countries_ddbs</span> <span class="op">|&gt;</span></span>
+<span>  <span class="fu"><a href="../reference/ddbs_make_valid.html">ddbs_make_valid</a></span><span class="op">(</span><span class="op">)</span> <span class="op">|&gt;</span></span>
+<span>  <span class="fu"><a href="../reference/ddbs_compute.html">ddbs_compute</a></span><span class="op">(</span><span class="op">)</span></span></code></pre></div>
+</section></section><section class="section level2"><h2 id="working-in-a-database">Working in a database<a class="anchor" aria-label="anchor" href="#working-in-a-database"></a>
 </h2>
 <p>So far we have been using the default, temporary DuckDB connection that {duckspatial} manages for us. For some use cases you may want to manage the connection yourself, most commonly when you need a <strong>persistent database</strong> that survives the R session.</p>
 <p>There are two connection modes:</p>
@@ -424,10 +498,10 @@
 </h3>
 <p>{duckspatial} provides a convenience wrapper, <code><a href="../reference/ddbs_create_conn.html">ddbs_create_conn()</a></code>, that creates a DuckDB connection, installs the Spatial extension, and loads it, all in one call:</p>
 <div class="cell">
-<div class="sourceCode cell-code" id="cb12"><pre class="downlit sourceCode r">
+<div class="sourceCode cell-code" id="cb16"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">conn</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ddbs_create_conn.html">ddbs_create_conn</a></span><span class="op">(</span><span class="op">)</span></span>
 <span><span class="co">#&gt; duckdb keeps downloaded extensions and secrets in a temporary directory:</span></span>
-<span><span class="co">#&gt; ℹ /tmp/Rtmp7yeW0G/duckdb</span></span>
+<span><span class="co">#&gt; ℹ /tmp/RtmpMoqEdx/duckdb</span></span>
 <span><span class="co">#&gt; This is removed when the R session ends.</span></span>
 <span><span class="co">#&gt; • Extensions are re-downloaded each session.</span></span>
 <span><span class="co">#&gt; • Secrets are lost.</span></span>
@@ -437,13 +511,13 @@
 </div>
 <p>You can also limit the resources DuckDB is allowed to use:</p>
 <div class="cell">
-<div class="sourceCode cell-code" id="cb13"><pre class="downlit sourceCode r">
+<div class="sourceCode cell-code" id="cb17"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">conn</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ddbs_create_conn.html">ddbs_create_conn</a></span><span class="op">(</span></span>
 <span>  threads         <span class="op">=</span> <span class="fl">2</span>,</span>
 <span>  memory_limit_gb <span class="op">=</span> <span class="fl">8</span></span>
 <span><span class="op">)</span></span>
 <span><span class="co">#&gt; duckdb keeps downloaded extensions and secrets in a temporary directory:</span></span>
-<span><span class="co">#&gt; ℹ /tmp/Rtmp7yeW0G/duckdb</span></span>
+<span><span class="co">#&gt; ℹ /tmp/RtmpMoqEdx/duckdb</span></span>
 <span><span class="co">#&gt; This is removed when the R session ends.</span></span>
 <span><span class="co">#&gt; • Extensions are re-downloaded each session.</span></span>
 <span><span class="co">#&gt; • Secrets are lost.</span></span>
@@ -451,8 +525,12 @@
 <span><span class="co">#&gt; ℹ Run duckdb(shared_home = FALSE) to accept the temporary directory (and silence this message).</span></span>
 <span><span class="co">#&gt; ℹ See ?duckdb_storage for details and alternatives.</span></span></code></pre></div>
 </div>
+<p>The resources of an existing connection, including the default one, can be changed with <code><a href="../reference/ddbs_set_resources.html">ddbs_set_resources()</a></code>, and <code><a href="../reference/ddbs_sitrep.html">ddbs_sitrep()</a></code> prints a summary of the current options and of the default connection:</p>
+<div class="sourceCode" id="cb18"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/ddbs_set_resources.html">ddbs_set_resources</a></span><span class="op">(</span><span class="fu"><a href="../reference/ddbs_default_conn.html">ddbs_default_conn</a></span><span class="op">(</span><span class="op">)</span>, threads <span class="op">=</span> <span class="fl">4</span>, memory_limit_gb <span class="op">=</span> <span class="fl">4</span><span class="op">)</span></span>
+<span><span class="fu"><a href="../reference/ddbs_sitrep.html">ddbs_sitrep</a></span><span class="op">(</span><span class="op">)</span></span></code></pre></div>
 <p>Under the hood, <code><a href="../reference/ddbs_create_conn.html">ddbs_create_conn()</a></code> is equivalent to:</p>
-<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb19"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">conn</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://dbi.r-dbi.org/reference/dbConnect.html" class="external-link">dbConnect</a></span><span class="op">(</span><span class="fu"><a href="https://r.duckdb.org/reference/duckdb.html" class="external-link">duckdb</a></span><span class="op">(</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/ddbs_install.html">ddbs_install</a></span><span class="op">(</span><span class="va">conn</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/ddbs_load.html">ddbs_load</a></span><span class="op">(</span><span class="va">conn</span><span class="op">)</span></span></code></pre></div>
@@ -460,20 +538,20 @@
 </h3>
 <p>Once you have a connection, write spatial data into it with <code><a href="../reference/ddbs_write_table.html">ddbs_write_table()</a></code>. It accepts both <code>sf</code> and <code>duckspatial_df</code> objects:</p>
 <div class="cell">
-<div class="sourceCode cell-code" id="cb15"><pre class="downlit sourceCode r">
+<div class="sourceCode cell-code" id="cb20"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/ddbs_write_table.html">ddbs_write_table</a></span><span class="op">(</span><span class="va">conn</span>, <span class="va">countries_sf</span>, name <span class="op">=</span> <span class="st">"countries"</span><span class="op">)</span></span>
 <span><span class="co">#&gt; ✔ Table countries successfully imported</span></span></code></pre></div>
 </div>
 <p>Verify the table is there:</p>
 <div class="cell">
-<div class="sourceCode cell-code" id="cb16"><pre class="downlit sourceCode r">
+<div class="sourceCode cell-code" id="cb21"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/ddbs_list_tables.html">ddbs_list_tables</a></span><span class="op">(</span><span class="va">conn</span><span class="op">)</span></span>
 <span><span class="co">#&gt;   table_schema table_name table_type</span></span>
 <span><span class="co">#&gt; 1         main  countries BASE TABLE</span></span></code></pre></div>
 </div>
 <p>From here the workflow mirrors the <code>duckspatial_df</code> workflow. Functions that accept a <code>duckspatial_df</code> also accept a table name + connection pair:</p>
 <div class="cell">
-<div class="sourceCode cell-code" id="cb17"><pre class="downlit sourceCode r">
+<div class="sourceCode cell-code" id="cb22"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/ddbs_geom_validation_funs.html">ddbs_is_valid</a></span><span class="op">(</span><span class="st">"countries"</span>, conn <span class="op">=</span> <span class="va">conn</span><span class="op">)</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/filter.html" class="external-link">filter</a></span><span class="op">(</span><span class="op">!</span><span class="va">is_valid</span><span class="op">)</span></span>
 <span><span class="co">#&gt; # A duckspatial lazy spatial table</span></span>
@@ -492,7 +570,7 @@
 </div>
 <p>You can write intermediate results as named tables in the database by passing a <code>name</code> argument:</p>
 <div class="cell">
-<div class="sourceCode cell-code" id="cb18"><pre class="downlit sourceCode r">
+<div class="sourceCode cell-code" id="cb23"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/ddbs_make_valid.html">ddbs_make_valid</a></span><span class="op">(</span><span class="st">"countries"</span>, conn <span class="op">=</span> <span class="va">conn</span>, name <span class="op">=</span> <span class="st">"countries_valid"</span><span class="op">)</span></span>
 <span><span class="co">#&gt; ✔ Query successful</span></span>
 <span><span class="fu"><a href="../reference/ddbs_union_funs.html">ddbs_union</a></span><span class="op">(</span><span class="st">"countries_valid"</span>, conn <span class="op">=</span> <span class="va">conn</span>, name <span class="op">=</span> <span class="st">"world"</span><span class="op">)</span></span>
@@ -500,32 +578,32 @@
 </div>
 <p><code><a href="../reference/ddbs_read_table.html">ddbs_read_table()</a></code> materialises a table directly as <code>sf</code> (not lazily), so the result can be passed straight to <code><a href="https://rspatial.github.io/terra/reference/plot.html" class="external-link">plot()</a></code>:</p>
 <div class="cell">
-<div class="sourceCode cell-code" id="cb19"><pre class="downlit sourceCode r">
+<div class="sourceCode cell-code" id="cb24"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/ddbs_read_table.html">ddbs_read_table</a></span><span class="op">(</span><span class="va">conn</span>, <span class="st">"world"</span><span class="op">)</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu"><a href="https://rspatial.github.io/terra/reference/plot.html" class="external-link">plot</a></span><span class="op">(</span><span class="op">)</span></span>
 <span><span class="co">#&gt; ✔ table world successfully imported.</span></span></code></pre></div>
 <div class="cell-output-display">
 <div>
-<figure><p><img src="duckspatial_files/figure-html/unnamed-chunk-14-1.png" style="width:100.0%"></p>
+<figure><p><img src="duckspatial_files/figure-html/unnamed-chunk-16-1.png" style="width:100.0%"></p>
 </figure>
 </div>
 </div>
 </div>
 <p>When you are done, close the connection. Because this is an in-memory database, all tables written to it will be discarded:</p>
 <div class="cell">
-<div class="sourceCode cell-code" id="cb20"><pre class="downlit sourceCode r">
+<div class="sourceCode cell-code" id="cb25"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/ddbs_stop_conn.html">ddbs_stop_conn</a></span><span class="op">(</span><span class="va">conn</span><span class="op">)</span></span></code></pre></div>
 </div>
 </section><section class="level2"><h3 id="persistent-database">Persistent database<a class="anchor" aria-label="anchor" href="#persistent-database"></a>
 </h3>
 <p>The workflow is identical to the non-persistent case. The only difference is the connection string, pass a file path to <code><a href="../reference/ddbs_create_conn.html">ddbs_create_conn()</a></code>:</p>
 <div class="cell">
-<div class="sourceCode cell-code" id="cb21"><pre class="downlit sourceCode r">
+<div class="sourceCode cell-code" id="cb26"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">conn</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ddbs_create_conn.html">ddbs_create_conn</a></span><span class="op">(</span><span class="st">"my_database.duckdb"</span><span class="op">)</span></span></code></pre></div>
 </div>
 <p>A practical pattern is to do all processing with the <code>duckspatial_df</code> workflow (which is lazily evaluated inside the default connection), and only write the final results to the persistent database:</p>
 <div class="cell">
-<div class="sourceCode cell-code" id="cb22"><pre class="downlit sourceCode r">
+<div class="sourceCode cell-code" id="cb27"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co">## open persistent connection</span></span>
 <span><span class="va">conn</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ddbs_create_conn.html">ddbs_create_conn</a></span><span class="op">(</span><span class="st">"my_database.duckdb"</span><span class="op">)</span></span>
 <span></span>
@@ -545,28 +623,34 @@
 <section class="level3"><h4 id="reopening-saved-tables">Reopening saved tables<a class="anchor" aria-label="anchor" href="#reopening-saved-tables"></a>
 </h4>
 <p>You can easily reopen a saved DuckDB database and lazily “register” the spatial tables using either <code><a href="../reference/ddbs_open_dataset.html">ddbs_open_dataset()</a></code> directly on the file, or <code><a href="../reference/as_duckspatial_df.html">as_duckspatial_df()</a></code> if you are manually managing connections.</p>
-<p><strong>A Note on CRS Persistence:</strong> By default, <code>duckspatial</code> ensures that CRS metadata is preserved when saving tables to persistent DuckDB files. It achieves this using two complementary strategies:</p>
-<ol type="1">
-<li>
-<strong>Native Spatial Storage</strong> (<code>duckdb_storage_version = "v1.5.0"</code>): When using DuckDB 1.5.0+ (the default mode in both <code><a href="../reference/ddbs_create_conn.html">ddbs_create_conn()</a></code> and <code><a href="../reference/ddbs_write_dataset.html">ddbs_write_dataset()</a></code>), CRS information is stored directly within the database catalog.</li>
-<li>
-<strong>Legacy Compatibility</strong> (<code>duckdb_storage_version = "v1.0.0"</code>): For older DuckDB versions or legacy storage modes, <code>duckspatial</code> embeds the CRS as a specialized JSON comment on the geometry column.</li>
-</ol>
-<p>For more information on DuckDB storage versions and compatibility guarantees, see the official <a href="https://duckdb.org/docs/internals/storage" class="external-link">DuckDB Storage documentation</a>.</p>
-<div>
-<blockquote>
-<p><strong>Technical Note on Interoperability</strong></p>
-<p>The <strong>Legacy Compatibility</strong> strategy is a <code>duckspatial</code>-specific convention. Because DuckDB does not natively support CRS metadata in older storage versions, we “hijack” the column comment field to store this information.</p>
-<p>While this ensures consistent behavior within <code>duckspatial</code>, <strong>other spatial software (like QGIS, GDAL, or other DuckDB clients) will not recognize this metadata.</strong> If you need to share your DuckDB files with other tools while preserving CRS, we strongly recommend using the <strong>Native Spatial Storage</strong> (default) or exporting to <strong>GeoParquet</strong>.</p>
-</blockquote>
-</div>
-<p>This means that in most cases, you <strong>do not</strong> need to provide a <code>crs</code> argument when reopening a table:</p>
-<div class="sourceCode" id="cb23"><pre class="downlit sourceCode r">
+<p><strong>A note on CRS persistence:</strong> {duckspatial} keeps the CRS of the tables you write to a DuckDB database file. With DuckDB storage version v1.5.0 or later (the default is <code>"v2.0.0"</code>, set by <code>duckdb_storage_version</code> in <code><a href="../reference/ddbs_create_conn.html">ddbs_create_conn()</a></code> and <code><a href="../reference/ddbs_write_dataset.html">ddbs_write_dataset()</a></code>), the CRS is stored natively in the <code>GEOMETRY</code> column type. With older storage versions, {duckspatial} stores it as a JSON comment on the geometry column instead. Other tools (QGIS, GDAL, other DuckDB clients) read the native CRS, but not that comment.</p>
+<p>So, in most cases, you <strong>do not</strong> need to provide a <code>crs</code> argument when reopening a table:</p>
+<div class="sourceCode" id="cb28"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># CRS is automatically detected in most cases</span></span>
 <span><span class="va">reopened_world</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ddbs_open_dataset.html">ddbs_open_dataset</a></span><span class="op">(</span><span class="st">"my_database.duckdb"</span>, layer <span class="op">=</span> <span class="st">"world"</span><span class="op">)</span></span></code></pre></div>
-<p>Manual CRS input is typically only required if: * The original data lacked CRS information entirely. * You are reading a DuckDB file created by another tool that does not follow these persistence conventions.</p>
+<p>Manual CRS input is typically only required if:</p>
+<ul>
+<li>The original data lacked CRS information entirely.</li>
+<li>You are reading a DuckDB file created by another tool that does not follow these conventions.</li>
+</ul>
+<p>See <code><a href="../articles/io_large_data.html">vignette("io_large_data")</a></code> for more details on storage versions and file formats.</p>
 <p><strong>Recommendation:</strong> While DuckDB storage is now robust for spatial metadata, <strong>saving your data to GeoParquet files (<code>.parquet</code>) via <code><a href="../reference/ddbs_write_dataset.html">ddbs_write_dataset()</a></code></strong> remains an excellent choice for interoperability, as GeoParquet is a standardized format designed specifically for durable spatial data storage.</p>
-</section></section></section><script id="quarto-html-after-body" type="application/javascript">
+</section></section></section><section class="section level2"><h2 id="where-next">Where next<a class="anchor" aria-label="anchor" href="#where-next"></a>
+</h2>
+<ul>
+<li>
+<code><a href="../articles/io_large_data.html">vignette("io_large_data")</a></code>: reading and writing large files, GeoParquet, and out-of-memory workflows.</li>
+<li>
+<code><a href="../articles/dplyr_integration.html">vignette("dplyr_integration")</a></code>: using {dplyr} verbs and {duckspatial} macros together.</li>
+<li>
+<code><a href="../articles/geometry_ops.html">vignette("geometry_ops")</a></code>: geometry processing and measurements, with their {sf} equivalents.</li>
+<li>
+<code><a href="../articles/spatial_joins.html">vignette("spatial_joins")</a></code>: spatial joins, filters and predicates.</li>
+<li>
+<code><a href="../articles/aw_interpolation.html">vignette("aw_interpolation")</a></code>: areal-weighted interpolation.</li>
+<li>
+<code><a href="../articles/clustering.html">vignette("clustering")</a></code>: clustering geometries with DBSCAN and K-means.</li>
+</ul></section><script id="quarto-html-after-body" type="application/javascript">
   window.document.addEventListener("DOMContentLoaded", function (event) {
       var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
       var mailtoRegex = new RegExp(/^mailto:/);

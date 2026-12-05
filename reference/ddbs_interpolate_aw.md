@@ -111,10 +111,11 @@ ddbs_interpolate_aw(
 
 - name:
 
-  A character string of length one specifying the name of the table, or
-  a character string of length two specifying the schema and table
-  names. If `NULL` (the default), no table is written and the result is
-  returned as a `duckspatial_df` or `sf` object, depending on `mode`
+  A character string of length one specifying the name of the table
+  (optionally schema-qualified as `"schema.table"`), or a character
+  vector of length two, `c(schema, table)`. If `NULL` (the default), no
+  table is written and the result is returned as a `duckspatial_df` or
+  `sf` object, depending on `mode`
 
 - overwrite:
 
@@ -224,7 +225,7 @@ res_ext <- ddbs_interpolate_aw(
   mode = "sf"
 )
 #> duckdb keeps downloaded extensions and secrets in a temporary directory:
-#> ℹ /tmp/RtmpZJwCsU/duckdb
+#> ℹ /tmp/RtmpWaDdgJ/duckdb
 #> This is removed when the R session ends.
 #> • Extensions are re-downloaded each session.
 #> • Secrets are lost.

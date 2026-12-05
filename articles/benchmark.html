@@ -137,7 +137,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">duckspatial</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.0.9000</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -152,9 +152,15 @@
 <li class="active nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles">
-<li><h6 class="dropdown-header" data-toc-skip>Workflows</h6></li>
-    <li><a class="dropdown-item" href="../articles/spatial_joins.html">Spatial Joins</a></li>
+<li><h6 class="dropdown-header" data-toc-skip>Core concepts</h6></li>
+    <li><a class="dropdown-item" href="../articles/io_large_data.html">Reading and Writing Large Data</a></li>
+    <li><a class="dropdown-item" href="../articles/dplyr_integration.html">Using duckspatial with dplyr</a></li>
+    <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Workflows</h6></li>
+    <li><a class="dropdown-item" href="../articles/geometry_ops.html">Geometry Processing and Measurements</a></li>
+    <li><a class="dropdown-item" href="../articles/spatial_joins.html">Spatial Joins, Filters and Predicates</a></li>
     <li><a class="dropdown-item" href="../articles/aw_interpolation.html">Areal-Weighted Interpolation</a></li>
+    <li><a class="dropdown-item" href="../articles/clustering.html">Spatial Clustering</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Performance</h6></li>
     <li><a class="dropdown-item" href="../articles/benchmark.html">Benchmarks</a></li>
@@ -186,7 +192,7 @@
       <img src="../logo.png" class="logo" alt=""><h1>Benchmark</h1>
 
 
-      <p class="date">2026-12-04</p>
+      <p class="date">2026-12-05</p>
 
       <small class="dont-index">Source: <a href="https://github.com/Cidree/duckspatial/blob/main/vignettes/benchmark.qmd" class="external-link"><code>vignettes/benchmark.qmd</code></a></small>
       <div class="d-none name"><code></code></div>
@@ -205,6 +211,7 @@
 <li><p><code>duckdb</code>: v2.0.1</p></li>
 <li><p><code>sf</code>: v1.1.4</p></li>
 </ul>
+<p>Each benchmark is run with <code><a href="https://bench.r-lib.org/reference/mark.html" class="external-link">bench::mark()</a></code>, and the figures show the <strong>median</strong> time and the <strong>memory allocated in R</strong> (<code>mem_alloc</code>). Note that <code>mem_alloc</code> only measures the memory allocated by R: the memory that DuckDB uses internally is not included. All benchmarks start from <code>sf</code> objects, so for {duckspatial} the time to move the data into DuckDB is included. {duckspatial} returns its default output (a <code>duckspatial_df</code>): the operation is computed inside DuckDB, but the time to convert the result to <code>sf</code> is not included. Absolute times depend on the hardware (number of cores, RAM), so focus on the ratios between packages rather than on the absolute numbers.</p>
 <section class="section level3"><h3 id="tldr">TL;DR<a class="anchor" aria-label="anchor" href="#tldr"></a>
 </h3>
 <p>{duckspatial} is substantially faster and allocates far less memory than {sf} in almost all cases, with the advantage becoming more pronounced on larger datasets. The one exception is pairwise distance calculation, where the gap in computation time narrows considerably.</p>

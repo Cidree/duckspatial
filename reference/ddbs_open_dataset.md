@@ -54,7 +54,8 @@ ddbs_open_dataset(
 
   Layer name or index to read (ST_Read). For DuckDB database files, this
   is required and specifies the table name to read. Default is NULL
-  (first layer for ST_Read).
+  (first layer for ST_Read, with a warning naming it when the file has
+  more than one layer).
 
 - geom_col:
 

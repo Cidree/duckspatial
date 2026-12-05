@@ -65,7 +65,7 @@ countries_ddbs <- ddbs_open_dataset(
   )
 )
 #> duckdb keeps downloaded extensions and secrets in a temporary directory:
-#> ℹ /tmp/Rtmp7yeW0G/duckdb
+#> ℹ /tmp/RtmpMoqEdx/duckdb
 #> This is removed when the R session ends.
 #> • Extensions are re-downloaded each session.
 #> • Secrets are lost.
@@ -252,6 +252,108 @@ plot(world_sf)
 
 ![](duckspatial_files/figure-html/unnamed-chunk-7-1.png)
 
+### Mixing {duckspatial} and {dplyr}
+
+A `duckspatial_df` is also a lazy {dbplyr} table, so `ddbs_*()`
+functions and {dplyr} verbs can be chained in the same pipe. Everything
+is translated to SQL and runs inside DuckDB:
+
+``` r
+
+countries_ddbs |>
+  filter(ISO3_CODE %in% c("ESP", "PRT", "FRA")) |>
+  ddbs_area() |>
+  mutate(area_km2 = area / 1e6) |>
+  select(NAME_ENGL, area_km2)
+#> # A duckspatial lazy spatial table
+#> # ● CRS: EPSG:4326 
+#> # ● Geometry column: geometry 
+#> # ● Geometry type: POLYGON 
+#> # ● Bounding box: xmin: -9.487 ymin: 36.023 xmax: 8.2326 ymax: 51.089 
+#> # Data backed by DuckDB (dbplyr lazy evaluation)
+#> # Use ddbs_collect() or st_as_sf() to materialize to sf
+#> #
+#> # A query:  ?? x 3
+#> # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1020-azure:R 4.6.2/:memory:]
+#>   NAME_ENGL area_km2 geometry                                                   
+#>   <chr>        <dbl> <wk_wkb>                                                   
+#> 1 Spain      493513. <POLYGON ((-1.78598 43.35048, -1.7289 43.29609, -1.38927 4…
+#> 2 France     540321. <POLYGON ((2.54601 51.08938, 2.57769 51.00052, 2.60704 50.…
+#> 3 Portugal    89260. <POLYGON ((-7.40192 37.17483, -7.8877 36.97288, -8.17413 3…
+```
+
+Several `ddbs_*()` functions are also available as DuckDB macros, so
+they can be used *inside*
+[`mutate()`](https://dplyr.tidyverse.org/reference/mutate.html) and
+[`summarise()`](https://dplyr.tidyverse.org/reference/summarise.html) on
+the geometry column (here called `geometry`):
+
+``` r
+
+countries_ddbs |>
+  mutate(area_km2 = ddbs_area(geometry) / 1e6) |>
+  arrange(desc(area_km2)) |>
+  select(NAME_ENGL, area_km2) |>
+  head(5)
+#> # A duckspatial lazy spatial table
+#> # ● CRS: EPSG:4326 
+#> # ● Geometry column: geometry 
+#> # ● Geometry type: POLYGON 
+#> # ● Bounding box: xmin: -178.91 ymin: -89.9 xmax: 180 ymax: 77.708 
+#> # Data backed by DuckDB (dbplyr lazy evaluation)
+#> # Use ddbs_collect() or st_as_sf() to materialize to sf
+#> #
+#> # A query:  ?? x 3
+#> # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1020-azure:R 4.6.2/:memory:]
+#>   NAME_ENGL           area_km2 geometry                                         
+#>   <chr>                  <dbl> <wk_wkb>                                         
+#> 1 Russian Federation 16532227. <POLYGON ((130.6749 42.28361, 130.6339 42.41417,…
+#> 2 Antarctica         12383030. <POLYGON ((-57.17601 -63.28141, -56.88297 -63.52…
+#> 3 China               9313529. <POLYGON ((130.6339 42.41417, 130.5238 42.56606,…
+#> 4 Canada              8990324. <POLYGON ((-67.27016 45.18856, -67.36083 45.1690…
+#> 5 Brazil              8481088. <POLYGON ((-56.47737 1.94594, -56.03171 1.84199,…
+```
+
+See
+[`vignette("dplyr_integration")`](https://cidree.github.io/duckspatial/articles/dplyr_integration.md)
+for more details.
+
+### Choosing the output
+
+By default, {duckspatial} functions return a lazy `duckspatial_df`. If
+you prefer to get an `sf` object directly, use `mode = "sf"` in a single
+call, or set it globally with
+[`ddbs_options()`](https://cidree.github.io/duckspatial/reference/ddbs_options.md):
+
+``` r
+
+# one call
+ddbs_union(countries_ddbs, mode = "sf")
+
+# all calls in the session
+ddbs_options(mode = "sf")
+```
+
+[`ddbs_collect()`](https://cidree.github.io/duckspatial/reference/ddbs_collect.md)
+(and [`collect()`](https://dplyr.tidyverse.org/reference/compute.html))
+can also materialize the data in other formats with the `as` argument:
+`"sf"` (default), `"tibble"` (drops the geometry), `"raw"` (geometry as
+WKB) and `"geoarrow"`.
+
+If a lazy pipeline is long and you are going to reuse its result several
+times,
+[`ddbs_compute()`](https://cidree.github.io/duckspatial/reference/ddbs_compute.md)
+executes it once and stores the result in a temporary DuckDB table. The
+result is still a `duckspatial_df`, but the next operations start from
+the stored table instead of running the whole pipeline again:
+
+``` r
+
+countries_valid <- countries_ddbs |>
+  ddbs_make_valid() |>
+  ddbs_compute()
+```
+
 ## Working in a database
 
 So far we have been using the default, temporary DuckDB connection that
@@ -280,7 +382,7 @@ loads it, all in one call:
 
 conn <- ddbs_create_conn()
 #> duckdb keeps downloaded extensions and secrets in a temporary directory:
-#> ℹ /tmp/Rtmp7yeW0G/duckdb
+#> ℹ /tmp/RtmpMoqEdx/duckdb
 #> This is removed when the R session ends.
 #> • Extensions are re-downloaded each session.
 #> • Secrets are lost.
@@ -298,13 +400,26 @@ conn <- ddbs_create_conn(
   memory_limit_gb = 8
 )
 #> duckdb keeps downloaded extensions and secrets in a temporary directory:
-#> ℹ /tmp/Rtmp7yeW0G/duckdb
+#> ℹ /tmp/RtmpMoqEdx/duckdb
 #> This is removed when the R session ends.
 #> • Extensions are re-downloaded each session.
 #> • Secrets are lost.
 #> ℹ Run duckdb(shared_home = TRUE) (or create ~/.duckdb) to keep them (suitable for most users).
 #> ℹ Run duckdb(shared_home = FALSE) to accept the temporary directory (and silence this message).
 #> ℹ See ?duckdb_storage for details and alternatives.
+```
+
+The resources of an existing connection, including the default one, can
+be changed with
+[`ddbs_set_resources()`](https://cidree.github.io/duckspatial/reference/ddbs_set_resources.md),
+and
+[`ddbs_sitrep()`](https://cidree.github.io/duckspatial/reference/ddbs_sitrep.md)
+prints a summary of the current options and of the default connection:
+
+``` r
+
+ddbs_set_resources(ddbs_default_conn(), threads = 4, memory_limit_gb = 4)
+ddbs_sitrep()
 ```
 
 Under the hood,
@@ -385,7 +500,7 @@ ddbs_read_table(conn, "world") |>
 #> ✔ table world successfully imported.
 ```
 
-![](duckspatial_files/figure-html/unnamed-chunk-14-1.png)
+![](duckspatial_files/figure-html/unnamed-chunk-16-1.png)
 
 When you are done, close the connection. Because this is an in-memory
 database, all tables written to it will be discarded:
@@ -438,39 +553,19 @@ directly on the file, or
 [`as_duckspatial_df()`](https://cidree.github.io/duckspatial/reference/as_duckspatial_df.md)
 if you are manually managing connections.
 
-**A Note on CRS Persistence:** By default, `duckspatial` ensures that
-CRS metadata is preserved when saving tables to persistent DuckDB files.
-It achieves this using two complementary strategies:
+**A note on CRS persistence:** {duckspatial} keeps the CRS of the tables
+you write to a DuckDB database file. With DuckDB storage version v1.5.0
+or later (the default is `"v2.0.0"`, set by `duckdb_storage_version` in
+[`ddbs_create_conn()`](https://cidree.github.io/duckspatial/reference/ddbs_create_conn.md)
+and
+[`ddbs_write_dataset()`](https://cidree.github.io/duckspatial/reference/ddbs_write_dataset.md)),
+the CRS is stored natively in the `GEOMETRY` column type. With older
+storage versions, {duckspatial} stores it as a JSON comment on the
+geometry column instead. Other tools (QGIS, GDAL, other DuckDB clients)
+read the native CRS, but not that comment.
 
-1.  **Native Spatial Storage** (`duckdb_storage_version = "v1.5.0"`):
-    When using DuckDB 1.5.0+ (the default mode in both
-    [`ddbs_create_conn()`](https://cidree.github.io/duckspatial/reference/ddbs_create_conn.md)
-    and
-    [`ddbs_write_dataset()`](https://cidree.github.io/duckspatial/reference/ddbs_write_dataset.md)),
-    CRS information is stored directly within the database catalog.
-2.  **Legacy Compatibility** (`duckdb_storage_version = "v1.0.0"`): For
-    older DuckDB versions or legacy storage modes, `duckspatial` embeds
-    the CRS as a specialized JSON comment on the geometry column.
-
-For more information on DuckDB storage versions and compatibility
-guarantees, see the official [DuckDB Storage
-documentation](https://duckdb.org/docs/internals/storage).
-
-> **Technical Note on Interoperability**
->
-> The **Legacy Compatibility** strategy is a `duckspatial`-specific
-> convention. Because DuckDB does not natively support CRS metadata in
-> older storage versions, we “hijack” the column comment field to store
-> this information.
->
-> While this ensures consistent behavior within `duckspatial`, **other
-> spatial software (like QGIS, GDAL, or other DuckDB clients) will not
-> recognize this metadata.** If you need to share your DuckDB files with
-> other tools while preserving CRS, we strongly recommend using the
-> **Native Spatial Storage** (default) or exporting to **GeoParquet**.
-
-This means that in most cases, you **do not** need to provide a `crs`
-argument when reopening a table:
+So, in most cases, you **do not** need to provide a `crs` argument when
+reopening a table:
 
 ``` r
 
@@ -478,10 +573,15 @@ argument when reopening a table:
 reopened_world <- ddbs_open_dataset("my_database.duckdb", layer = "world")
 ```
 
-Manual CRS input is typically only required if: \* The original data
-lacked CRS information entirely. \* You are reading a DuckDB file
-created by another tool that does not follow these persistence
-conventions.
+Manual CRS input is typically only required if:
+
+- The original data lacked CRS information entirely.
+- You are reading a DuckDB file created by another tool that does not
+  follow these conventions.
+
+See
+[`vignette("io_large_data")`](https://cidree.github.io/duckspatial/articles/io_large_data.md)
+for more details on storage versions and file formats.
 
 **Recommendation:** While DuckDB storage is now robust for spatial
 metadata, **saving your data to GeoParquet files (`.parquet`) via
@@ -489,3 +589,19 @@ metadata, **saving your data to GeoParquet files (`.parquet`) via
 remains an excellent choice for interoperability, as GeoParquet is a
 standardized format designed specifically for durable spatial data
 storage.
+
+## Where next
+
+- [`vignette("io_large_data")`](https://cidree.github.io/duckspatial/articles/io_large_data.md):
+  reading and writing large files, GeoParquet, and out-of-memory
+  workflows.
+- [`vignette("dplyr_integration")`](https://cidree.github.io/duckspatial/articles/dplyr_integration.md):
+  using {dplyr} verbs and {duckspatial} macros together.
+- [`vignette("geometry_ops")`](https://cidree.github.io/duckspatial/articles/geometry_ops.md):
+  geometry processing and measurements, with their {sf} equivalents.
+- [`vignette("spatial_joins")`](https://cidree.github.io/duckspatial/articles/spatial_joins.md):
+  spatial joins, filters and predicates.
+- [`vignette("aw_interpolation")`](https://cidree.github.io/duckspatial/articles/aw_interpolation.md):
+  areal-weighted interpolation.
+- [`vignette("clustering")`](https://cidree.github.io/duckspatial/articles/clustering.md):
+  clustering geometries with DBSCAN and K-means.

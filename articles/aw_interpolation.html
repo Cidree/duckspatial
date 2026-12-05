@@ -137,7 +137,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">duckspatial</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.0.9000</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -152,9 +152,15 @@
 <li class="active nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles">
-<li><h6 class="dropdown-header" data-toc-skip>Workflows</h6></li>
-    <li><a class="dropdown-item" href="../articles/spatial_joins.html">Spatial Joins</a></li>
+<li><h6 class="dropdown-header" data-toc-skip>Core concepts</h6></li>
+    <li><a class="dropdown-item" href="../articles/io_large_data.html">Reading and Writing Large Data</a></li>
+    <li><a class="dropdown-item" href="../articles/dplyr_integration.html">Using duckspatial with dplyr</a></li>
+    <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Workflows</h6></li>
+    <li><a class="dropdown-item" href="../articles/geometry_ops.html">Geometry Processing and Measurements</a></li>
+    <li><a class="dropdown-item" href="../articles/spatial_joins.html">Spatial Joins, Filters and Predicates</a></li>
     <li><a class="dropdown-item" href="../articles/aw_interpolation.html">Areal-Weighted Interpolation</a></li>
+    <li><a class="dropdown-item" href="../articles/clustering.html">Spatial Clustering</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Performance</h6></li>
     <li><a class="dropdown-item" href="../articles/benchmark.html">Benchmarks</a></li>
@@ -186,7 +192,7 @@
       <img src="../logo.png" class="logo" alt=""><h1>Areal Interpolation</h1>
 
 
-      <p class="date">2026-12-04</p>
+      <p class="date">2026-12-05</p>
 
       <small class="dont-index">Source: <a href="https://github.com/Cidree/duckspatial/blob/main/vignettes/aw_interpolation.qmd" class="external-link"><code>vignettes/aw_interpolation.qmd</code></a></small>
       <div class="d-none name"><code></code></div>
@@ -199,12 +205,14 @@
 
     <p>This vignette demonstrates how to use <code><a href="../reference/ddbs_interpolate_aw.html">ddbs_interpolate_aw()</a></code> to perform areal-weighted interpolation. This technique is essential when you need to transfer attributes from one set of polygons (source) to another incongruent set of polygons (target) based on their area of overlap.</p>
 <p><code><a href="../reference/ddbs_interpolate_aw.html">ddbs_interpolate_aw()</a></code> can be 9-30x faster than <code><a href="https://r-spatial.github.io/sf/reference/interpolate_aw.html" class="external-link">sf::st_interpolate_aw</a></code> or <a href="https://chris-prener.github.io/areal/reference/aw_interpolate.html" class="external-link"><code>areal::aw_interpolate</code></a> (see benchmarks in <a href="https://www.ekotov.pro/ducksf/" target="_blank" class="external-link"><code>{ducksf}</code></a> where prototype of <code><a href="../reference/ddbs_interpolate_aw.html">ddbs_interpolate_aw()</a></code> was originally developed).</p>
-<p><code>duckspatial</code> handles these heavy geometric calculations efficiently using DuckDB. We will cover three scenarios:</p>
+<p><code>duckspatial</code> handles these heavy geometric calculations efficiently using DuckDB. We will cover four scenarios:</p>
 <ol type="1">
 <li>
 <strong>Extensive vs. Intensive</strong>: Understanding the difference between mass-preserving counts and densities.</li>
 <li>
 <strong>Fast Output</strong>: Returning a <code>tibble</code> (no geometry) for maximum speed.</li>
+<li>
+<strong>Geographic CRS</strong>: Interpolating data in longitude/latitude with <code>join_crs</code>.</li>
 <li>
 <strong>Database Mode</strong>: Performing operations on persistent database tables.</li>
 </ol>
@@ -230,6 +238,7 @@
 <span><span class="va">nc</span><span class="op">$</span><span class="va">source_id</span> <span class="op">&lt;-</span> <span class="fl">1</span><span class="op">:</span><span class="fu"><a href="https://rspatial.github.io/terra/reference/dimensions.html" class="external-link">nrow</a></span><span class="op">(</span><span class="va">nc</span><span class="op">)</span></span>
 <span><span class="va">grid</span><span class="op">$</span><span class="va">target_id</span> <span class="op">&lt;-</span> <span class="fl">1</span><span class="op">:</span><span class="fu"><a href="https://rspatial.github.io/terra/reference/dimensions.html" class="external-link">nrow</a></span><span class="op">(</span><span class="va">grid</span><span class="op">)</span></span></code></pre></div>
 </div>
+<p><code><a href="../reference/ddbs_interpolate_aw.html">ddbs_interpolate_aw()</a></code> accepts <code>sf</code> objects, <code>duckspatial_df</code> objects, or table names. In this vignette we pass <code>sf</code> objects and ask for an <code>sf</code> result with <code>mode = "sf"</code>; without it, the result would be a lazy <code>duckspatial_df</code>.</p>
 </section><section class="level2"><h2 id="extensive-vs--intensive-interpolation">1) Extensive vs. Intensive Interpolation<a class="anchor" aria-label="anchor" href="#extensive-vs--intensive-interpolation"></a>
 </h2>
 <p>Areal interpolation works differently depending on the nature of the data.</p>
@@ -249,7 +258,7 @@
 <span>  mode <span class="op">=</span> <span class="st">"sf"</span></span>
 <span><span class="op">)</span></span>
 <span><span class="co">#&gt; duckdb keeps downloaded extensions and secrets in a temporary directory:</span></span>
-<span><span class="co">#&gt; ℹ /tmp/RtmpxE6PqG/duckdb</span></span>
+<span><span class="co">#&gt; ℹ /tmp/RtmpkVD8VL/duckdb</span></span>
 <span><span class="co">#&gt; This is removed when the R session ends.</span></span>
 <span><span class="co">#&gt; • Extensions are re-downloaded each session.</span></span>
 <span><span class="co">#&gt; • Secrets are lost.</span></span>
@@ -269,30 +278,33 @@
 </section><section class="level3"><h3 id="case-b-intensive-variables-densitiesratios">Case B: Intensive Variables (Densities/Ratios)<a class="anchor" aria-label="anchor" href="#case-b-intensive-variables-densitiesratios"></a>
 </h3>
 <p>Variables like population density or infection rates are <strong>spatially intensive</strong>. If a source polygon is split, the density remains the same in both pieces. <code>duckspatial</code> handles this by calculating the area-weighted average.</p>
+<p><code>BIR74</code> is a count, so we first derive an intensive variable from it: the birth density, in births per km².</p>
 <div class="cell">
 <div class="sourceCode cell-code" id="cb4"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="co"># Interpolate 'BIR74' treating it as an intensive variable (e.g. density assumption)</span></span>
+<code class="sourceCode R"><span><span class="co"># Births per km2 (an intensive variable)</span></span>
+<span><span class="va">nc</span><span class="op">$</span><span class="va">BIR74_DENS</span> <span class="op">&lt;-</span> <span class="va">nc</span><span class="op">$</span><span class="va">BIR74</span> <span class="op">/</span> <span class="fu"><a href="https://rdrr.io/r/base/numeric.html" class="external-link">as.numeric</a></span><span class="op">(</span><span class="fu"><a href="https://r-spatial.github.io/sf/reference/geos_measures.html" class="external-link">st_area</a></span><span class="op">(</span><span class="va">nc</span><span class="op">)</span> <span class="op">/</span> <span class="fl">1e6</span><span class="op">)</span></span>
+<span></span>
 <span><span class="va">res_intensive</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ddbs_interpolate_aw.html">ddbs_interpolate_aw</a></span><span class="op">(</span></span>
 <span>  target <span class="op">=</span> <span class="va">grid</span>,</span>
 <span>  source <span class="op">=</span> <span class="va">nc</span>,</span>
 <span>  tid <span class="op">=</span> <span class="st">"target_id"</span>,</span>
 <span>  sid <span class="op">=</span> <span class="st">"source_id"</span>,</span>
-<span>  intensive <span class="op">=</span> <span class="st">"BIR74"</span>, <span class="co"># Treated as density here</span></span>
+<span>  intensive <span class="op">=</span> <span class="st">"BIR74_DENS"</span>,</span>
 <span>  weight <span class="op">=</span> <span class="st">"sum"</span>,      <span class="co"># Standard behavior for intensive vars</span></span>
 <span>  mode <span class="op">=</span> <span class="st">"sf"</span></span>
 <span><span class="op">)</span></span></code></pre></div>
 </div>
 </section><section class="level3"><h3 id="visual-comparison">Visual Comparison<a class="anchor" aria-label="anchor" href="#visual-comparison"></a>
 </h3>
-<p>Notice the difference in patterns. Extensive interpolation accumulates values based on how much “stuff” falls into a grid cell, while intensive interpolation smoothes the values based on overlap.</p>
+<p>Notice the difference in patterns. Extensive interpolation accumulates values based on how much “stuff” falls into a grid cell, so cells that only partly cover the state get low counts. Intensive interpolation averages the densities of the counties that overlap each cell, weighted by the overlapping area.</p>
 <div class="cell">
 <div class="sourceCode cell-code" id="cb5"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Combine for plotting</span></span>
 <span><span class="va">plot_data</span> <span class="op">&lt;-</span> <span class="va">res_extensive</span><span class="op">[</span>, <span class="st">"BIR74"</span><span class="op">]</span></span>
 <span><span class="fu"><a href="https://rspatial.github.io/terra/reference/names.html" class="external-link">names</a></span><span class="op">(</span><span class="va">plot_data</span><span class="op">)</span><span class="op">[</span><span class="fl">1</span><span class="op">]</span> <span class="op">&lt;-</span> <span class="st">"Extensive_Count"</span></span>
-<span><span class="va">plot_data</span><span class="op">$</span><span class="va">Intensive_Value</span> <span class="op">&lt;-</span> <span class="va">res_intensive</span><span class="op">$</span><span class="va">BIR74</span></span>
+<span><span class="va">plot_data</span><span class="op">$</span><span class="va">Intensive_Density</span> <span class="op">&lt;-</span> <span class="va">res_intensive</span><span class="op">$</span><span class="va">BIR74_DENS</span></span>
 <span></span>
-<span><span class="fu"><a href="https://rspatial.github.io/terra/reference/plot.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">plot_data</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Extensive_Count"</span>, <span class="st">"Intensive_Value"</span><span class="op">)</span><span class="op">]</span>, </span>
+<span><span class="fu"><a href="https://rspatial.github.io/terra/reference/plot.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">plot_data</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Extensive_Count"</span>, <span class="st">"Intensive_Density"</span><span class="op">)</span><span class="op">]</span>, </span>
 <span>     main <span class="op">=</span> <span class="st">"Interpolation Methods Comparison"</span>,</span>
 <span>     border <span class="op">=</span> <span class="st">"grey90"</span>,</span>
 <span>     key.pos <span class="op">=</span> <span class="fl">4</span><span class="op">)</span></span></code></pre></div>
@@ -329,16 +341,61 @@
 <span><span class="co">#&gt; 5         5   NA </span></span>
 <span><span class="co">#&gt; 6         6  753.</span></span></code></pre></div>
 </div>
-</section><section class="level2"><h2 id="database-mode-large-data-workflows">3) Database Mode: Large Data Workflows<a class="anchor" aria-label="anchor" href="#database-mode-large-data-workflows"></a>
+<p>Alternatively, <code><a href="../reference/ddbs_drop_geometry.html">ddbs_drop_geometry()</a></code> drops the geometry column but keeps the result lazy, inside DuckDB.</p>
+</section><section class="level2"><h2 id="geographic-crs-join_crs">3) Geographic CRS: <code>join_crs</code>
+<a class="anchor" aria-label="anchor" href="#geographic-crs-join_crs"></a>
+</h2>
+<p>Areas computed on longitude/latitude coordinates are not meaningful, so the source and target should be in a projected, equal-area CRS. If your data is in a geographic CRS, you don’t need to reproject it yourself: <code>join_crs</code> reprojects both layers temporarily, only to compute the intersections and their areas. The result keeps the CRS of the target.</p>
+<div class="cell">
+<div class="sourceCode cell-code" id="cb7"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">nc_lonlat</span>   <span class="op">&lt;-</span> <span class="fu"><a href="https://r-spatial.github.io/sf/reference/st_transform.html" class="external-link">st_transform</a></span><span class="op">(</span><span class="va">nc</span>, <span class="fl">4326</span><span class="op">)</span></span>
+<span><span class="va">grid_lonlat</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://r-spatial.github.io/sf/reference/st_transform.html" class="external-link">st_transform</a></span><span class="op">(</span><span class="va">grid</span>, <span class="fl">4326</span><span class="op">)</span></span>
+<span></span>
+<span><span class="va">res_lonlat</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ddbs_interpolate_aw.html">ddbs_interpolate_aw</a></span><span class="op">(</span></span>
+<span>  target <span class="op">=</span> <span class="va">grid_lonlat</span>,</span>
+<span>  source <span class="op">=</span> <span class="va">nc_lonlat</span>,</span>
+<span>  tid <span class="op">=</span> <span class="st">"target_id"</span>,</span>
+<span>  sid <span class="op">=</span> <span class="st">"source_id"</span>,</span>
+<span>  extensive <span class="op">=</span> <span class="st">"BIR74"</span>,</span>
+<span>  weight <span class="op">=</span> <span class="st">"total"</span>,</span>
+<span>  join_crs <span class="op">=</span> <span class="fl">5070</span></span>
+<span><span class="op">)</span></span>
+<span></span>
+<span><span class="va">res_lonlat</span></span>
+<span><span class="co">#&gt; # A duckspatial lazy spatial table</span></span>
+<span><span class="co">#&gt; # ● CRS: EPSG:4326 </span></span>
+<span><span class="co">#&gt; # ● Geometry column: x </span></span>
+<span><span class="co">#&gt; # ● Geometry type: POLYGON </span></span>
+<span><span class="co">#&gt; # ● Bounding box: xmin: -84.382 ymin: 33.457 xmax: -75.192 ymax: 37.636 </span></span>
+<span><span class="co">#&gt; # Data backed by DuckDB (dbplyr lazy evaluation)</span></span>
+<span><span class="co">#&gt; # Use ddbs_collect() or st_as_sf() to materialize to sf</span></span>
+<span><span class="co">#&gt; #</span></span>
+<span><span class="co">#&gt; # A query:  ?? x 3</span></span>
+<span><span class="co">#&gt; # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1020-azure:R 4.6.2/:memory:]</span></span>
+<span><span class="co">#&gt;    target_id x                                                             BIR74</span></span>
+<span><span class="co">#&gt;        &lt;int&gt; &lt;wk_wkb&gt;                                                      &lt;dbl&gt;</span></span>
+<span><span class="co">#&gt;  1         1 &lt;POLYGON ((-84.38198 34.61287, -83.53281 34.52481, -83.43402… 1168.</span></span>
+<span><span class="co">#&gt;  2         2 &lt;POLYGON ((-83.53281 34.52481, -82.68563 34.43058, -82.58031…  379.</span></span>
+<span><span class="co">#&gt;  3         3 &lt;POLYGON ((-82.68563 34.43058, -81.84058 34.3302, -81.72877 …   NA </span></span>
+<span><span class="co">#&gt;  4         4 &lt;POLYGON ((-81.84058 34.3302, -80.99778 34.22368, -80.87953 …   NA </span></span>
+<span><span class="co">#&gt;  5         5 &lt;POLYGON ((-80.99778 34.22368, -80.15735 34.11105, -80.03272…   NA </span></span>
+<span><span class="co">#&gt;  6         6 &lt;POLYGON ((-80.15735 34.11105, -79.31942 33.99233, -79.18846…  753.</span></span>
+<span><span class="co">#&gt;  7         7 &lt;POLYGON ((-79.31942 33.99233, -78.4841 33.86755, -78.34688 … 5731.</span></span>
+<span><span class="co">#&gt;  8         8 &lt;POLYGON ((-78.4841 33.86755, -77.6515 33.73673, -77.50808 3… 8000.</span></span>
+<span><span class="co">#&gt;  9         9 &lt;POLYGON ((-77.6515 33.73673, -76.82175 33.59991, -76.6722 3…   NA </span></span>
+<span><span class="co">#&gt; 10        10 &lt;POLYGON ((-76.82175 33.59991, -75.99495 33.45709, -75.83933…   NA </span></span>
+<span><span class="co">#&gt; # ℹ more rows</span></span></code></pre></div>
+</div>
+</section><section class="level2"><h2 id="database-mode-large-data-workflows">4) Database Mode: Large Data Workflows<a class="anchor" aria-label="anchor" href="#database-mode-large-data-workflows"></a>
 </h2>
 <p>For datasets larger than memory, or for persistent pipelines, you can perform the interpolation directly inside the DuckDB database without pulling data into R until the end.</p>
 <p>First, let’s establish a connection and load our spatial layers into tables.</p>
 <div class="cell">
-<div class="sourceCode cell-code" id="cb7"><pre class="downlit sourceCode r">
+<div class="sourceCode cell-code" id="cb8"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Create connection</span></span>
 <span><span class="va">conn</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ddbs_create_conn.html">ddbs_create_conn</a></span><span class="op">(</span><span class="op">)</span></span>
 <span><span class="co">#&gt; duckdb keeps downloaded extensions and secrets in a temporary directory:</span></span>
-<span><span class="co">#&gt; ℹ /tmp/RtmpxE6PqG/duckdb</span></span>
+<span><span class="co">#&gt; ℹ /tmp/RtmpkVD8VL/duckdb</span></span>
 <span><span class="co">#&gt; This is removed when the R session ends.</span></span>
 <span><span class="co">#&gt; • Extensions are re-downloaded each session.</span></span>
 <span><span class="co">#&gt; • Secrets are lost.</span></span>
@@ -356,7 +413,7 @@
 </div>
 <p>Now we run the interpolation by referencing the table names. We can also use the <code>name</code> argument to save the result directly to a new table instead of returning it to R.</p>
 <div class="cell">
-<div class="sourceCode cell-code" id="cb8"><pre class="downlit sourceCode r">
+<div class="sourceCode cell-code" id="cb9"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Run interpolation and save to new table 'nc_grid_births'</span></span>
 <span><span class="fu"><a href="../reference/ddbs_interpolate_aw.html">ddbs_interpolate_aw</a></span><span class="op">(</span></span>
 <span>  conn <span class="op">=</span> <span class="va">conn</span>,</span>
@@ -373,12 +430,15 @@
 <span><span class="co">#&gt; ✔ Query successful</span></span>
 <span></span>
 <span><span class="co"># Verify the table was created</span></span>
-<span><span class="fu">DBI</span><span class="fu">::</span><span class="fu"><a href="https://dbi.r-dbi.org/reference/dbListTables.html" class="external-link">dbListTables</a></span><span class="op">(</span><span class="va">conn</span><span class="op">)</span></span>
-<span><span class="co">#&gt; [1] "grid_table"     "nc_grid_births" "nc_table"</span></span></code></pre></div>
+<span><span class="fu"><a href="../reference/ddbs_list_tables.html">ddbs_list_tables</a></span><span class="op">(</span><span class="va">conn</span><span class="op">)</span></span>
+<span><span class="co">#&gt;   table_schema     table_name table_type</span></span>
+<span><span class="co">#&gt; 1         main     grid_table BASE TABLE</span></span>
+<span><span class="co">#&gt; 2         main nc_grid_births BASE TABLE</span></span>
+<span><span class="co">#&gt; 3         main       nc_table BASE TABLE</span></span></code></pre></div>
 </div>
 <p>We can now query this table or read it back later.</p>
 <div class="cell">
-<div class="sourceCode cell-code" id="cb9"><pre class="downlit sourceCode r">
+<div class="sourceCode cell-code" id="cb10"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Read the result back from the database</span></span>
 <span><span class="va">final_sf</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ddbs_read_table.html">ddbs_read_table</a></span><span class="op">(</span><span class="va">conn</span>, <span class="st">"nc_grid_births"</span><span class="op">)</span></span>
 <span><span class="co">#&gt; ✔ table nc_grid_births successfully imported.</span></span>
@@ -397,25 +457,7 @@
 <span><span class="co">#&gt; 5         5        NA POLYGON ((1365975 1348021, ...</span></span>
 <span><span class="co">#&gt; 6         6  752.9156 POLYGON ((1443895 1348021, ...</span></span></code></pre></div>
 </div>
-<p>If we only wanted the database table, without the geometry, we could do:</p>
-<div class="cell">
-<div class="sourceCode cell-code" id="cb10"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="../reference/ddbs_interpolate_aw.html">ddbs_interpolate_aw</a></span><span class="op">(</span></span>
-<span>  conn <span class="op">=</span> <span class="va">conn</span>,</span>
-<span>  target <span class="op">=</span> <span class="st">"grid_table"</span>,</span>
-<span>  source <span class="op">=</span> <span class="st">"nc_table"</span>,</span>
-<span>  tid <span class="op">=</span> <span class="st">"target_id"</span>,</span>
-<span>  sid <span class="op">=</span> <span class="st">"source_id"</span>,</span>
-<span>  extensive <span class="op">=</span> <span class="st">"BIR74"</span>,</span>
-<span>  weight <span class="op">=</span> <span class="st">"total"</span>,</span>
-<span>  name <span class="op">=</span> <span class="st">"nc_grid_births"</span>, <span class="co"># &lt;--- Writes to DB</span></span>
-<span>  overwrite <span class="op">=</span> <span class="cn">TRUE</span>,</span>
-<span>  mode <span class="op">=</span> <span class="st">"tibble"</span></span>
-<span><span class="op">)</span></span>
-<span><span class="co">#&gt; ℹ Table &lt;nc_grid_births&gt; dropped</span></span>
-<span><span class="co">#&gt; ✔ Query successful</span></span></code></pre></div>
-</div>
-<p>And preview this table directly in the database:</p>
+<p>We can also open it lazily, to keep working on it inside DuckDB:</p>
 <div class="cell">
 <div class="sourceCode cell-code" id="cb11"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/as_duckspatial_df.html">as_duckspatial_df</a></span><span class="op">(</span><span class="st">"nc_grid_births"</span>, <span class="va">conn</span><span class="op">)</span></span>
@@ -448,7 +490,7 @@
 <p>Always close the connection when finished.</p>
 <div class="cell">
 <div class="sourceCode cell-code" id="cb12"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu">duckdb</span><span class="fu">::</span><span class="fu">dbDisconnect</span><span class="op">(</span><span class="va">conn</span><span class="op">)</span></span></code></pre></div>
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/ddbs_stop_conn.html">ddbs_stop_conn</a></span><span class="op">(</span><span class="va">conn</span><span class="op">)</span></span></code></pre></div>
 </div>
 </section></section><script id="quarto-html-after-body" type="application/javascript">
   window.document.addEventListener("DOMContentLoaded", function (event) {

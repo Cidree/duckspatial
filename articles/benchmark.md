@@ -19,6 +19,18 @@ Results shown here were produced on 2026-12-04 with:
 
 - `sf`: v1.1.4
 
+Each benchmark is run with
+[`bench::mark()`](https://bench.r-lib.org/reference/mark.html), and the
+figures show the **median** time and the **memory allocated in R**
+(`mem_alloc`). Note that `mem_alloc` only measures the memory allocated
+by R: the memory that DuckDB uses internally is not included. All
+benchmarks start from `sf` objects, so for {duckspatial} the time to
+move the data into DuckDB is included. {duckspatial} returns its default
+output (a `duckspatial_df`): the operation is computed inside DuckDB,
+but the time to convert the result to `sf` is not included. Absolute
+times depend on the hardware (number of cores, RAM), so focus on the
+ratios between packages rather than on the absolute numbers.
+
 ### TL;DR
 
 {duckspatial} is substantially faster and allocates far less memory than

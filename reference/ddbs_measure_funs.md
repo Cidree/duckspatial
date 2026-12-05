@@ -90,10 +90,11 @@ ddbs_azimuth(
 
 - name:
 
-  A character string of length one specifying the name of the table, or
-  a character string of length two specifying the schema and table
-  names. If `NULL` (the default), no table is written and the result is
-  returned as a `duckspatial_df` or `sf` object, depending on `mode`
+  A character string of length one specifying the name of the table
+  (optionally schema-qualified as `"schema.table"`), or a character
+  vector of length two, `c(schema, table)`. If `NULL` (the default), no
+  table is written and the result is returned as a `duckspatial_df` or
+  `sf` object, depending on `mode`
 
 - mode:
 
@@ -167,7 +168,9 @@ For `ddbs_area`, `ddbs_length`, and `ddbs_perimeter`:
   returns `TRUE` (invisibly).
 
 For `ddbs_distance`: A `units` matrix with dimensions nrow(x), nrow(y)
-when `mode = "sf"`, or a lazy `tbl_duckdb_connection` otherwise.
+when `mode = "sf"`, or a lazy `tbl_duckdb_connection` otherwise. When
+`name` is provided, the result is written as a table in the DuckDB
+connection and `TRUE` is returned (invisibly).
 
 Results are in metres (square metres for area) for geographic (lon/lat)
 CRSs, and in the CRS units for projected CRSs (e.g. `[US_survey_foot^2]`
@@ -179,7 +182,8 @@ For `ddbs_azimuth`: A numeric matrix of azimuth values (in the specified
 `unit`) with dimensions nrow(x) by nrow(y) when `mode = "sf"`, or a lazy
 `tbl_duckdb_connection` with columns `sql_ident(id_x)`,
 `sql_ident(id_y)`, and `azimuth` otherwise. Both inputs must contain
-only POINT geometries.
+only POINT geometries. When `name` is provided, the result is written as
+a table in the DuckDB connection and `TRUE` is returned (invisibly).
 
 ## Details
 

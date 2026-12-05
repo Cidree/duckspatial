@@ -120,7 +120,7 @@ formats, or can be specified explicitly via gdal_driver."><meta property="og:ima
 
     <a class="navbar-brand me-2" href="../index.html">duckspatial</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.0.9000</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -133,9 +133,15 @@ formats, or can be specified explicitly via gdal_driver."><meta property="og:ima
 <li class="active nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
-  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><h6 class="dropdown-header" data-toc-skip>Workflows</h6></li>
-    <li><a class="dropdown-item" href="../articles/spatial_joins.html">Spatial Joins</a></li>
+  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><h6 class="dropdown-header" data-toc-skip>Core concepts</h6></li>
+    <li><a class="dropdown-item" href="../articles/io_large_data.html">Reading and Writing Large Data</a></li>
+    <li><a class="dropdown-item" href="../articles/dplyr_integration.html">Using duckspatial with dplyr</a></li>
+    <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Workflows</h6></li>
+    <li><a class="dropdown-item" href="../articles/geometry_ops.html">Geometry Processing and Measurements</a></li>
+    <li><a class="dropdown-item" href="../articles/spatial_joins.html">Spatial Joins, Filters and Predicates</a></li>
     <li><a class="dropdown-item" href="../articles/aw_interpolation.html">Areal-Weighted Interpolation</a></li>
+    <li><a class="dropdown-item" href="../articles/clustering.html">Spatial Clustering</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Performance</h6></li>
     <li><a class="dropdown-item" href="../articles/benchmark.html">Benchmarks</a></li>
@@ -178,7 +184,7 @@ formats, or can be specified explicitly via <code>gdal_driver</code>.</p>
 <span>  conn <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  overwrite <span class="op">=</span> <span class="cn">FALSE</span>,</span>
 <span>  crs <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  layer <span class="op">=</span> <span class="st">"spatial"</span>,</span>
+<span>  layer <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  options <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="op">)</span>,</span>
 <span>  partitioning <span class="op">=</span> <span class="kw">if</span> <span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/class.html" class="external-link">inherits</a></span><span class="op">(</span><span class="va">data</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"tbl_lazy"</span>, <span class="st">"duckspatial_df"</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
 <span>    <span class="fu">dplyr</span><span class="fu">::</span><span class="fu"><a href="https://dplyr.tidyverse.org/reference/group_data.html" class="external-link">group_vars</a></span><span class="op">(</span><span class="va">data</span><span class="op">)</span> <span class="kw">else</span> <span class="cn">NULL</span>,</span>
@@ -231,15 +237,25 @@ connection from <code><a href="ddbs_default_conn.html">ddbs_default_conn()</a></
 
 
 <dt id="arg-overwrite">overwrite<a class="anchor" aria-label="anchor" href="#arg-overwrite"></a></dt>
-<dd><p>Logical. If <code>TRUE</code>, overwrites existing file.</p></dd>
+<dd><p>Logical. If <code>TRUE</code>, overwrites the existing file. For
+multi-layer formats (GeoPackage, SQLite and DuckDB databases), a new layer
+is added to an existing file without needing <code>overwrite</code>, and
+<code>overwrite = TRUE</code> replaces only the layer named by <code>layer</code>, keeping the
+others.</p></dd>
 
 
 <dt id="arg-crs">crs<a class="anchor" aria-label="anchor" href="#arg-crs"></a></dt>
-<dd><p>Output CRS (e.g., "EPSG:4326"). Passed to GDAL as <code>SRS</code> option. Ignored for Parquet.</p></dd>
+<dd><p>Output CRS (e.g., "EPSG:4326"). Passed to GDAL as <code>SRS</code> option.
+For Parquet, sets the CRS recorded in the GeoParquet metadata. In both
+cases the CRS is only assigned, geometries are not reprojected (use
+<code><a href="ddbs_transform.html">ddbs_transform()</a></code> for that). If <code>NULL</code> (default), the CRS of <code>data</code> is used.</p></dd>
 
 
 <dt id="arg-layer">layer<a class="anchor" aria-label="anchor" href="#arg-layer"></a></dt>
-<dd><p>Table name for native DuckDB database output.</p></dd>
+<dd><p>Name of the layer (GDAL formats with layers, such as
+GeoPackage) or of the table (DuckDB database output). If <code>NULL</code> (default),
+the file name without extension is used. Ignored for Parquet, CSV and
+single-layer formats that always use the file name (e.g. Shapefile).</p></dd>
 
 
 <dt id="arg-options">options<a class="anchor" aria-label="anchor" href="#arg-options"></a></dt>
@@ -331,6 +347,12 @@ For advanced features like cloud storage (S3) support, the
 <span class="r-in"><span><span class="fu">ddbs_write_dataset</span><span class="op">(</span><span class="va">ds</span>, <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="va">out_dir</span>, <span class="st">"output.gpkg"</span><span class="op">)</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="fu">ddbs_write_dataset</span><span class="op">(</span><span class="va">ds</span>, <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="va">out_dir</span>, <span class="st">"output.parquet"</span><span class="op">)</span><span class="op">)</span></span></span>
 <span class="r-in"><span></span></span>
+<span class="r-in"><span><span class="co"># Write several layers to the same GeoPackage</span></span></span>
+<span class="r-in"><span><span class="va">gpkg_path</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="va">out_dir</span>, <span class="st">"layers.gpkg"</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="fu">ddbs_write_dataset</span><span class="op">(</span><span class="va">ds</span>, <span class="va">gpkg_path</span>, layer <span class="op">=</span> <span class="st">"countries"</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="fu">ddbs_write_dataset</span><span class="op">(</span><span class="fu"><a href="https://rspatial.github.io/terra/reference/headtail.html" class="external-link">head</a></span><span class="op">(</span><span class="va">ds</span>, <span class="fl">10</span><span class="op">)</span>, <span class="va">gpkg_path</span>, layer <span class="op">=</span> <span class="st">"first_countries"</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="fu">sf</span><span class="fu">::</span><span class="fu"><a href="https://r-spatial.github.io/sf/reference/st_layers.html" class="external-link">st_layers</a></span><span class="op">(</span><span class="va">gpkg_path</span><span class="op">)</span></span></span>
+<span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># Explicit GDAL driver for non-standard extension</span></span></span>
 <span class="r-in"><span><span class="fu">ddbs_write_dataset</span><span class="op">(</span><span class="va">ds</span>, <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="va">out_dir</span>, <span class="st">"mydata.dat"</span><span class="op">)</span>, gdal_driver <span class="op">=</span> <span class="st">"GeoJSON"</span><span class="op">)</span></span></span>
 <span class="r-in"><span></span></span>
@@ -348,7 +370,7 @@ For advanced features like cloud storage (S3) support, the
 <span class="r-in"><span><span class="co"># Clean up</span></span></span>
 <span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/unlink.html" class="external-link">unlink</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="va">out_dir</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span></span></span>
 <span class="r-in"><span>  <span class="st">"output.geojson"</span>, <span class="st">"output.gpkg"</span>, <span class="st">"output.parquet"</span>,</span></span>
-<span class="r-in"><span>  <span class="st">"mydata.dat"</span>, <span class="st">"output_3857.geojson"</span></span></span>
+<span class="r-in"><span>  <span class="st">"mydata.dat"</span>, <span class="st">"output_3857.geojson"</span>, <span class="st">"layers.gpkg"</span></span></span>
 <span class="r-in"><span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="op">}</span> <span class="co"># }</span></span></span>
 </code></pre></div>
