@@ -119,7 +119,7 @@ ddbs_intersection <- function(
     assert_xy(x, "x")
     assert_xy(y, "y")
     assert_name(name)
-    assert_name(mode, "mode")
+    assert_mode(mode)
     assert_logic(overwrite, "overwrite")
     assert_logic(quiet, "quiet")
 
@@ -238,7 +238,7 @@ ddbs_difference <- function(
     assert_xy(x, "x")
     assert_xy(y, "y")
     assert_name(name)
-    assert_name(mode, "mode")
+    assert_mode(mode)
     assert_logic(overwrite, "overwrite")
     assert_logic(quiet, "quiet")
 
@@ -371,7 +371,7 @@ ddbs_sym_difference <- function(
     assert_xy(x, "x")
     assert_xy(y, "y")
     assert_name(name)
-    assert_name(mode, "mode")
+    assert_mode(mode)
     assert_logic(overwrite, "overwrite")
     assert_logic(quiet, "quiet")
 
@@ -571,7 +571,7 @@ ddbs_shortest_line <- function(
     assert_xy(x, "x")
     assert_xy(y, "y")
     assert_name(name)
-    assert_name(mode, "mode")
+    assert_mode(mode)
     assert_logic(overwrite, "overwrite")
     assert_logic(quiet, "quiet")
 

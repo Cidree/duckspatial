@@ -56,7 +56,7 @@ ddbs_generate_points <- function(
   assert_conn_x_name(conn, x, name)
   assert_conn_character(conn, x)
   assert_name(name)
-  assert_name(mode, "mode")
+  assert_mode(mode)
   assert_logic(overwrite, "overwrite")
   assert_logic(quiet, "quiet")
 

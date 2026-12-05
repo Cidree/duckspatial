@@ -61,7 +61,7 @@ ddbs_point <- function(
 
     # 0. Validate inputs
     assert_name(name)
-    assert_name(mode, "mode")
+    assert_mode(mode)
     assert_logic(overwrite, "overwrite")
     assert_logic(quiet, "quiet")
 
@@ -261,7 +261,7 @@ ddbs_as_points <- function(
     assert_name(name)
     assert_conn_x_name(conn, x, name)
     assert_conn_character(conn, x)
-    assert_name(mode, "mode")
+    assert_mode(mode)
     assert_logic(overwrite, "overwrite")
     assert_logic(quiet, "quiet")
     assert_logic(remove, "remove")

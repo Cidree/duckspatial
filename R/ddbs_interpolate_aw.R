@@ -142,7 +142,7 @@ ddbs_interpolate_aw <- function(
   assert_xy(target, "target")
   assert_xy(source, "source")
   assert_name(name)
-  assert_name(mode, "mode")
+  assert_mode(mode)
   assert_logic(overwrite, "overwrite")
   assert_logic(quiet, "quiet")
   assert_logic(keep_NA, "keep_NA")

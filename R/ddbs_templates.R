@@ -31,7 +31,7 @@ template_unary_ops <- function(
   assert_conn_x_name(conn, x, name)
   assert_conn_character(conn, x)
   assert_name(name)
-  assert_name(mode, "mode")
+  assert_mode(mode)
   assert_logic(overwrite, "overwrite")
   assert_logic(quiet, "quiet")
 
@@ -242,7 +242,7 @@ template_geom_from <- function(
 
   # 0. Validate inputs
   assert_name(name)
-  assert_name(mode, "mode")
+  assert_mode(mode)
   assert_logic(overwrite, "overwrite")
   assert_logic(quiet, "quiet")
   assert_character_scalar(geom_col, "geom_col")
@@ -381,7 +381,7 @@ template_measure <- function(
   assert_conn_character(conn, x)
   assert_name(name)
   assert_character_scalar(new_column, "new_column")
-  assert_name(mode, "mode")
+  assert_mode(mode)
   assert_logic(overwrite, "overwrite")
   assert_logic(quiet, "quiet")
   
@@ -525,6 +525,7 @@ template_new_column <- function(
   assert_logic(by_feature, "by_feature")
   assert_name(name)
   assert_character_scalar(new_column, "new_column")
+  assert_mode(mode)
   assert_logic(overwrite, "overwrite")
   assert_logic(quiet, "quiet")
   assert_conn_x_name(conn, x, name)
@@ -701,7 +702,7 @@ template_cluster <- function(
   }
   assert_character_scalar(new_column, "new_column")
   assert_name(name)
-  assert_name(mode, "mode")
+  assert_mode(mode)
   assert_logic(overwrite, "overwrite")
   assert_logic(quiet, "quiet")
   assert_conn_x_name(conn, x, name)

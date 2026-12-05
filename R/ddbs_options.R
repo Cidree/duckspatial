@@ -42,12 +42,7 @@ ddbs_options <- function(output_type = NULL, mode = NULL, duckdb_storage_version
   }
 
   if (!is.null(mode)) {
-    if (!mode %in% c("duckspatial", "sf")) {
-      cli::cli_abort(paste0(
-        "Invalid mode: {.val {mode}}. ",
-        "Must be one of {.val duckspatial}, or {.val sf}."
-      ))
-    }
+    assert_mode(mode)
     options(duckspatial.mode = mode)
   }
 

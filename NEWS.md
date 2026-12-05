@@ -7,6 +7,8 @@
 
 ## BUG FIXES
 
+* `mode` is now validated against `"duckspatial"` and `"sf"` in all functions, in `ddbs_options()` and for the `duckspatial.mode` option, with an error listing the valid values; previously any other string silently behaved as `"duckspatial"` (#197).
+
 * `name` now accepts a length-two character vector `c(schema, table)`, as documented; previously `assert_name()` rejected it. `ddbs_read_table()` also prints the schema-qualified name in its success message (#196).
 
 * `ddbs_predicate()` (and its wrappers such as `ddbs_intersects()`), `ddbs_distance()` and `ddbs_azimuth()` now write the result to `name` and returns `TRUE` invisibly, as documented; previously `name` was ignored and no table was created (#202).
