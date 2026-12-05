@@ -183,3 +183,66 @@ describe("resolve_spatial_connections()", {
     expect_equal(nrow(left), 0)
   })
 })
+
+describe("normalize_spatial_input() with schema-qualified names (#195)", {
+  conn <- ddbs_create_conn()
+  on.exit(ddbs_stop_conn(conn), add = TRUE)
+  DBI::dbExecute(conn, "CREATE SCHEMA s1")
+  DBI::dbExecute(
+    conn,
+    "CREATE TABLE s1.pts AS SELECT ST_SetCRS(ST_Point(0, 0), 'EPSG:3857') AS geometry"
+  )
+  DBI::dbExecute(conn, "CREATE VIEW s1.v AS SELECT * FROM s1.pts")
+
+  it("finds a table in a non-main schema", {
+    expect_equal(duckspatial:::normalize_spatial_input("s1.pts", conn), "s1.pts")
+  })
+
+  it("finds a view in a non-main schema", {
+    expect_equal(duckspatial:::normalize_spatial_input("s1.v", conn), "s1.v")
+  })
+
+  it("still errors for a missing table in a schema", {
+    expect_error(
+      duckspatial:::normalize_spatial_input("s1.nope", conn),
+      "does not exist"
+    )
+  })
+
+  it("lets exported functions read schema-qualified tables", {
+    res <- ddbs_area("s1.pts", conn = conn, mode = "sf", quiet = TRUE)
+    expect_s3_class(res, "units")
+    expect_equal(as.numeric(res), 0)
+  })
+
+  it("accepts a length-two c(schema, table) name", {
+    expect_equal(
+      duckspatial:::normalize_spatial_input(c("s1", "pts"), conn),
+      c("s1", "pts")
+    )
+    expect_error(
+      duckspatial:::normalize_spatial_input(c("s1", "nope"), conn),
+      "s1.nope"
+    )
+  })
+
+  it("lets exported functions read c(schema, table) names", {
+    area <- ddbs_area(c("s1", "pts"), conn = conn, mode = "sf", quiet = TRUE)
+    expect_equal(as.numeric(area), 0)
+
+    buf <- ddbs_buffer(c("s1", "pts"), 1, conn = conn, mode = "sf", quiet = TRUE)
+    expect_s3_class(buf, "sf")
+    expect_gt(as.numeric(sf::st_area(buf)), 3)
+
+    expect_equal(ddbs_intersects(c("s1", "pts"), "s1.pts", conn = conn, mode = "sf"), list(1L))
+
+    ddbs_buffer(c("s1", "pts"), 1, conn = conn, name = c("s1", "buf"), quiet = TRUE)
+    expect_equal(DBI::dbGetQuery(conn, "SELECT count(*) AS n FROM s1.buf")$n, 1)
+  })
+
+  it("converts c(schema, table) with as_duckspatial_df()", {
+    res <- as_duckspatial_df(c("s1", "pts"), conn)
+    expect_s3_class(res, "duckspatial_df")
+    expect_equal(ddbs_crs(res)$input, "EPSG:3857")
+  })
+})

@@ -283,7 +283,12 @@ as_duckspatial_df.character <- function(
     return(handle_heterogeneous_ingestion(x, conn, crs, geom_col, ...))
   }
   
-  lazy_tbl <- dplyr::tbl(conn, x)
+  ## c(schema, table) needs in_schema(); "schema.table" works as is
+  lazy_tbl <- if (length(x) == 2) {
+    dplyr::tbl(conn, dbplyr::in_schema(x[1], x[2]))
+  } else {
+    dplyr::tbl(conn, x)
+  }
   
   # Auto-detect geometry column
   if (is.null(geom_col)) {
