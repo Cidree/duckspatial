@@ -457,3 +457,63 @@ describe("ddbs_write_dataset() multi-layer output", {
     expect_error(ddbs_write_dataset(nc_ddbs, f, quiet = TRUE), "already exists")
   })
 })
+
+describe("ddbs_write_dataset() GeoParquet CRS", {
+
+  it("keeps the CRS of a shapefile read with ST_ReadSHP", {
+    conn <- ddbs_temp_conn()
+    tmp_shp <- ddbs_create_temp_spatial_file(
+      sf::st_transform(argentina_sf, 4258), ext = "shp", conn = conn
+    )
+    ds <- ddbs_open_dataset(tmp_shp, conn = conn)
+
+    tmp_file <- tempfile(fileext = ".parquet")
+    on.exit(unlink(tmp_file), add = TRUE)
+    ddbs_write_dataset(ds, tmp_file, quiet = TRUE)
+
+    expect_match(parquet_geo_crs_metadata(conn, tmp_file), '"crs"')
+    expect_equal(ddbs_crs(ddbs_open_dataset(tmp_file, conn = conn))$epsg, 4258)
+  })
+
+  it("uses the duckspatial_df CRS when the column has none", {
+    conn <- ddbs_temp_conn()
+    DBI::dbExecute(conn, "CREATE TABLE no_crs AS SELECT 1 AS id, ST_Point(-3, 40) AS geom")
+    ds <- as_duckspatial_df("no_crs", conn = conn, crs = "EPSG:4258")
+
+    tmp_file <- tempfile(fileext = ".parquet")
+    on.exit(unlink(tmp_file), add = TRUE)
+    ddbs_write_dataset(ds, tmp_file, quiet = TRUE)
+
+    expect_equal(ddbs_crs(ddbs_open_dataset(tmp_file, conn = conn))$epsg, 4258)
+  })
+
+  it("applies `crs` to duckspatial_df input without reprojecting", {
+    conn <- ddbs_temp_conn()
+    ds <- as_duckspatial_df(argentina_sf, conn = conn)
+
+    tmp_file <- tempfile(fileext = ".parquet")
+    on.exit(unlink(tmp_file), add = TRUE)
+    ddbs_write_dataset(ds, tmp_file, crs = "EPSG:4258", quiet = TRUE)
+
+    back <- ddbs_open_dataset(tmp_file, conn = conn)
+    expect_equal(ddbs_crs(back)$epsg, 4258)
+    expect_equal(
+      sf::st_bbox(ddbs_collect(back)),
+      sf::st_bbox(argentina_sf),
+      ignore_attr = TRUE
+    )
+  })
+
+  it("applies `crs` to sf input, with or without a CRS", {
+    conn <- ddbs_temp_conn()
+    no_crs <- argentina_sf
+    sf::st_crs(no_crs) <- NA
+
+    for (x in list(argentina_sf, no_crs)) {
+      tmp_file <- tempfile(fileext = ".parquet")
+      ddbs_write_dataset(x, tmp_file, conn = conn, crs = "EPSG:4258", quiet = TRUE)
+      expect_equal(ddbs_crs(ddbs_open_dataset(tmp_file, conn = conn))$epsg, 4258)
+      unlink(tmp_file)
+    }
+  })
+})
