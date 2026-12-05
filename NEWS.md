@@ -13,6 +13,8 @@
 
 * `ddbs_write_dataset()` now renames an `OGC_FID` column to `OGC_FID_original` when writing GDAL formats, so data opened with `ddbs_open_dataset()` can be written back to formats such as GeoPackage or Shapefile (#200).
 
+* `ddbs_open_dataset()` now records the resolved CRS on the geometry column, not only on the R object. Shapefiles read with `read_shp_mode = "ST_ReadSHP"` (the default) and datasets opened with a `crs` override previously lost their CRS when written to GeoParquet, which readers then took as `OGC:CRS84`. `ddbs_write_dataset()` now also writes the CRS of a `duckspatial_df` to GeoParquet when its column has none, and no longer ignores `crs` for Parquet output (it assigns the CRS without reprojecting) (#204).
+
 ## NEW FEATURES
 
 * `ddbs_write_dataset()` can now add layers to an existing GeoPackage, SQLite or DuckDB database file. `overwrite = TRUE` replaces only the target layer instead of the whole file.

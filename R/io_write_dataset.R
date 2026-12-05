@@ -42,7 +42,10 @@
 #'   is added to an existing file without needing `overwrite`, and
 #'   `overwrite = TRUE` replaces only the layer named by `layer`, keeping the
 #'   others.
-#' @param crs Output CRS (e.g., "EPSG:4326"). Passed to GDAL as `SRS` option. Ignored for Parquet.
+#' @param crs Output CRS (e.g., "EPSG:4326"). Passed to GDAL as `SRS` option.
+#'   For Parquet, sets the CRS recorded in the GeoParquet metadata. In both
+#'   cases the CRS is only assigned, geometries are not reprojected (use
+#'   [ddbs_transform()] for that). If `NULL` (default), the CRS of `data` is used.
 #' @param layer Name of the layer (GDAL formats with layers, such as
 #'   GeoPackage) or of the table (DuckDB database output). If `NULL` (default),
 #'   the file name without extension is used. Ignored for Parquet, CSV and
@@ -341,7 +344,25 @@ ddbs_write_dataset <- function(
              sql_source <- glue::glue("(SELECT {sanitized$cols_sql} FROM {sql_source})")
          }
     }
-    
+
+    # GeoParquet takes its CRS from the GEOMETRY column type. Make sure it
+    # matches `crs` (if given) or the CRS recorded on the duckspatial_df,
+    # otherwise readers fall back to OGC:CRS84
+    if (is_parquet && !is.null(dtypes)) {
+        target_crs <- if (!is.null(crs)) {
+            sf::st_crs(crs)
+        } else {
+            tryCatch(ddbs_crs(data, conn = conn), error = function(e) NULL)
+        }
+        sql_source <- ddbs_write_dataset_set_crs(
+            sql_source = sql_source,
+            dtypes = dtypes,
+            geom_col = attr(data, "sf_column"),
+            crs = target_crs,
+            conn = conn
+        )
+    }
+
   } else if (inherits(data, c("sf", "data.frame"))) {
     
     # Strict Local Validation: Must be 'sf'
@@ -357,7 +378,7 @@ ddbs_write_dataset <- function(
        DBI::dbExecute(conn, glue::glue("DROP VIEW IF EXISTS {view_name}"))
        
        if (inherits(data, "sf")) {
-           local_sf_crs <- sf::st_crs(data)
+           local_sf_crs <- if (!is.null(crs)) sf::st_crs(crs) else sf::st_crs(data)
            local_sf_crs_text <- if (is_parquet) {
                ddbs_write_dataset_crs_text(local_sf_crs, conn)
            } else {
@@ -634,6 +655,41 @@ ddbs_write_duckdb_dataset <- function(
   }
 
   invisible(path)
+}
+
+#' Set the CRS of the geometry column in a GeoParquet COPY source
+#'
+#' Wraps `sql_source` with `ST_SetCRS()` when the GEOMETRY column's native CRS
+#' differs from `crs`. Returns `sql_source` unchanged otherwise.
+#' @noRd
+ddbs_write_dataset_set_crs <- function(sql_source, dtypes, geom_col, crs, conn) {
+    if (is.null(crs) || is.na(crs)) {
+        return(sql_source)
+    }
+
+    geom_col <- ddbs_describe_geometry_col(dtypes, geom_col)
+    if (is.null(geom_col)) {
+        return(sql_source)
+    }
+
+    col_type <- dtypes$column_type[dtypes$column_name == geom_col][1]
+    if (!grepl("^GEOMETRY(\\(|$)", col_type, ignore.case = TRUE)) {
+        return(sql_source)
+    }
+
+    lit <- crs_to_duckdb_literal(crs)
+    if (identical(lit$kind, "none")) {
+        return(sql_source)
+    }
+    if (identical(toupper(col_type), toupper(duckdb_geometry_type(conn, crs)))) {
+        return(sql_source)
+    }
+
+    q_geom <- DBI::dbQuoteIdentifier(conn, geom_col)
+    q_crs <- ddbs_quote_sql_string(conn, lit$literal)
+    glue::glue(
+        "(SELECT * REPLACE (ST_SetCRS({q_geom}, {q_crs}) AS {q_geom}) FROM {sql_source})"
+    )
 }
 
 #' Convert an sf CRS to DuckDB GEOMETRY CRS text for GeoParquet writes

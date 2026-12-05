@@ -63,7 +63,10 @@ is added to an existing file without needing \code{overwrite}, and
 \code{overwrite = TRUE} replaces only the layer named by \code{layer}, keeping the
 others.}
 
-\item{crs}{Output CRS (e.g., "EPSG:4326"). Passed to GDAL as \code{SRS} option. Ignored for Parquet.}
+\item{crs}{Output CRS (e.g., "EPSG:4326"). Passed to GDAL as \code{SRS} option.
+For Parquet, sets the CRS recorded in the GeoParquet metadata. In both
+cases the CRS is only assigned, geometries are not reprojected (use
+\code{\link[=ddbs_transform]{ddbs_transform()}} for that). If \code{NULL} (default), the CRS of \code{data} is used.}
 
 \item{layer}{Name of the layer (GDAL formats with layers, such as
 GeoPackage) or of the table (DuckDB database output). If \code{NULL} (default),

@@ -490,3 +490,33 @@ describe("ddbs_open_dataset() with multi-layer files", {
     expect_no_warning(ddbs_open_dataset(f))
   })
 })
+
+describe("ddbs_open_dataset() records the CRS on the geometry column", {
+
+  geom_type <- function(conn, ds) {
+    d <- DBI::dbGetQuery(conn, paste("DESCRIBE", dbplyr::sql_render(ds)))
+    d$column_type[d$column_name == attr(ds, "sf_column")]
+  }
+
+  it("sets the .prj CRS on shapefiles read with ST_ReadSHP", {
+    conn <- ddbs_temp_conn()
+    tmp_shp <- ddbs_create_temp_spatial_file(
+      sf::st_transform(argentina_sf, 4258), ext = "shp", conn = conn
+    )
+
+    ds <- ddbs_open_dataset(tmp_shp, conn = conn)
+
+    expect_equal(ddbs_crs(ds)$epsg, 4258)
+    expect_equal(geom_type(conn, ds), "GEOMETRY('EPSG:4258')")
+  })
+
+  it("sets a `crs` override on the column, replacing the file CRS", {
+    conn <- ddbs_temp_conn()
+    countries_path <- system.file("spatial/countries.geojson", package = "duckspatial")
+
+    ds <- ddbs_open_dataset(countries_path, crs = "EPSG:4258", conn = conn)
+
+    expect_equal(ddbs_crs(ds)$epsg, 4258)
+    expect_equal(geom_type(conn, ds), "GEOMETRY('EPSG:4258')")
+  })
+})
