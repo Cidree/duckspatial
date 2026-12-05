@@ -408,7 +408,7 @@ describe("ddbs_combine()", {
     })
     
     it("requires name to be single character string", {
-      expect_error(ddbs_combine(countries_ddbs, conn = conn_test, name = c('banana', 'banana')))
+      expect_error(ddbs_combine(countries_ddbs, conn = conn_test, name = c('banana', 'banana', 'banana')))
     })
   })
 })
@@ -503,7 +503,7 @@ describe("ddbs_dump()", {
     })
 
     it("requires name to be a single character string", {
-      expect_error(ddbs_dump(countries_ddbs, conn = conn_test, name = c("a", "b")))
+      expect_error(ddbs_dump(countries_ddbs, conn = conn_test, name = c("a", "b", "b")))
     })
 
     it("errors on unexpected arguments", {

@@ -293,14 +293,10 @@ ddbs_predicate <- function(
     x_id_expr <- if (is.null(id_x)) "row_number() OVER () AS id_x" else glue::glue("{sql_ident(id_x)} AS id_x")
     y_id_expr <- if (is.null(id_y)) "row_number() OVER () AS id_y" else glue::glue("{sql_ident(id_y)} AS id_y")
 
-    ## Name for the table to be created
-    view_name <- ddbs_temp_table_name()
-
      if (sparse) {
     
       ## long format - only TRUE pairs
-      tmp.query <- glue::glue("
-        CREATE TEMP TABLE {view_name} AS
+      base.query <- glue::glue("
         SELECT 
           x.id_x,
           y.id_y
@@ -327,8 +323,7 @@ ddbs_predicate <- function(
       )
       
       ## Generate the query
-      tmp.query <- glue::glue("
-        CREATE TEMP TABLE {view_name} AS
+      base.query <- glue::glue("
         WITH long AS (
           SELECT
             x.id_x,
@@ -348,9 +343,9 @@ ddbs_predicate <- function(
       
      }
     
-    ## Create a table, and return a pointer to that table
-    DBI::dbExecute(target_conn, tmp.query)
-    result <- dplyr::tbl(target_conn, view_name)
+    ## Write the result to `name` if provided; otherwise, create a temporary
+    ## table and return a pointer to it
+    result <- write_or_temp_table(target_conn, base.query, name, overwrite, quiet)
     
   }
 

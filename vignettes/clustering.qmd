@@ -1,0 +1,186 @@
+---
+title: "Spatial clustering"
+date: "`r Sys.Date()`"
+vignette: >
+  %\VignetteIndexEntry{Spatial clustering}
+  %\VignetteEngine{quarto::html}
+  %\VignetteEncoding{UTF-8}
+execute:
+  eval: !expr identical(tolower(Sys.getenv("NOT_CRAN")), "true")
+knitr:
+  opts_chunk:
+    collapse: true
+    comment: "#>"
+    out.width: "100%"
+---
+
+```{r}
+#| include: false
+
+# Limit threads to avoid a CRAN NOTE
+Sys.setenv(OMP_THREAD_LIMIT = 2)
+
+# Quarto spawns a new R subprocess during R CMD build and may not pick up
+# R_LIBS set by the build process; propagate it manually.
+local({
+  r_libs <- Sys.getenv("R_LIBS")
+  if (nzchar(r_libs)) {
+    paths <- unlist(strsplit(r_libs, .Platform$path.sep))
+    .libPaths(unique(c(paths, .libPaths())))
+  }
+})
+```
+
+::: {.callout-note}
+The clustering functions are only available in the development version of {duckspatial}, not in the CRAN release yet. Install it from GitHub with `pak::pak("Cidree/duckspatial")`.
+:::
+
+{duckspatial} can group geometries into clusters with two algorithms:
+
+* `ddbs_cluster_dbscan()`: density-based clustering (DBSCAN). It finds groups of geometries that are close to each other, and marks the isolated ones as noise. You don't need to choose the number of clusters.
+* `ddbs_cluster_kmeans()`: K-means clustering. It splits the geometries into `k` clusters.
+
+Both add a column with the cluster id of each geometry. Distances are planar, in the units of the CRS, so use a projected CRS.
+
+```{r}
+#| label: setup
+#| message: false
+#| warning: false
+library(duckspatial)
+library(dplyr)
+library(sf)
+```
+
+# Sample data
+
+We simulate 300 points around three centres, plus 30 points scattered randomly, in a projected CRS (units in metres). Each point belongs to a `region`:
+
+```{r}
+set.seed(1)
+
+centres <- data.frame(
+  cx = c(0, 30000, 60000),
+  cy = c(0, 40000, 0)
+)
+
+clustered <- do.call(rbind, lapply(1:3, function(i) {
+  data.frame(
+    x = rnorm(100, centres$cx[i], 4000),
+    y = rnorm(100, centres$cy[i], 4000)
+  )
+}))
+
+noise <- data.frame(
+  x = runif(30, -20000, 80000),
+  y = runif(30, -20000, 60000)
+)
+
+points_sf <- rbind(clustered, noise) |>
+  mutate(region = ifelse(x < 30000, "west", "east")) |>
+  st_as_sf(coords = c("x", "y"), crs = 3857)
+
+plot(st_geometry(points_sf), pch = 20)
+```
+
+# DBSCAN
+
+DBSCAN has two parameters:
+
+* `eps`: the maximum distance between two geometries for them to be neighbours.
+* `min_points`: the minimum number of neighbours (including the geometry itself) for a geometry to be the core of a cluster.
+
+```{r}
+points_dbscan <- ddbs_cluster_dbscan(
+  points_sf,
+  eps        = 3000,
+  min_points = 5
+)
+
+points_dbscan
+```
+
+Clusters are numbered from 0. Geometries that don't belong to any cluster (noise) get `NA`:
+
+```{r}
+points_dbscan |>
+  count(cluster_id)
+```
+
+```{r}
+points_dbscan_sf <- st_as_sf(points_dbscan)
+points_dbscan_sf$cluster_id <- factor(points_dbscan_sf$cluster_id)
+
+plot(
+  points_dbscan_sf["cluster_id"],
+  pch = 20,
+  main = "DBSCAN clusters (noise in white)"
+)
+```
+
+# K-means
+
+K-means needs the number of clusters, `k`. Unlike DBSCAN, every geometry is assigned to a cluster:
+
+```{r}
+points_kmeans <- ddbs_cluster_kmeans(points_sf, k = 3)
+
+points_kmeans |>
+  count(cluster_id)
+```
+
+```{r}
+points_kmeans_sf <- st_as_sf(points_kmeans)
+points_kmeans_sf$cluster_id <- factor(points_kmeans_sf$cluster_id)
+
+plot(
+  points_kmeans_sf["cluster_id"],
+  pch = 20,
+  main = "K-means clusters"
+)
+```
+
+Here K-means didn't find the three groups: it split one of them in two, and merged the other two. K-means can converge to a local optimum, depending on the initial centres, and it assigns the scattered points to the nearest cluster. For data like this, with dense groups and noise, DBSCAN is a better choice. K-means is more useful to split the data into a fixed number of compact groups, for example to divide a study area into compact zones.
+
+# Clustering by group
+
+With the `by` argument, the geometries are clustered separately within each group, and the cluster ids restart at 0 in each group:
+
+```{r}
+ddbs_cluster_kmeans(points_sf, k = 2, by = "region") |>
+  count(region, cluster_id) |>
+  arrange(region, cluster_id)
+```
+
+# From clusters to polygons
+
+The result is a `duckspatial_df`, so we can continue the analysis inside DuckDB. For example, we can drop the noise, merge the points of each cluster, and compute the convex hull of each cluster:
+
+```{r}
+cluster_hulls <- points_dbscan |>
+  filter(!is.na(cluster_id)) |>
+  ddbs_union_agg(by = "cluster_id") |>
+  ddbs_convex_hull() |>
+  ddbs_area()
+
+cluster_hulls
+```
+
+```{r}
+plot(st_geometry(st_as_sf(cluster_hulls)), border = "red", lwd = 2)
+plot(st_geometry(points_sf), pch = 20, cex = 0.6, add = TRUE)
+```
+
+# Output modes
+
+Like the other {duckspatial} functions, the clustering functions accept `sf` objects, `duckspatial_df` objects or table names, and can write the result to a table with `name`. With `mode = "sf"`, they return only the vector of cluster ids, so you can add it to your `sf` object:
+
+```{r}
+points_sf$cluster_id <- ddbs_cluster_dbscan(
+  points_sf,
+  eps        = 3000,
+  min_points = 5,
+  mode       = "sf"
+)
+
+head(points_sf)
+```

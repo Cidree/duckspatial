@@ -1,0 +1,255 @@
+---
+title: "Geometry processing and measurements"
+date: "`r Sys.Date()`"
+vignette: >
+  %\VignetteIndexEntry{Geometry processing and measurements}
+  %\VignetteEngine{quarto::html}
+  %\VignetteEncoding{UTF-8}
+execute:
+  eval: !expr identical(tolower(Sys.getenv("NOT_CRAN")), "true")
+knitr:
+  opts_chunk:
+    collapse: true
+    comment: "#>"
+    out.width: "100%"
+---
+
+```{r}
+#| include: false
+
+# Limit threads to avoid a CRAN NOTE
+Sys.setenv(OMP_THREAD_LIMIT = 2)
+
+# Quarto spawns a new R subprocess during R CMD build and may not pick up
+# R_LIBS set by the build process; propagate it manually.
+local({
+  r_libs <- Sys.getenv("R_LIBS")
+  if (nzchar(r_libs)) {
+    paths <- unlist(strsplit(r_libs, .Platform$path.sep))
+    .libPaths(unique(c(paths, .libPaths())))
+  }
+})
+```
+
+This vignette is a tour of the main geometry operations of {duckspatial}. If you already use {sf}, most of them will look familiar: {duckspatial} functions are named after their {sf} equivalents, replacing the `st_` prefix with `ddbs_`. A table with the equivalences is at the [end of this vignette](#from-sf-to-duckspatial).
+
+```{r}
+#| label: setup
+#| message: false
+#| warning: false
+library(duckspatial)
+library(dplyr)
+library(sf)
+
+countries_ddbs <- ddbs_open_dataset(
+  system.file("spatial/countries.geojson", package = "duckspatial")
+)
+
+argentina_ddbs <- ddbs_open_dataset(
+  system.file("spatial/argentina.geojson", package = "duckspatial")
+)
+
+rivers_ddbs <- ddbs_open_dataset(
+  system.file("spatial/rivers.geojson", package = "duckspatial")
+)
+```
+
+All the functions below return a lazy `duckspatial_df` by default. We collect the results with `st_as_sf()` only to plot them.
+
+# Coordinate reference systems
+
+`ddbs_crs()` returns the CRS of a dataset, and `ddbs_transform()` reprojects it. Many operations, such as buffers, require a projected CRS, so let's reproject Argentina to POSGAR 2007 / Argentina 4 (EPSG:5346), which uses metres:
+
+```{r}
+ddbs_crs(argentina_ddbs)$input
+
+argentina_proj <- ddbs_transform(argentina_ddbs, "EPSG:5346")
+
+ddbs_crs(argentina_proj)$input
+```
+
+`ddbs_set_crs()` assigns a CRS without transforming the coordinates, which is useful when a file has no CRS or a wrong one.
+
+# Validating geometries
+
+Many operations require valid geometries. `ddbs_is_valid()` adds a logical column, and `ddbs_make_valid()` repairs invalid geometries:
+
+```{r}
+countries_ddbs |>
+  ddbs_is_valid() |>
+  filter(!is_valid) |>
+  select(NAME_ENGL, is_valid)
+
+countries_valid <- ddbs_make_valid(countries_ddbs)
+```
+
+Other checks are `ddbs_is_simple()`, `ddbs_is_empty()`, `ddbs_is_closed()` and `ddbs_is_ring()`. `ddbs_geometry_type()` returns the geometry type of each feature.
+
+# Measurements
+
+`ddbs_area()`, `ddbs_length()` and `ddbs_perimeter()` add a new column with the measurement. For data in a projected CRS, they use the units of the CRS. For data in EPSG:4326, they compute it on the ellipsoid and return metres (or square metres):
+
+```{r}
+# planar area, in the units of EPSG:5346 (m2)
+argentina_proj |>
+  ddbs_area() |>
+  select(NAME_ENGL, area)
+
+# ellipsoidal area, in m2
+argentina_ddbs |>
+  ddbs_area() |>
+  select(NAME_ENGL, area)
+```
+
+```{r}
+rivers_ddbs |>
+  ddbs_length() |>
+  arrange(desc(length)) |>
+  select(RIVER_NAME, length) |>
+  head(5)
+```
+
+`ddbs_distance()` computes the distances between all the pairs of geometries of `x` and `y`. With `mode = "sf"` it returns a matrix, as `sf::st_distance()`. For points in EPSG:4326, `dist_type` can be `"haversine"` or `"spheroid"`:
+
+```{r}
+cities <- data.frame(
+  city = c("Buenos Aires", "Córdoba", "Ushuaia"),
+  lon  = c(-58.38, -64.18, -68.30),
+  lat  = c(-34.60, -31.42, -54.80)
+) |>
+  st_as_sf(coords = c("lon", "lat"), crs = 4326)
+
+ddbs_distance(cities, cities, dist_type = "spheroid", mode = "sf")
+```
+
+# Geometry processing
+
+## Buffers, centroids and hulls
+
+```{r}
+argentina_buffer <- ddbs_buffer(argentina_proj, distance = 100000)
+argentina_hull   <- ddbs_convex_hull(argentina_proj)
+argentina_cent   <- ddbs_centroid(argentina_proj)
+```
+
+```{r}
+#| fig-height: 7
+plot(st_geometry(st_as_sf(argentina_buffer)), border = "steelblue", lty = 2)
+plot(st_geometry(st_as_sf(argentina_hull)), border = "orange", add = TRUE)
+plot(st_geometry(st_as_sf(argentina_proj)), col = "grey90", add = TRUE)
+plot(st_geometry(st_as_sf(argentina_cent)), pch = 19, col = "red", add = TRUE)
+```
+
+`ddbs_concave_hull()`, `ddbs_envelope()` (bounding box), `ddbs_minimum_rotated_rectangle()` and `ddbs_maximum_inscribed_circle()` are also available.
+
+## Simplifying geometries
+
+`ddbs_simplify()` reduces the number of vertices of a geometry. The `tolerance` is in the units of the CRS. `ddbs_get_npoints()` counts the vertices:
+
+```{r}
+argentina_simple <- ddbs_simplify(argentina_proj, tolerance = 20000)
+
+ddbs_get_npoints(argentina_proj) |> pull(npoints)
+ddbs_get_npoints(argentina_simple) |> pull(npoints)
+```
+
+```{r}
+#| fig-height: 7
+plot(st_geometry(st_as_sf(argentina_proj)), col = "grey90")
+plot(st_geometry(st_as_sf(argentina_simple)), border = "red", add = TRUE)
+```
+
+## Generating points and Voronoi polygons
+
+`ddbs_generate_points()` generates random points within the bounding box of the data. `ddbs_voronoi()` needs a `MULTIPOINT`, so we merge the points with `ddbs_combine()` first, and then clip the Voronoi polygons to Argentina with `ddbs_intersection()`:
+
+```{r}
+voronoi <- argentina_proj |>
+  ddbs_generate_points(n = 50) |>
+  ddbs_combine() |>
+  ddbs_voronoi() |>
+  ddbs_dump() |>
+  ddbs_intersection(argentina_proj)
+```
+
+```{r}
+#| fig-height: 7
+plot(st_geometry(st_as_sf(voronoi)), col = hcl.colors(50, "Set 3"))
+```
+
+## Lines
+
+{duckspatial} has several functions for `LINESTRING` geometries, under the `ddbs_line_*()` prefix. For example, `ddbs_line_interpolate()` returns the point at a given fraction of the length of each line, and `ddbs_line_startpoint()` and `ddbs_line_endpoint()` its first and last points:
+
+```{r}
+river_mid   <- ddbs_line_interpolate(rivers_ddbs, fraction = 0.5)
+river_start <- ddbs_line_startpoint(rivers_ddbs)
+```
+
+```{r}
+plot(st_geometry(st_as_sf(rivers_ddbs)), col = "steelblue")
+plot(st_geometry(st_as_sf(river_start)), pch = 19, col = "darkgreen", add = TRUE)
+plot(st_geometry(st_as_sf(river_mid)), pch = 19, col = "orange", add = TRUE)
+```
+
+Other line functions are `ddbs_line_merge()`, `ddbs_line_substring()`, `ddbs_line_locate_point()`, `ddbs_line_node()` and `ddbs_polygonize()`.
+
+## Affine transformations
+
+`ddbs_rotate()`, `ddbs_scale()`, `ddbs_shift()`, `ddbs_shear()` and `ddbs_flip()` transform the coordinates of the geometries:
+
+```{r}
+argentina_rotated <- ddbs_rotate(argentina_proj, angle = 45)
+argentina_shifted <- ddbs_shift(argentina_proj, dx = 1500000, dy = 0)
+```
+
+```{r}
+#| fig-height: 6
+plot(
+  st_geometry(st_as_sf(argentina_shifted)),
+  xlim = c(3e6, 7.5e6), border = "red"
+)
+plot(st_geometry(st_as_sf(argentina_proj)), col = "grey90", add = TRUE)
+plot(st_geometry(st_as_sf(argentina_rotated)), border = "steelblue", add = TRUE)
+```
+
+## Dissolving geometries
+
+`ddbs_union()` merges all the geometries into one, and `ddbs_union_agg()` merges them by group:
+
+```{r}
+world <- ddbs_union(countries_valid)
+world
+```
+
+# From {sf} to {duckspatial}
+
+This table lists the {duckspatial} equivalents of the most common {sf} functions. See the [reference](https://cidree.github.io/duckspatial/reference/index.html) for the full list.
+
+| {sf} | {duckspatial} |
+|----|----|
+| `st_read()` | `ddbs_open_dataset()`, `ddbs_read_table()` |
+| `st_write()` | `ddbs_write_dataset()`, `ddbs_write_table()` |
+| `st_crs()` | `ddbs_crs()` |
+| `st_transform()` | `ddbs_transform()` |
+| `st_set_crs()` | `ddbs_set_crs()` |
+| `st_is_valid()`, `st_make_valid()` | `ddbs_is_valid()`, `ddbs_make_valid()` |
+| `st_area()`, `st_length()`, `st_perimeter()` | `ddbs_area()`, `ddbs_length()`, `ddbs_perimeter()` |
+| `st_distance()` | `ddbs_distance()` |
+| `st_buffer()` | `ddbs_buffer()` |
+| `st_centroid()` | `ddbs_centroid()` |
+| `st_convex_hull()`, `st_concave_hull()` | `ddbs_convex_hull()`, `ddbs_concave_hull()` |
+| `st_simplify()` | `ddbs_simplify()` |
+| `st_voronoi()` | `ddbs_voronoi()` |
+| `st_union()` | `ddbs_union()`, `ddbs_union_agg()` |
+| `st_combine()` | `ddbs_combine()` |
+| `st_cast()` | `ddbs_dump()`, `ddbs_multi()` |
+| `st_intersection()`, `st_difference()`, `st_sym_difference()` | `ddbs_intersection()`, `ddbs_difference()`, `ddbs_sym_difference()` |
+| `st_crop()` | `ddbs_crop()` |
+| `st_bbox()` | `ddbs_bbox()` |
+| `st_boundary()` | `ddbs_boundary()` |
+| `st_coordinates()` | `ddbs_x()`, `ddbs_y()` |
+| `st_join()`, `st_filter()` | `ddbs_join()`, `ddbs_filter()` |
+| `st_intersects()`, `st_within()`, ... | `ddbs_predicate()`, `ddbs_intersects()`, `ddbs_within()`, ... |
+| `st_interpolate_aw()` | `ddbs_interpolate_aw()` |
+| `st_drop_geometry()` | `ddbs_drop_geometry()` |

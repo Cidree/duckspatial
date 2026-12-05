@@ -197,6 +197,8 @@ Results shown here were produced on `r unique(bench_results$date)` with:
 
 * `sf`: v`r unique(bench_results$v_sf)`
 
+Each benchmark is run with `bench::mark()`, and the figures show the **median** time and the **memory allocated in R** (`mem_alloc`). Note that `mem_alloc` only measures the memory allocated by R: the memory that DuckDB uses internally is not included. All benchmarks start from `sf` objects, so for {duckspatial} the time to move the data into DuckDB is included. {duckspatial} returns its default output (a `duckspatial_df`): the operation is computed inside DuckDB, but the time to convert the result to `sf` is not included. Absolute times depend on the hardware (number of cores, RAM), so focus on the ratios between packages rather than on the absolute numbers.
+
 ## TL;DR
 
 {duckspatial} is substantially faster and allocates far less memory than {sf} in almost all cases, with the advantage becoming more pronounced on larger datasets. The one exception is pairwise distance calculation, where the gap in computation time narrows considerably.

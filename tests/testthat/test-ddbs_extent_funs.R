@@ -97,7 +97,7 @@ describe("ddbs_boundary()", {
     })
 
     it("requires name to be a single character string", {
-      expect_error(ddbs_boundary(countries_ddbs, conn = conn_test, name = c('banana', 'banana')))
+      expect_error(ddbs_boundary(countries_ddbs, conn = conn_test, name = c('banana', 'banana', 'banana')))
     })
   })
 })
@@ -210,7 +210,7 @@ describe("ddbs_envelope()", {
     })
 
     it("requires name to be a single character string", {
-      expect_error(ddbs_envelope(countries_ddbs, conn = conn_test, name = c('banana', 'banana')))
+      expect_error(ddbs_envelope(countries_ddbs, conn = conn_test, name = c('banana', 'banana', 'banana')))
     })
   })
 })
@@ -315,7 +315,7 @@ describe("ddbs_bbox()", {
     })
 
     it("requires name to be a single character string", {
-      expect_error(ddbs_bbox(countries_ddbs, conn = conn_test, name = c('banana', 'banana')))
+      expect_error(ddbs_bbox(countries_ddbs, conn = conn_test, name = c('banana', 'banana', 'banana')))
     })
   })
 })
@@ -399,7 +399,7 @@ describe("ddbs_make_envelope()", {
     })
 
     it("requires name to be a single character string", {
-      expect_error(ddbs_make_envelope(0, 0, 10, 10, conn = conn_test, name = c("a", "b")))
+      expect_error(ddbs_make_envelope(0, 0, 10, 10, conn = conn_test, name = c("a", "b", "b")))
     })
 
     it("errors on unexpected arguments", {
@@ -500,7 +500,7 @@ describe("ddbs_minimum_rotated_rectangle()", {
     })
 
     it("requires name to be a single character string", {
-      expect_error(ddbs_minimum_rotated_rectangle(countries_ddbs, conn = conn_test, name = c("a", "b")))
+      expect_error(ddbs_minimum_rotated_rectangle(countries_ddbs, conn = conn_test, name = c("a", "b", "b")))
     })
 
     it("errors on unexpected arguments", {
@@ -619,7 +619,7 @@ describe("ddbs_expand()", {
     })
 
     it("requires name to be a single character string", {
-      expect_error(ddbs_expand(countries_ddbs, distance = 1, conn = conn_test, name = c("a", "b")))
+      expect_error(ddbs_expand(countries_ddbs, distance = 1, conn = conn_test, name = c("a", "b", "b")))
     })
 
     it("errors on unexpected arguments", {

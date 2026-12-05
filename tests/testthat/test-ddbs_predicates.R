@@ -318,8 +318,53 @@ describe("ddbs_predicate()", {
 
       expect_equal(result_ddbs, result_sf)
     })
+
+    it("writes the result to `name` and returns TRUE invisibly (#202)", {
+      conn <- ddbs_create_conn()
+      on.exit(ddbs_stop_conn(conn), add = TRUE)
+
+      ref <- collect(ddbs_predicate(points_ddbs, argentina_ddbs))
+
+      expect_invisible(
+        res <- ddbs_predicate(points_sf, argentina_sf, conn = conn, name = "pred_long")
+      )
+      expect_true(res)
+      expect_true("pred_long" %in% DBI::dbListTables(conn))
+      expect_equal(
+        DBI::dbGetQuery(conn, "SELECT * FROM pred_long ORDER BY id_x, id_y"),
+        as.data.frame(dplyr::arrange(ref, id_x, id_y)),
+        ignore_attr = TRUE
+      )
+
+      ## dense output
+      ddbs_predicate(points_sf, argentina_sf, conn = conn, name = "pred_wide", sparse = FALSE)
+      wide <- DBI::dbGetQuery(conn, "SELECT * FROM pred_wide")
+      expect_equal(names(wide), c("id_x", "1"))
+      expect_equal(nrow(wide), nrow(points_sf))
+    })
+
+    it("honours `overwrite`, `quiet` and schema-qualified `name` (#202)", {
+      conn <- ddbs_create_conn()
+      on.exit(ddbs_stop_conn(conn), add = TRUE)
+      ddbs_create_schema(conn, "s1", quiet = TRUE)
+
+      ddbs_predicate(points_sf, argentina_sf, conn = conn, name = "pred")
+      expect_error(ddbs_predicate(points_sf, argentina_sf, conn = conn, name = "pred"))
+      expect_message(
+        ddbs_predicate(points_sf, argentina_sf, conn = conn, name = "pred",
+                       overwrite = TRUE, quiet = FALSE)
+      )
+      expect_no_message(
+        ddbs_predicate(points_sf, argentina_sf, conn = conn, name = "pred",
+                       overwrite = TRUE, quiet = TRUE)
+      )
+
+      expect_true(ddbs_predicate(points_sf, argentina_sf, conn = conn, name = c("s1", "pred")))
+      n <- DBI::dbGetQuery(conn, "SELECT count(*) AS n FROM s1.pred")$n
+      expect_equal(n, DBI::dbGetQuery(conn, "SELECT count(*) AS n FROM main.pred")$n)
+    })
   })
-  
+
   ### EXPECTED ERRORS
   
   describe("errors", {
@@ -376,7 +421,7 @@ describe("ddbs_predicate()", {
     })
     
     it("requires name to be single character string", {
-      expect_error(ddbs_predicate(argentina_ddbs, points_sf, conn = conn_test, name = c('banana', 'banana')))
+      expect_error(ddbs_predicate(argentina_ddbs, points_sf, conn = conn_test, name = c('banana', 'banana', 'banana')))
     })
   })
 })

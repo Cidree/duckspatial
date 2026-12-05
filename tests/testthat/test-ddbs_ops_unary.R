@@ -238,7 +238,7 @@ describe("ddbs_buffer()", {
       })
       
       it("requires name to be single character string", {
-        expect_error(ddbs_buffer(points_ddbs, conn = conn_test, name = c('banana', 'banana')))
+        expect_error(ddbs_buffer(points_ddbs, conn = conn_test, name = c('banana', 'banana', 'banana')))
       })
     })
     
@@ -440,7 +440,7 @@ describe("ddbs_centroid()", {
     })
     
     it("requires name to be single character string", {
-      expect_error(ddbs_centroid(argentina_ddbs, conn = conn_test, name = c('banana', 'banana')))
+      expect_error(ddbs_centroid(argentina_ddbs, conn = conn_test, name = c('banana', 'banana', 'banana')))
     })
   })
 })
@@ -523,7 +523,7 @@ describe("ddbs_make_valid()", {
     })
     
     it("requires name to be single character string", {
-      expect_error(ddbs_make_valid(argentina_ddbs, conn = conn_test, name = c('banana', 'banana')))
+      expect_error(ddbs_make_valid(argentina_ddbs, conn = conn_test, name = c('banana', 'banana', 'banana')))
     })
   })
 })
@@ -612,7 +612,7 @@ describe("ddbs_simplify()", {
     })
     
     it("requires name to be single character string", {
-      expect_error(ddbs_simplify(argentina_ddbs, conn = conn_test, name = c('banana', 'banana')))
+      expect_error(ddbs_simplify(argentina_ddbs, conn = conn_test, name = c('banana', 'banana', 'banana')))
     })
   })
 })
@@ -701,7 +701,7 @@ describe("ddbs_exterior_ring()", {
     })
     
     it("requires name to be single character string", {
-      expect_error(ddbs_exterior_ring(argentina_ddbs, conn = conn_test, name = c('banana', 'banana')))
+      expect_error(ddbs_exterior_ring(argentina_ddbs, conn = conn_test, name = c('banana', 'banana', 'banana')))
     })
   })
 })
@@ -783,7 +783,7 @@ describe("ddbs_convex_hull()", {
     })
     
     it("requires name to be single character string", {
-      expect_error(ddbs_convex_hull(argentina_ddbs, conn = conn_test, name = c('banana', 'banana')))
+      expect_error(ddbs_convex_hull(argentina_ddbs, conn = conn_test, name = c('banana', 'banana', 'banana')))
     })
   })
 })
@@ -936,7 +936,7 @@ describe("ddbs_concave_hull()", {
       })
       
       it("requires name to be single character string", {
-        expect_error(ddbs_concave_hull(argentina_ddbs, conn = conn_test, name = c('banana', 'banana')))
+        expect_error(ddbs_concave_hull(argentina_ddbs, conn = conn_test, name = c('banana', 'banana', 'banana')))
       })
     })
   })
@@ -1117,7 +1117,7 @@ describe("ddbs_flip_coordinates()", {
     })
 
     it("requires name to be single character string", {
-      expect_error(ddbs_flip_coordinates(argentina_ddbs, conn = conn_test, name = c('banana', 'banana')))
+      expect_error(ddbs_flip_coordinates(argentina_ddbs, conn = conn_test, name = c('banana', 'banana', 'banana')))
     })
   })
 })
@@ -1250,7 +1250,7 @@ describe("ddbs_make_line()", {
     })
 
     it("requires name to be single character string", {
-      expect_error(ddbs_make_line(points_ddbs, conn = conn_test, name = c('banana', 'banana')))
+      expect_error(ddbs_make_line(points_ddbs, conn = conn_test, name = c('banana', 'banana', 'banana')))
     })
   })
 })
@@ -1359,7 +1359,7 @@ describe("ddbs_maximum_inscribed_circle()", {
     })
 
     it("requires name to be single character string", {
-      expect_error(ddbs_maximum_inscribed_circle(argentina_ddbs, conn = conn_test, name = c('banana', 'banana')))
+      expect_error(ddbs_maximum_inscribed_circle(argentina_ddbs, conn = conn_test, name = c('banana', 'banana', 'banana')))
     })
   })
 
@@ -1482,7 +1482,7 @@ describe("ddbs_remove_repeated_points()", {
       })
 
       it("requires name to be single character string", {
-        expect_error(ddbs_remove_repeated_points(argentina_ddbs, conn = conn_test, name = c('banana', 'banana')))
+        expect_error(ddbs_remove_repeated_points(argentina_ddbs, conn = conn_test, name = c('banana', 'banana', 'banana')))
       })
     })
   })
@@ -1565,7 +1565,7 @@ describe("ddbs_vertices()", {
     })
 
     it("requires name to be single character string", {
-      expect_error(ddbs_vertices(argentina_ddbs, conn = conn_test, name = c('banana', 'banana')))
+      expect_error(ddbs_vertices(argentina_ddbs, conn = conn_test, name = c('banana', 'banana', 'banana')))
     })
   })
 })

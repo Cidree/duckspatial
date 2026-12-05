@@ -321,3 +321,199 @@ describe("ddbs_write_dataset()", {
     expect_equal(nrow(ddbs_collect(ddbs_open_dataset(f))), nrow(nc_sf))
   })
 })
+
+describe("ddbs_write_dataset() layer argument", {
+  countries_path <- system.file("spatial/countries.geojson", package = "duckspatial")
+
+  it("names the GeoPackage layer after the file when layer is NULL", {
+    f <- tempfile(fileext = ".gpkg")
+    on.exit(unlink(f), add = TRUE)
+    ddbs_write_dataset(nc_ddbs, f, quiet = TRUE)
+    expect_equal(sf::st_layers(f)$name, tools::file_path_sans_ext(basename(f)))
+  })
+
+  it("uses layer as the GeoPackage layer name", {
+    f <- tempfile(fileext = ".gpkg")
+    on.exit(unlink(f), add = TRUE)
+    ddbs_write_dataset(nc_ddbs, f, layer = "counties", quiet = TRUE)
+    expect_equal(sf::st_layers(f)$name, "counties")
+  })
+
+  it("sets the layer name for data opened with ddbs_open_dataset()", {
+    f <- tempfile(fileext = ".gpkg")
+    on.exit(unlink(f), add = TRUE)
+    ds <- ddbs_open_dataset(countries_path)
+    suppressMessages(ddbs_write_dataset(ds, f, layer = "countries_1", quiet = TRUE))
+    expect_equal(sf::st_layers(f)$name, "countries_1")
+    expect_equal(nrow(sf::st_read(f, quiet = TRUE)), nrow(ddbs_collect(ds)))
+  })
+
+  it("names the DuckDB table after the file when layer is NULL", {
+    f <- tempfile(fileext = ".duckdb")
+    on.exit(unlink(f), add = TRUE)
+    ddbs_write_dataset(nc_ddbs, f, quiet = TRUE)
+    ds <- ddbs_open_dataset(f, layer = tools::file_path_sans_ext(basename(f)))
+    expect_equal(nrow(ddbs_collect(ds)), nrow(nc_sf))
+  })
+
+  it("uses layer as the DuckDB table name", {
+    f <- tempfile(fileext = ".duckdb")
+    on.exit(unlink(f), add = TRUE)
+    ddbs_write_dataset(nc_ddbs, f, layer = "counties", quiet = TRUE)
+    ds <- ddbs_open_dataset(f, layer = "counties")
+    expect_equal(nrow(ddbs_collect(ds)), nrow(nc_sf))
+  })
+
+  it("errors when layer and options$LAYER_NAME conflict", {
+    f <- tempfile(fileext = ".gpkg")
+    on.exit(unlink(f), add = TRUE)
+    expect_error(
+      ddbs_write_dataset(nc_ddbs, f, layer = "a", options = list(LAYER_NAME = "b"), quiet = TRUE),
+      "Conflicting layer names"
+    )
+  })
+
+  it("errors with an invalid layer", {
+    f <- tempfile(fileext = ".gpkg")
+    expect_error(ddbs_write_dataset(nc_ddbs, f, layer = 1, quiet = TRUE), "layer")
+    expect_error(ddbs_write_dataset(nc_ddbs, f, layer = c("a", "b"), quiet = TRUE), "layer")
+  })
+})
+
+describe("ddbs_write_dataset() multi-layer output", {
+  layer_counts <- function(path) {
+    l <- sf::st_layers(path)
+    stats::setNames(l$features, l$name)
+  }
+
+  it("adds a second layer to an existing GeoPackage", {
+    f <- tempfile(fileext = ".gpkg")
+    on.exit(unlink(f), add = TRUE)
+    ddbs_write_dataset(nc_ddbs, f, layer = "nc_1", quiet = TRUE)
+    ddbs_write_dataset(head(nc_ddbs, 10), f, layer = "nc_2", quiet = TRUE)
+    expect_equal(layer_counts(f), c(nc_1 = nrow(nc_sf), nc_2 = 10))
+  })
+
+  it("errors on an existing layer without overwrite and keeps the file", {
+    f <- tempfile(fileext = ".gpkg")
+    on.exit(unlink(f), add = TRUE)
+    ddbs_write_dataset(nc_ddbs, f, layer = "nc_1", quiet = TRUE)
+    ddbs_write_dataset(nc_ddbs, f, layer = "nc_2", quiet = TRUE)
+    expect_error(
+      ddbs_write_dataset(nc_ddbs, f, layer = "nc_2", quiet = TRUE),
+      "already exists"
+    )
+    expect_equal(layer_counts(f), c(nc_1 = nrow(nc_sf), nc_2 = nrow(nc_sf)))
+  })
+
+  it("replaces only the target layer with overwrite = TRUE", {
+    f <- tempfile(fileext = ".gpkg")
+    on.exit(unlink(f), add = TRUE)
+    ddbs_write_dataset(nc_ddbs, f, layer = "nc_1", quiet = TRUE)
+    ddbs_write_dataset(nc_ddbs, f, layer = "nc_2", quiet = TRUE)
+    ddbs_write_dataset(head(nc_ddbs, 5), f, layer = "nc_2", overwrite = TRUE, quiet = TRUE)
+    expect_equal(layer_counts(f), c(nc_1 = nrow(nc_sf), nc_2 = 5))
+  })
+
+  it("adds an sf layer to an existing GeoPackage and keeps its CRS", {
+    f <- tempfile(fileext = ".gpkg")
+    on.exit(unlink(f), add = TRUE)
+    ddbs_write_dataset(nc_ddbs, f, layer = "nc_1", quiet = TRUE)
+    ddbs_write_dataset(nc_sf, f, layer = "nc_sf", quiet = TRUE)
+    expect_equal(layer_counts(f), c(nc_1 = nrow(nc_sf), nc_sf = nrow(nc_sf)))
+    expect_equal(sf::st_crs(sf::st_read(f, layer = "nc_sf", quiet = TRUE))$epsg, sf::st_crs(nc_sf)$epsg)
+  })
+
+  it("adds a second layer to an existing SQLite file", {
+    f <- tempfile(fileext = ".sqlite")
+    on.exit(unlink(f), add = TRUE)
+    ddbs_write_dataset(nc_ddbs, f, layer = "nc_1", quiet = TRUE)
+    ddbs_write_dataset(head(nc_ddbs, 10), f, layer = "nc_2", quiet = TRUE)
+    expect_equal(layer_counts(f), c(nc_1 = nrow(nc_sf), nc_2 = 10))
+  })
+
+  it("adds and replaces tables in an existing DuckDB file", {
+    f <- tempfile(fileext = ".duckdb")
+    on.exit(unlink(f), add = TRUE)
+    suppressWarnings(suppressMessages({
+      ddbs_write_dataset(nc_ddbs, f, layer = "nc_1", quiet = TRUE)
+      ddbs_write_dataset(head(nc_ddbs, 10), f, layer = "nc_2", quiet = TRUE)
+    }))
+    expect_error(
+      suppressWarnings(suppressMessages(ddbs_write_dataset(nc_ddbs, f, layer = "nc_2", quiet = TRUE))),
+      "already exists"
+    )
+    suppressWarnings(suppressMessages(
+      ddbs_write_dataset(head(nc_ddbs, 5), f, layer = "nc_2", overwrite = TRUE, quiet = TRUE)
+    ))
+    expect_equal(nrow(ddbs_collect(ddbs_open_dataset(f, layer = "nc_1"))), nrow(nc_sf))
+    expect_equal(nrow(ddbs_collect(ddbs_open_dataset(f, layer = "nc_2"))), 5)
+  })
+
+  it("still errors for an existing single-layer file without overwrite", {
+    f <- tempfile(fileext = ".geojson")
+    on.exit(unlink(f), add = TRUE)
+    ddbs_write_dataset(nc_ddbs, f, quiet = TRUE)
+    expect_error(ddbs_write_dataset(nc_ddbs, f, quiet = TRUE), "already exists")
+  })
+})
+
+describe("ddbs_write_dataset() GeoParquet CRS", {
+
+  it("keeps the CRS of a shapefile read with ST_ReadSHP", {
+    conn <- ddbs_temp_conn()
+    tmp_shp <- ddbs_create_temp_spatial_file(
+      sf::st_transform(argentina_sf, 4258), ext = "shp", conn = conn
+    )
+    ds <- ddbs_open_dataset(tmp_shp, conn = conn)
+
+    tmp_file <- tempfile(fileext = ".parquet")
+    on.exit(unlink(tmp_file), add = TRUE)
+    ddbs_write_dataset(ds, tmp_file, quiet = TRUE)
+
+    expect_match(parquet_geo_crs_metadata(conn, tmp_file), '"crs"')
+    expect_equal(ddbs_crs(ddbs_open_dataset(tmp_file, conn = conn))$epsg, 4258)
+  })
+
+  it("uses the duckspatial_df CRS when the column has none", {
+    conn <- ddbs_temp_conn()
+    DBI::dbExecute(conn, "CREATE TABLE no_crs AS SELECT 1 AS id, ST_Point(-3, 40) AS geom")
+    ds <- as_duckspatial_df("no_crs", conn = conn, crs = "EPSG:4258")
+
+    tmp_file <- tempfile(fileext = ".parquet")
+    on.exit(unlink(tmp_file), add = TRUE)
+    ddbs_write_dataset(ds, tmp_file, quiet = TRUE)
+
+    expect_equal(ddbs_crs(ddbs_open_dataset(tmp_file, conn = conn))$epsg, 4258)
+  })
+
+  it("applies `crs` to duckspatial_df input without reprojecting", {
+    conn <- ddbs_temp_conn()
+    ds <- as_duckspatial_df(argentina_sf, conn = conn)
+
+    tmp_file <- tempfile(fileext = ".parquet")
+    on.exit(unlink(tmp_file), add = TRUE)
+    ddbs_write_dataset(ds, tmp_file, crs = "EPSG:4258", quiet = TRUE)
+
+    back <- ddbs_open_dataset(tmp_file, conn = conn)
+    expect_equal(ddbs_crs(back)$epsg, 4258)
+    expect_equal(
+      sf::st_bbox(ddbs_collect(back)),
+      sf::st_bbox(argentina_sf),
+      ignore_attr = TRUE
+    )
+  })
+
+  it("applies `crs` to sf input, with or without a CRS", {
+    conn <- ddbs_temp_conn()
+    no_crs <- argentina_sf
+    sf::st_crs(no_crs) <- NA
+
+    for (x in list(argentina_sf, no_crs)) {
+      tmp_file <- tempfile(fileext = ".parquet")
+      ddbs_write_dataset(x, tmp_file, conn = conn, crs = "EPSG:4258", quiet = TRUE)
+      expect_equal(ddbs_crs(ddbs_open_dataset(tmp_file, conn = conn))$epsg, 4258)
+      unlink(tmp_file)
+    }
+  })
+})

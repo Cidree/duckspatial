@@ -138,7 +138,7 @@ describe("ddbs_as_points()", {
     })
 
     it("requires name to be single character string", {
-      expect_error(ddbs_as_points(cities_tbl, conn = conn_test, name = c('banana', 'banana')))
+      expect_error(ddbs_as_points(cities_tbl, conn = conn_test, name = c('banana', 'banana', 'banana')))
     })
   })
 })

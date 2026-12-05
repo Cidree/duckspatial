@@ -97,7 +97,7 @@ describe("ddbs_force_2d()", {
     })
 
     it("requires name to be single character string", {
-      expect_error(ddbs_force_2d(nc_ddbs_local, conn = conn_test, name = c("banana", "banana")))
+      expect_error(ddbs_force_2d(nc_ddbs_local, conn = conn_test, name = c("banana", "banana", "banana")))
     })
   })
 })
@@ -200,7 +200,7 @@ describe("ddbs_force_3d()", {
     })
 
     it("requires name to be single character string", {
-      expect_error(ddbs_force_3d(nc_ddbs_local, "AREA", conn = conn_test, name = c("banana", "banana")))
+      expect_error(ddbs_force_3d(nc_ddbs_local, "AREA", conn = conn_test, name = c("banana", "banana", "banana")))
     })
   })
 
@@ -291,7 +291,7 @@ describe("ddbs_force_4d()", {
     })
 
     it("requires name to be single character string", {
-      expect_error(ddbs_force_4d(nc_ddbs_local, "AREA", "PERIMETER", conn = conn_test, name = c("banana", "banana")))
+      expect_error(ddbs_force_4d(nc_ddbs_local, "AREA", "PERIMETER", conn = conn_test, name = c("banana", "banana", "banana")))
     })
   })
 

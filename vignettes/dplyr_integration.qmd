@@ -1,0 +1,172 @@
+---
+title: "Using duckspatial with dplyr"
+date: "`r Sys.Date()`"
+vignette: >
+  %\VignetteIndexEntry{Using duckspatial with dplyr}
+  %\VignetteEngine{quarto::html}
+  %\VignetteEncoding{UTF-8}
+execute:
+  eval: !expr identical(tolower(Sys.getenv("NOT_CRAN")), "true")
+knitr:
+  opts_chunk:
+    collapse: true
+    comment: "#>"
+    out.width: "100%"
+---
+
+```{r}
+#| include: false
+
+# Limit threads to avoid a CRAN NOTE
+Sys.setenv(OMP_THREAD_LIMIT = 2)
+
+# Quarto spawns a new R subprocess during R CMD build and may not pick up
+# R_LIBS set by the build process; propagate it manually.
+local({
+  r_libs <- Sys.getenv("R_LIBS")
+  if (nzchar(r_libs)) {
+    paths <- unlist(strsplit(r_libs, .Platform$path.sep))
+    .libPaths(unique(c(paths, .libPaths())))
+  }
+})
+```
+
+A `duckspatial_df` is a lazy table of {dbplyr}, with extra information about its geometry column and CRS. This means that most {dplyr} verbs work on it: they are translated to SQL and run inside DuckDB, and the result is still a `duckspatial_df`. This vignette shows how to combine {dplyr} with {duckspatial}.
+
+```{r}
+#| label: setup
+#| message: false
+#| warning: false
+library(duckspatial)
+library(dplyr)
+
+countries_ddbs <- ddbs_open_dataset(
+  system.file("spatial/countries.geojson", package = "duckspatial")
+)
+
+points_ddbs <- ddbs_open_dataset(
+  system.file("spatial/points.gpkg", package = "duckspatial")
+)
+```
+
+# Supported verbs
+
+The usual single-table verbs keep the spatial information:
+
+```{r}
+countries_ddbs |>
+  filter(substr(NAME_ENGL, 1, 1) == "S") |>
+  select(ISO3_CODE, NAME_ENGL) |>
+  rename(name = NAME_ENGL) |>
+  arrange(name)
+```
+
+Note that `select()` always keeps the geometry column, even if you don't select it, as `select()` does with `sf` objects. To drop it, use `ddbs_drop_geometry()`, which returns a lazy table without geometry:
+
+```{r}
+countries_ddbs |>
+  ddbs_drop_geometry() |>
+  select(ISO3_CODE, NAME_ENGL)
+```
+
+`count()` also returns a table without geometry. `distinct()` keeps the geometry only if the geometry column is among the selected columns.
+
+The supported verbs are `filter()`, `select()`, `rename()`, `mutate()`, `arrange()`, `slice()`, `head()`, `distinct()`, `count()`, `group_by()`, `ungroup()`, `summarise()`, and the joins `left_join()`, `inner_join()`, `right_join()` and `full_join()`. Some verbs are not available for lazy tables in {dbplyr}, such as `slice_head()`; use `head()` instead.
+
+# Mixing verbs and `ddbs_*()` functions
+
+Since `ddbs_*()` functions take and return `duckspatial_df` objects, they can be used in the same pipe as {dplyr} verbs:
+
+```{r}
+countries_ddbs |>
+  filter(ISO3_CODE %in% c("ESP", "PRT")) |>
+  ddbs_transform("EPSG:3035") |>
+  ddbs_buffer(distance = 10000) |>
+  ddbs_area() |>
+  mutate(area_km2 = area / 1e6) |>
+  select(NAME_ENGL, area_km2)
+```
+
+# Spatial functions inside `mutate()` and `summarise()`
+
+When {duckspatial} creates a connection, it also registers some DuckDB macros with the same names as their `ddbs_*()` functions. These macros take a geometry column, so you can use them inside `mutate()`, `filter()` or `summarise()`, like you would use `sf::st_area()` inside `dplyr::mutate()`:
+
+```{r}
+countries_ddbs |>
+  mutate(
+    area_km2 = ddbs_area(geom) / 1e6,
+    centroid = ddbs_centroid(geom)
+  ) |>
+  filter(area_km2 > 5e6) |>
+  select(NAME_ENGL, area_km2, centroid)
+```
+
+`ddbs_area()`, `ddbs_length()` and `ddbs_perimeter()` return metres (or square metres) for data in EPSG:4326, and the units of the CRS otherwise. The available macros are:
+
+| Category | Macros |
+|----|----|
+| Validation | `ddbs_is_valid`, `ddbs_is_simple`, `ddbs_is_closed`, `ddbs_is_ring`, `ddbs_is_empty`, `ddbs_geometry_type` |
+| Measurement | `ddbs_area`, `ddbs_length`, `ddbs_perimeter` |
+| Aggregation | `ddbs_union_agg`, `ddbs_union`, `ddbs_intersection_agg` |
+| Coordinates | `ddbs_x`, `ddbs_y`, `ddbs_z`, `ddbs_m`, `ddbs_has_z`, `ddbs_has_m` |
+| Formats | `ddbs_as_text`, `ddbs_as_wkb`, `ddbs_as_hexwkb`, `ddbs_as_geojson` |
+| Processing | `ddbs_buffer`, `ddbs_centroid`, `ddbs_concave_hull`, `ddbs_convex_hull`, `ddbs_boundary`, `ddbs_exterior_ring`, `ddbs_voronoi`, `ddbs_build_area`, `ddbs_line_node`, `ddbs_reduce_precision`, `ddbs_reverse`, `ddbs_normalize` |
+| Extent | `ddbs_bbox` |
+
+Any other function of DuckDB's spatial extension can be used in the same way, with its SQL name (e.g. `ST_NPoints(geom)`). See the list of functions in the [DuckDB documentation](https://duckdb.org/docs/stable/core_extensions/spatial/functions).
+
+::: {.callout-warning}
+Don't reproject the geometry column inside `mutate()` (e.g. `mutate(geom = ST_Transform(geom, ...))`): {duckspatial} cannot know the new CRS, so it sets the CRS to `NA` with a warning. Use `ddbs_transform()` instead.
+:::
+
+## Grouped aggregation
+
+`group_by()` and `summarise()` can aggregate geometries with an aggregation macro. For example, merging the points of each class into a single `MULTIPOINT` and computing its convex hull:
+
+```{r}
+points_ddbs |>
+  group_by(class) |>
+  summarise(
+    n    = n(),
+    geom = ddbs_union_agg(geom)
+  ) |>
+  ddbs_convex_hull()
+```
+
+`ddbs_union_agg(x, by = ...)` does the same in a single call.
+
+# Joining tables
+
+Attribute joins between two `duckspatial_df`, or between a `duckspatial_df` and a lazy table, work as in {dplyr}. When both tables have a geometry column with the same name, the result keeps the geometry of `x`, as `sf::st_join()` does:
+
+```{r}
+country_stats <- countries_ddbs |>
+  ddbs_area() |>
+  ddbs_drop_geometry() |>
+  select(ISO3_CODE, area)
+
+countries_ddbs |>
+  left_join(country_stats, by = "ISO3_CODE") |>
+  select(NAME_ENGL, area)
+```
+
+For joins based on the location of the geometries, use `ddbs_join()` (see `vignette("spatial_joins")`).
+
+# Collecting the result
+
+A `duckspatial_df` is only loaded into R when you collect it. `collect()` and `ddbs_collect()` support several output formats with the `as` argument:
+
+| `as` | Output |
+|----|----|
+| `"sf"` (default) | An `sf` object |
+| `"tibble"` | A tibble without the geometry column |
+| `"raw"` | A tibble with the geometry as WKB (raw vectors) |
+| `"geoarrow"` | A tibble with the geometry as a `geoarrow_vctr` |
+
+```{r}
+countries_ddbs |>
+  filter(ISO3_CODE == "ESP") |>
+  ddbs_collect(as = "tibble")
+```
+
+`sf::st_as_sf()` always returns an `sf` object. The default of `as` can be changed for the whole session with `ddbs_options(output_type = ...)`.

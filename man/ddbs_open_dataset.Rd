@@ -42,7 +42,8 @@ and duckspatial-managed column-comment metadata for compatibility
 
 \item{layer}{Layer name or index to read (ST_Read). For DuckDB database
 files, this is required and specifies the table name to read. Default is
-NULL (first layer for ST_Read).}
+NULL (first layer for ST_Read, with a warning naming it when the file
+has more than one layer).}
 
 \item{geom_col}{Name of the geometry column. Default is \code{NULL}, which attempts
 auto-detection.}
