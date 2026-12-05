@@ -29,11 +29,11 @@ ddbs_make_envelope(
 \item{crs}{A character string specifying the coordinate reference system
 of the output geometry. Default is \code{"EPSG:4326"}.}
 
-\item{name}{A character string of length one specifying the name of the table,
-or a character string of length two specifying the schema and table
-names. If \code{NULL} (the default), no table is written and the result is
-returned as a \code{duckspatial_df} or \code{sf} object, depending on
-\code{mode}}
+\item{name}{A character string of length one specifying the name of the table
+(optionally schema-qualified as \code{"schema.table"}), or a character
+vector of length two, \code{c(schema, table)}. If \code{NULL} (the default), no
+table is written and the result is returned as a \code{duckspatial_df}
+or \code{sf} object, depending on \code{mode}}
 
 \item{conn}{A connection object to a DuckDB database. Required when an input
 is a table name. If \code{NULL} (the default), the connection of a

@@ -36,6 +36,8 @@
 #' 
 #' For \code{ddbs_distance}: A \code{units} matrix with dimensions nrow(x), nrow(y)
 #' when \code{mode = "sf"}, or a lazy \code{tbl_duckdb_connection} otherwise.
+#' When \code{name} is provided, the result is written as a table in the
+#' DuckDB connection and \code{TRUE} is returned (invisibly).
 #'
 #' Results are in metres (square metres for area) for geographic (lon/lat) CRSs,
 #' and in the CRS units for projected CRSs (e.g. \code{[US_survey_foot^2]} for
@@ -46,6 +48,8 @@
 #' with dimensions nrow(x) by nrow(y) when \code{mode = "sf"}, or a lazy
 #' \code{tbl_duckdb_connection} with columns \code{sql_ident(id_x)}, \code{sql_ident(id_y)}, and \code{azimuth} otherwise.
 #' Both inputs must contain only POINT geometries.
+#' When \code{name} is provided, the result is written as a table in the
+#' DuckDB connection and \code{TRUE} is returned (invisibly).
 #'
 #' @details
 #' These functions automatically select the appropriate calculation method based on the input CRS:
@@ -515,9 +519,7 @@ ddbs_distance <- function(
     y_id_expr <- if (is.null(id_y)) "row_number() OVER () AS id_y" else glue::glue("{sql_ident(id_y)} AS id_y")
 
     ## Generate the query
-    view_name <- ddbs_temp_table_name()
-    tmp.query <- glue::glue("
-        CREATE TEMP TABLE {view_name} AS
+    base.query <- glue::glue("
         SELECT
             x.id_x,
             y.id_y,
@@ -526,10 +528,9 @@ ddbs_distance <- function(
         CROSS JOIN (SELECT {y_id_expr}, * FROM {y_list$query_name}) y
     ")
 
-    ## Create a table, and return a pointer to that table
-    DBI::dbExecute(target_conn, tmp.query)
-    dist_tbl <- dplyr::tbl(target_conn, view_name)
-    return(dist_tbl)
+    ## Write to `name` if provided; otherwise, create a temporary table and
+    ## return a pointer to it
+    return(write_or_temp_table(target_conn, base.query, name, overwrite, quiet))
 
 
   }
@@ -705,9 +706,7 @@ ddbs_azimuth <- function(
     x_id_expr <- if (is.null(id_x)) "row_number() OVER () AS id_x" else glue::glue("{sql_ident(id_x)} AS id_x")
     y_id_expr <- if (is.null(id_y)) "row_number() OVER () AS id_y" else glue::glue("{sql_ident(id_y)} AS id_y")
 
-    view_name <- ddbs_temp_table_name()
-    tmp.query <- glue::glue("
-      CREATE TEMP TABLE {view_name} AS
+    base.query <- glue::glue("
       SELECT
         x.id_x,
         y.id_y,
@@ -716,8 +715,7 @@ ddbs_azimuth <- function(
       CROSS JOIN (SELECT {y_id_expr}, * FROM {y_list$query_name}) y
     ")
 
-    DBI::dbExecute(target_conn, tmp.query)
-    return(dplyr::tbl(target_conn, view_name))
+    return(write_or_temp_table(target_conn, base.query, name, overwrite, quiet))
 
   }
 

@@ -67,11 +67,11 @@ is a table name. If \code{NULL} (the default), the connection of a
 \code{duckspatial_df} input is used when there is one; otherwise the default
 connection from \code{\link[=ddbs_default_conn]{ddbs_default_conn()}} is used.}
 
-\item{name}{A character string of length one specifying the name of the table,
-or a character string of length two specifying the schema and table
-names. If \code{NULL} (the default), no table is written and the result is
-returned as a \code{duckspatial_df} or \code{sf} object, depending on
-\code{mode}}
+\item{name}{A character string of length one specifying the name of the table
+(optionally schema-qualified as \code{"schema.table"}), or a character
+vector of length two, \code{c(schema, table)}. If \code{NULL} (the default), no
+table is written and the result is returned as a \code{duckspatial_df}
+or \code{sf} object, depending on \code{mode}}
 
 \item{overwrite}{Boolean. whether to overwrite the existing table if it exists. Defaults
 to \code{FALSE}. This argument is ignored when \code{name} is \code{NULL}.}

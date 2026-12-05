@@ -270,7 +270,7 @@ describe("ddbs_transform()", {
     })
     
     it("requires name to be single character string", {
-      expect_error(ddbs_transform(conn = conn_test, name = c('banana', 'banana')))
+      expect_error(ddbs_transform(conn = conn_test, name = c('banana', 'banana', 'banana')))
     })
   })
 })

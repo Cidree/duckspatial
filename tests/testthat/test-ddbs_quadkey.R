@@ -172,7 +172,7 @@ describe("ddbs_quadkey()", {
     })
     
     it("requires name to be single character string", {
-      expect_error(ddbs_quadkey(points_ddbs, conn = conn_test, name = c('banana', 'banana')))
+      expect_error(ddbs_quadkey(points_ddbs, conn = conn_test, name = c('banana', 'banana', 'banana')))
     })
   })
 
