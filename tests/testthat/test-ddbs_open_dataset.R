@@ -460,3 +460,33 @@ test_that("ddbs_open_dataset keeps the CRS of a file whose path contains a singl
   expect_true(ddbs_crs(ddbs_open_dataset(f)) == sf::st_crs(nc_sf))
   expect_equal(nrow(ddbs_read_meta(f)), 1)
 })
+
+describe("ddbs_open_dataset() with multi-layer files", {
+  it("warns which layer is opened when layer is not given", {
+    f <- tempfile(fileext = ".gpkg")
+    on.exit(unlink(f), add = TRUE)
+    ddbs_write_dataset(nc_ddbs, f, layer = "nc_1", quiet = TRUE)
+    ddbs_write_dataset(head(nc_ddbs, 10), f, layer = "nc_2", quiet = TRUE)
+
+    expect_warning(ds <- ddbs_open_dataset(f), "2 layers.*nc_1")
+    expect_equal(nrow(ddbs_collect(ds)), nrow(nc_sf))
+  })
+
+  it("does not warn when layer is given", {
+    f <- tempfile(fileext = ".gpkg")
+    on.exit(unlink(f), add = TRUE)
+    ddbs_write_dataset(nc_ddbs, f, layer = "nc_1", quiet = TRUE)
+    ddbs_write_dataset(head(nc_ddbs, 10), f, layer = "nc_2", quiet = TRUE)
+
+    expect_no_warning(ds <- ddbs_open_dataset(f, layer = "nc_2"))
+    expect_equal(nrow(ddbs_collect(ds)), 10)
+  })
+
+  it("does not warn for single-layer files", {
+    f <- tempfile(fileext = ".gpkg")
+    on.exit(unlink(f), add = TRUE)
+    ddbs_write_dataset(nc_ddbs, f, quiet = TRUE)
+
+    expect_no_warning(ddbs_open_dataset(f))
+  })
+})

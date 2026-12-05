@@ -11,7 +11,7 @@ ddbs_write_dataset(
   conn = NULL,
   overwrite = FALSE,
   crs = NULL,
-  layer = "spatial",
+  layer = NULL,
   options = list(),
   partitioning = if (inherits(data, c("tbl_lazy", "duckspatial_df")))
     dplyr::group_vars(data) else NULL,
@@ -57,11 +57,18 @@ is a table name. If \code{NULL} (the default), the connection of a
 \code{duckspatial_df} input is used when there is one; otherwise the default
 connection from \code{\link[=ddbs_default_conn]{ddbs_default_conn()}} is used.}
 
-\item{overwrite}{Logical. If \code{TRUE}, overwrites existing file.}
+\item{overwrite}{Logical. If \code{TRUE}, overwrites the existing file. For
+multi-layer formats (GeoPackage, SQLite and DuckDB databases), a new layer
+is added to an existing file without needing \code{overwrite}, and
+\code{overwrite = TRUE} replaces only the layer named by \code{layer}, keeping the
+others.}
 
 \item{crs}{Output CRS (e.g., "EPSG:4326"). Passed to GDAL as \code{SRS} option. Ignored for Parquet.}
 
-\item{layer}{Table name for native DuckDB database output.}
+\item{layer}{Name of the layer (GDAL formats with layers, such as
+GeoPackage) or of the table (DuckDB database output). If \code{NULL} (default),
+the file name without extension is used. Ignored for Parquet, CSV and
+single-layer formats that always use the file name (e.g. Shapefile).}
 
 \item{options}{Named list of additional options passed to \code{COPY}.}
 
@@ -131,6 +138,12 @@ ddbs_write_dataset(ds, file.path(out_dir, "output.geojson"))
 ddbs_write_dataset(ds, file.path(out_dir, "output.gpkg"))
 ddbs_write_dataset(ds, file.path(out_dir, "output.parquet"))
 
+# Write several layers to the same GeoPackage
+gpkg_path <- file.path(out_dir, "layers.gpkg")
+ddbs_write_dataset(ds, gpkg_path, layer = "countries")
+ddbs_write_dataset(head(ds, 10), gpkg_path, layer = "first_countries")
+sf::st_layers(gpkg_path)
+
 # Explicit GDAL driver for non-standard extension
 ddbs_write_dataset(ds, file.path(out_dir, "mydata.dat"), gdal_driver = "GeoJSON")
 
@@ -148,7 +161,7 @@ ddbs_write_dataset(ds, file.path(out_dir, "output.gpkg"), overwrite = TRUE)
 # Clean up
 unlink(file.path(out_dir, c(
   "output.geojson", "output.gpkg", "output.parquet",
-  "mydata.dat", "output_3857.geojson"
+  "mydata.dat", "output_3857.geojson", "layers.gpkg"
 )))
 }
 }

@@ -13,7 +13,8 @@
 #'   `.duckdb` files.
 #' @param layer Layer name or index to read (ST_Read). For DuckDB database
 #'   files, this is required and specifies the table name to read. Default is
-#'   NULL (first layer for ST_Read).
+#'   NULL (first layer for ST_Read, with a warning naming it when the file
+#'   has more than one layer).
 #' @param geom_col Name of the geometry column. Default is \code{NULL}, which attempts 
 #'   auto-detection.
 #' @param conn DuckDB connection to use. If NULL, uses the default connection.
@@ -336,6 +337,11 @@ ddbs_open_dataset <- function(path,
       }
       
       query_str <- glue::glue("ST_Read({ddbs_quote_sql_string(NULL, path)}{args_str})")
+
+      # Tell the user which layer is opened when the file has several
+      if (is.null(layer)) {
+          warn_default_layer(conn, path)
+      }
       
       if (is.null(geom_col)) {
          try_cols <- tryCatch({
@@ -563,4 +569,34 @@ ddbs_open_dataset_crs <- function(crs, conn, view_name, geom_col, path, fmt) {
 
   warning("CRS could not be auto-detected; returning NA CRS.", call. = FALSE)
   sf::st_crs(NA)
+}
+
+
+#' Warn when a multi-layer file is opened without choosing a layer
+#'
+#' `ST_Read()` opens the first layer when `layer` is not given. This warns
+#' with the layer that is opened and the available ones. Errors while reading
+#' the metadata are ignored (`ST_Read()` reports them later).
+#'
+#' @param conn DuckDB connection with the spatial extension loaded.
+#' @param path Path to the file.
+#' @noRd
+warn_default_layer <- function(conn, path) {
+  layers <- tryCatch({
+    meta <- DBI::dbGetQuery(
+      conn,
+      glue::glue("SELECT layers FROM ST_Read_Meta({ddbs_quote_sql_string(NULL, path)})")
+    )
+    meta$layers[[1]]$name
+  }, error = function(e) NULL)
+
+  if (length(layers) > 1) {
+    cli::cli_warn(c(
+      "{.path {basename(path)}} has {length(layers)} layers; opening the first one, {.val {layers[1]}}.",
+      "i" = "Available layers: {.val {layers}}.",
+      "i" = "Use the {.arg layer} argument to choose another one."
+    ), call = rlang::caller_env())
+  }
+
+  invisible(layers)
 }

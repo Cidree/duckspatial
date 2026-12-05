@@ -37,9 +37,16 @@
 #'   system. Note: `.parquet` and `.csv` files use native DuckDB writers and do not 
 #'   require a GDAL driver.
 #' @template conn_null
-#' @param overwrite Logical. If `TRUE`, overwrites existing file.
+#' @param overwrite Logical. If `TRUE`, overwrites the existing file. For
+#'   multi-layer formats (GeoPackage, SQLite and DuckDB databases), a new layer
+#'   is added to an existing file without needing `overwrite`, and
+#'   `overwrite = TRUE` replaces only the layer named by `layer`, keeping the
+#'   others.
 #' @param crs Output CRS (e.g., "EPSG:4326"). Passed to GDAL as `SRS` option. Ignored for Parquet.
-#' @param layer Table name for native DuckDB database output.
+#' @param layer Name of the layer (GDAL formats with layers, such as
+#'   GeoPackage) or of the table (DuckDB database output). If `NULL` (default),
+#'   the file name without extension is used. Ignored for Parquet, CSV and
+#'   single-layer formats that always use the file name (e.g. Shapefile).
 #' @param options Named list of additional options passed to `COPY`.
 #' @param partitioning Character vector of columns to partition by (Parquet/CSV only).
 #' @param parquet_compression Compression codec for Parquet.
@@ -77,6 +84,12 @@
 #' ddbs_write_dataset(ds, file.path(out_dir, "output.gpkg"))
 #' ddbs_write_dataset(ds, file.path(out_dir, "output.parquet"))
 #'
+#' # Write several layers to the same GeoPackage
+#' gpkg_path <- file.path(out_dir, "layers.gpkg")
+#' ddbs_write_dataset(ds, gpkg_path, layer = "countries")
+#' ddbs_write_dataset(head(ds, 10), gpkg_path, layer = "first_countries")
+#' sf::st_layers(gpkg_path)
+#'
 #' # Explicit GDAL driver for non-standard extension
 #' ddbs_write_dataset(ds, file.path(out_dir, "mydata.dat"), gdal_driver = "GeoJSON")
 #' 
@@ -94,7 +107,7 @@
 #' # Clean up
 #' unlink(file.path(out_dir, c(
 #'   "output.geojson", "output.gpkg", "output.parquet",
-#'   "mydata.dat", "output_3857.geojson"
+#'   "mydata.dat", "output_3857.geojson", "layers.gpkg"
 #' )))
 #' }
 ddbs_write_dataset <- function(
@@ -104,7 +117,7 @@ ddbs_write_dataset <- function(
     conn = NULL,
     overwrite = FALSE,
     crs = NULL,
-    layer = "spatial",
+    layer = NULL,
     options = list(),
     partitioning = if (inherits(data, c("tbl_lazy", "duckspatial_df"))) dplyr::group_vars(data) else NULL,
     parquet_compression = NULL,
@@ -114,6 +127,14 @@ ddbs_write_dataset <- function(
     duckdb_storage_version = duckspatial_storage_default()
 ) {
   duckdb_storage_version <- match_duckdb_storage_version(duckdb_storage_version)
+
+  # 0. Resolve layer name (defaults to the file name without extension)
+  layer_given <- !is.null(layer)
+  if (layer_given) {
+    assert_character_scalar(layer, "layer")
+  } else {
+    layer <- tools::file_path_sans_ext(basename(path))
+  }
   
   # 1. Resolve connection
   if (is.null(conn)) {
@@ -204,15 +225,32 @@ ddbs_write_dataset <- function(
   }
   
   # 4. Check for existing file
-  if (file.exists(path)) {
+  # Multi-layer outputs (GeoPackage, SQLite, DuckDB) get the layer added to
+  # the existing file; only that layer is replaced when `overwrite = TRUE`
+  is_multilayer <- is_duckdb || (!is_native && driver_name %in% c("GPKG", "SQLite"))
+  add_to_existing <- is_multilayer && file.exists(path)
+  layer_exists <- FALSE
+
+  if (add_to_existing && !is_duckdb) {
+    existing_layers <- tryCatch(
+      sf::st_layers(path)$name,
+      error = function(e) {
+        cli::cli_abort("Cannot read layers of existing file {.path {path}}: {conditionMessage(e)}")
+      }
+    )
+    layer_exists <- layer %in% existing_layers
+    if (layer_exists && !overwrite) {
+      cli::cli_abort(c(
+        "Layer {.val {layer}} already exists in {.path {path}}.",
+        "i" = "Use {.arg overwrite = TRUE} to replace it, or choose another {.arg layer}."
+      ))
+    }
+  } else if (!add_to_existing && file.exists(path)) {
     if (!overwrite) {
       cli::cli_abort("File {.path {path}} already exists. Use {.arg overwrite = TRUE} to replace.")
     } else {
       # For GDAL formats, explicit delete is safer/more consistent
       if (!is_native) {
-        unlink(path)
-      }
-      if (is_duckdb) {
         unlink(path)
       }
       # For native (Parquet/CSV), we can use OVERWRITE_OR_IGNORE option below
@@ -224,7 +262,7 @@ ddbs_write_dataset <- function(
       data = data,
       path = path,
       layer = layer,
-      overwrite = TRUE,
+      overwrite = overwrite,
       crs = crs,
       duckdb_storage_version = duckdb_storage_version,
       quiet = quiet
@@ -296,18 +334,11 @@ ddbs_write_dataset <- function(
          cli::cli_abort("Input DuckDB table/query does not contain a spatial column of type 'GEOMETRY'.")
     }
 
-    # Sanitize column names for specific drivers (e.g. FID in GeoPackage)
-    if (!is.null(driver_name) && driver_name == "GPKG" && !is.null(dtypes)) {
-         cols_in_table <- dtypes$column_name
-         if (any(toupper(cols_in_table) == "FID")) {
-             q_cols_list <- lapply(cols_in_table, function(col) {
-                 q <- DBI::dbQuoteIdentifier(conn, col)
-                 if (toupper(col) == "FID") return(paste0(q, " AS FID_original"))
-                 return(q)
-             })
-             cols_sql <- paste(unlist(q_cols_list), collapse = ", ")
-             sql_source <- glue::glue("(SELECT {cols_sql} FROM {sql_source})")
-             cli::cli_alert_warning("Column 'FID' renamed to 'FID_original' to avoid conflict with GeoPackage primary key.")
+    # Sanitize column names that conflict with GDAL feature IDs
+    if (!is.null(dtypes)) {
+         sanitized <- gdal_sanitize_columns(dtypes$column_name, driver_name, conn)
+         if (sanitized$renamed) {
+             sql_source <- glue::glue("(SELECT {sanitized$cols_sql} FROM {sql_source})")
          }
     }
     
@@ -353,20 +384,8 @@ ddbs_write_dataset <- function(
            }
            
            if (length(col_names) > 0) {
-               # Check for potentially conflicting columns (e.g. FID in GeoPackage)
-               if (!is.null(driver_name) && driver_name == "GPKG" && any(toupper(col_names) == "FID")) {
-                   # Rename conflicting FID column
-                   q_cols_list <- lapply(col_names, function(col) {
-                       q <- DBI::dbQuoteIdentifier(conn, col)
-                       if (toupper(col) == "FID") return(paste0(q, " AS FID_original"))
-                       return(q)
-                   })
-                   cols_sql <- paste(unlist(q_cols_list), collapse = ", ")
-                   cli::cli_alert_warning("Column 'FID' renamed to 'FID_original' to avoid conflict with GeoPackage primary key.")
-               } else {
-                   q_cols <- DBI::dbQuoteIdentifier(conn, col_names)
-                   cols_sql <- paste(q_cols, collapse = ", ")
-               }
+               # Rename columns that conflict with GDAL feature IDs
+               cols_sql <- gdal_sanitize_columns(col_names, driver_name, conn)$cols_sql
               subquery <- glue::glue("SELECT {cols_sql}, {geom_expr} AS {q_gcol} FROM {view_name}")
            } else {
               subquery <- glue::glue("SELECT {geom_expr} AS {q_gcol} FROM {view_name}")
@@ -407,6 +426,18 @@ ddbs_write_dataset <- function(
       # Pass SRS if available
       if (!is.null(crs)) {
           copy_ops$SRS <- crs
+      }
+
+      # Layer name (only when given; GDAL defaults to the file name)
+      if (layer_given) {
+          opt_layer <- options[toupper(names(options)) == "LAYER_NAME"]
+          if (length(opt_layer) > 0 && !identical(as.character(opt_layer[[1]]), layer)) {
+              cli::cli_abort(c(
+                  "Conflicting layer names: {.arg layer} is {.val {layer}} but {.code options$LAYER_NAME} is {.val {opt_layer[[1]]}}.",
+                  "i" = "Use only {.arg layer}."
+              ))
+          }
+          copy_ops$LAYER_NAME <- layer
       }
   }
   
@@ -465,11 +496,23 @@ ddbs_write_dataset <- function(
       paste(parts, collapse = ", ")
   }
   
+  # When adding a layer to an existing file, write to a temporary file first
+  # (DuckDB's GDAL COPY always recreates the dataset) and copy the layer over
+  copy_path <- path
+  if (add_to_existing) {
+      copy_ops$LAYER_NAME <- layer
+      copy_path <- tempfile(fileext = paste0(".", ext))
+      on.exit(unlink(copy_path), add = TRUE)
+  }
+
   opt_str <- fmt_opts(copy_ops)
-  query <- glue::glue("COPY {sql_source} TO {ddbs_quote_sql_string(NULL, path)} ({opt_str})")
+  query <- glue::glue("COPY {sql_source} TO {ddbs_quote_sql_string(NULL, copy_path)} ({opt_str})")
   
   tryCatch({
       DBI::dbExecute(conn, query)
+      if (add_to_existing) {
+          gdal_add_layer(copy_path, path, layer, layer_exists, layer_creation_options)
+      }
   }, finally = {
       # Cleanup temp view if we created one
       if (!is.null(view_name)) {
@@ -482,6 +525,70 @@ ddbs_write_dataset <- function(
   }
   
   invisible(path)
+}
+
+#' Rename columns that conflict with GDAL feature IDs
+#'
+#' GDAL treats a column named `OGC_FID` as the feature ID and fails to write it
+#' (e.g. data read with `ST_Read()`), and GeoPackage reserves `FID` as its
+#' primary key. Both are renamed with an `_original` suffix.
+#'
+#' @param cols Character vector of column names.
+#' @param driver_name GDAL driver name, or `NULL` for non-GDAL output.
+#' @param conn DuckDB connection, used for quoting.
+#' @return A list with `cols_sql` (comma-separated select list) and `renamed`
+#'   (logical, whether any column was renamed).
+#' @noRd
+gdal_sanitize_columns <- function(cols, driver_name, conn) {
+  to_rename <- character(0)
+  if (!is.null(driver_name)) {
+    to_rename <- cols[toupper(cols) == "OGC_FID"]
+    if (driver_name == "GPKG") {
+      to_rename <- c(to_rename, cols[toupper(cols) == "FID"])
+    }
+  }
+
+  q_cols <- vapply(cols, function(col) {
+    q <- as.character(DBI::dbQuoteIdentifier(conn, col))
+    if (col %in% to_rename) {
+      q <- paste(q, "AS", DBI::dbQuoteIdentifier(conn, paste0(toupper(col), "_original")))
+    }
+    q
+  }, character(1), USE.NAMES = FALSE)
+
+  for (col in to_rename) {
+    if (toupper(col) == "FID") {
+      cli::cli_alert_warning("Column 'FID' renamed to 'FID_original' to avoid conflict with GeoPackage primary key.")
+    } else {
+      cli::cli_alert_warning("Column 'OGC_FID' renamed to 'OGC_FID_original' to avoid conflict with the GDAL feature ID.")
+    }
+  }
+
+  list(cols_sql = paste(q_cols, collapse = ", "), renamed = length(to_rename) > 0)
+}
+
+#' Copy a single-layer GDAL file as a new layer of an existing dataset
+#'
+#' @param src Path to the temporary file holding the layer.
+#' @param dst Path to the existing multi-layer file.
+#' @param layer Name of the layer in `dst`.
+#' @param replace Logical. If `TRUE`, the existing layer is replaced.
+#' @param layer_creation_options Character vector of `KEY=VALUE` options.
+#' @noRd
+gdal_add_layer <- function(src, dst, layer, replace, layer_creation_options = NULL) {
+  lco <- as.vector(rbind(rep("-lco", length(layer_creation_options)), layer_creation_options))
+  opts <- c("-update", if (replace) "-overwrite", "-nln", layer, lco)
+
+  ok <- tryCatch(
+    suppressWarnings(sf::gdal_utils("vectortranslate", src, dst, options = opts, quiet = TRUE)),
+    error = function(e) {
+      cli::cli_abort("Failed to add layer {.val {layer}} to {.path {dst}}: {conditionMessage(e)}")
+    }
+  )
+  if (!isTRUE(ok)) {
+    cli::cli_abort("Failed to add layer {.val {layer}} to {.path {dst}}.")
+  }
+  invisible(dst)
 }
 
 #' Write a dataset to a native DuckDB database file
@@ -497,6 +604,13 @@ ddbs_write_duckdb_dataset <- function(
 ) {
   target_conn <- ddbs_create_conn(path, duckdb_storage_version = duckdb_storage_version)
   on.exit(ddbs_stop_conn(target_conn), add = TRUE)
+
+  if (!overwrite && DBI::dbExistsTable(target_conn, layer)) {
+    cli::cli_abort(c(
+      "Table {.val {layer}} already exists in {.path {path}}.",
+      "i" = "Use {.arg overwrite = TRUE} to replace it, or choose another {.arg layer}."
+    ), call = rlang::caller_env())
+  }
 
   if (!is.null(crs)) {
     if (inherits(data, "sf")) {
