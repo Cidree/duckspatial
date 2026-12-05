@@ -15,7 +15,8 @@
 #'     \item A \code{duckspatial_df} object (lazy spatial data frame via dbplyr)
 #'     \item An \code{sf} object
 #'     \item A \code{tbl_lazy} from dbplyr
-#'     \item A character string naming a table/view in \code{conn}
+#'     \item A character string naming a table/view in \code{conn}, optionally
+#'       schema-qualified as \code{"schema.table"} or \code{c(schema, table)}
 #'   }
 #' @param by_feature Logical. When `y` is provided:
 #'   * `FALSE` (default) - Union all geometries from both `x` and `y` into a single geometry

@@ -51,8 +51,10 @@ normalize_spatial_input <- function(x, conn = NULL, geom_col = NULL) {
     if (is.null(conn)) {
       cli::cli_abort("{.arg conn} required when using character table names.")
     }
-    if (!table_exists(conn, x) & !arrow_view_exists(conn, x)) {
-      cli::cli_abort("Table or view {.val {x}} does not exist in connection.")
+    if (!table_exists(conn, x) && !arrow_view_exists(conn, x)) {
+      cli::cli_abort(
+        "Table or view {.val {paste(x, collapse = '.')}} does not exist in connection."
+      )
     }
     return(x)
   }
@@ -62,22 +64,29 @@ normalize_spatial_input <- function(x, conn = NULL, geom_col = NULL) {
 }
 
 
-table_exists <- function(conn, name, schema = "main") {
+table_exists <- function(conn, name, schema = NULL) {
+  ## split a schema-qualified name ("schema.table" or c(schema, table))
+  if (is.null(schema)) {
+    name_list <- get_query_name(name)
+    name      <- name_list$table_name
+    schema    <- name_list$schema_name
+  }
   DBI::dbGetQuery(
     conn,
-    sprintf(
+    glue::glue_sql(
       "SELECT EXISTS (
          SELECT 1 FROM information_schema.tables
-         WHERE table_schema='%s' AND table_name='%s'
+         WHERE table_schema = {schema} AND table_name = {name}
        )",
-      schema, name
+      .con = conn
     )
-  )[1,1]
+  )[1, 1]
 }
 
 
 arrow_view_exists <- function(conn, name) {
-  name %in% duckdb::duckdb_list_arrow(conn)
+  ## Arrow views are never schema-qualified
+  length(name) == 1 && name %in% duckdb::duckdb_list_arrow(conn)
 }
 
 #' Get DuckDB connection from an object
@@ -500,7 +509,7 @@ get_query_list <- function(x, conn) {
     x_list$owned <- TRUE
     return(x_list)
 
-  } else if (is.character(x) && length(x) == 1) {
+  } else if (is.character(x) && length(x) %in% 1:2) {
     ## Character table name: pre-existing, never modified. Wrap it in a temp
     ## view so downstream SQL can use a plain identifier, whatever the name
     temp_view_name <- ddbs_temp_view_name()
