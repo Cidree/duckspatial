@@ -317,7 +317,7 @@ describe("ddbs_area()", {
     })
     
     it("requires name to be single character string", {
-      expect_error(ddbs_area(nc_4326_sf, conn = conn_test, name = c('banana', 'banana')))
+      expect_error(ddbs_area(nc_4326_sf, conn = conn_test, name = c('banana', 'banana', 'banana')))
     })
   })
 })
@@ -627,7 +627,7 @@ describe("ddbs_length()", {
     })
     
     it("requires name to be single character string", {
-      expect_error(ddbs_length(rivers_sf, conn = conn_test, name = c('banana', 'banana')))
+      expect_error(ddbs_length(rivers_sf, conn = conn_test, name = c('banana', 'banana', 'banana')))
     })
   })
 })
@@ -1069,7 +1069,7 @@ describe("ddbs_perimeter()", {
     })
     
     it("requires name to be single character string", {
-      expect_error(ddbs_perimeter(nc_4326_sf, conn = conn_test, name = c('banana', 'banana')))
+      expect_error(ddbs_perimeter(nc_4326_sf, conn = conn_test, name = c('banana', 'banana', 'banana')))
     })
   })
 })

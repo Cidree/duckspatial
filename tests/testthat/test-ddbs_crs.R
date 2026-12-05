@@ -226,7 +226,7 @@ describe("ddbs_set_crs()", {
     })
 
     it("requires name to be a single character string", {
-      expect_error(ddbs_set_crs(argentina_ddbs, "EPSG:4326", conn = conn_set_crs, name = c("a", "b")))
+      expect_error(ddbs_set_crs(argentina_ddbs, "EPSG:4326", conn = conn_set_crs, name = c("a", "b", "b")))
     })
   })
 })

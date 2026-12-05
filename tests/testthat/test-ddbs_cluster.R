@@ -202,7 +202,7 @@ describe("ddbs_cluster_dbscan()", {
       expect_error(ddbs_cluster_dbscan(clust_sf, 1.5, 2, overwrite = "yes"))
       expect_error(ddbs_cluster_dbscan(clust_sf, 1.5, 2, quiet = "yes"))
       expect_error(ddbs_cluster_dbscan(clust_sf, 1.5, 2, new_column = c("a", "b")))
-      expect_error(ddbs_cluster_dbscan(clust_sf, 1.5, 2, conn = conn_test, name = c("a", "b")))
+      expect_error(ddbs_cluster_dbscan(clust_sf, 1.5, 2, conn = conn_test, name = c("a", "b", "b")))
     })
   })
 })
@@ -344,7 +344,7 @@ describe("ddbs_cluster_kmeans()", {
     it("errors on invalid arguments", {
       expect_error(ddbs_cluster_kmeans(clust_sf, 2, overwrite = "yes"))
       expect_error(ddbs_cluster_kmeans(clust_sf, 2, quiet = "yes"))
-      expect_error(ddbs_cluster_kmeans(clust_sf, 2, conn = conn_test, name = c("a", "b")))
+      expect_error(ddbs_cluster_kmeans(clust_sf, 2, conn = conn_test, name = c("a", "b", "b")))
     })
   })
 })

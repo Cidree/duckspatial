@@ -95,11 +95,11 @@ If \code{NULL} (default), it is resolved from \code{conn} or extracted from \cod
 \item{conn_y}{A \code{DBIConnection} object to a DuckDB database for the input \code{y}.
 If \code{NULL} (default), it is resolved from \code{conn} or extracted from \code{y}.}
 
-\item{name}{A character string of length one specifying the name of the table,
-or a character string of length two specifying the schema and table
-names. If \code{NULL} (the default), no table is written and the result is
-returned as a \code{duckspatial_df} or \code{sf} object, depending on
-\code{mode}}
+\item{name}{A character string of length one specifying the name of the table
+(optionally schema-qualified as \code{"schema.table"}), or a character
+vector of length two, \code{c(schema, table)}. If \code{NULL} (the default), no
+table is written and the result is returned as a \code{duckspatial_df}
+or \code{sf} object, depending on \code{mode}}
 
 \item{id_x}{Character; optional name of the column in \code{x} whose values will
 be used to name the list elements. If \code{NULL}, integer row numbers of \code{x} are used.}

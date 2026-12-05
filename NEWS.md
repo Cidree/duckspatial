@@ -7,6 +7,8 @@
 
 ## BUG FIXES
 
+* `name` now accepts a length-two character vector `c(schema, table)`, as documented; previously `assert_name()` rejected it. `ddbs_read_table()` also prints the schema-qualified name in its success message (#196).
+
 * `ddbs_write_dataset()` now renames an `OGC_FID` column to `OGC_FID_original` when writing GDAL formats, so data opened with `ddbs_open_dataset()` can be written back to formats such as GeoPackage or Shapefile (#200).
 
 ## NEW FEATURES

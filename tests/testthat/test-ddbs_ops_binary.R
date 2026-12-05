@@ -138,7 +138,7 @@ describe("ddbs_intersection()", {
       expect_error(ddbs_intersection(poly2_ddbs, poly1_sf, overwrite = 999))
       expect_error(ddbs_intersection(poly2_ddbs, poly1_sf, quiet = 999))
       expect_error(ddbs_intersection(x = "999", poly1_sf, conn = conn_test))
-      expect_error(ddbs_intersection(poly2_ddbs, poly1_sf, conn = conn_test, name = c('banana', 'banana')))
+      expect_error(ddbs_intersection(poly2_ddbs, poly1_sf, conn = conn_test, name = c('banana', 'banana', 'banana')))
     })
 
   })
@@ -246,7 +246,7 @@ describe("ddbs_difference()", {
       expect_error(ddbs_difference(poly2_ddbs, poly1_sf, overwrite = 999))
       expect_error(ddbs_difference(poly2_ddbs, poly1_sf, quiet = 999))
       expect_error(ddbs_difference(x = "999", poly1_sf, conn = conn_test))
-      expect_error(ddbs_difference(poly2_ddbs, poly1_sf, conn = conn_test, name = c('banana', 'banana')))
+      expect_error(ddbs_difference(poly2_ddbs, poly1_sf, conn = conn_test, name = c('banana', 'banana', 'banana')))
     })
 
   })
@@ -356,7 +356,7 @@ describe("ddbs_sym_difference()", {
       expect_error(ddbs_sym_difference(poly2_ddbs, poly1_sf, overwrite = 999))
       expect_error(ddbs_sym_difference(poly2_ddbs, poly1_sf, quiet = 999))
       expect_error(ddbs_sym_difference(x = "999", poly1_sf, conn = conn_test))
-      expect_error(ddbs_sym_difference(poly2_ddbs, poly1_sf, conn = conn_test, name = c('banana', 'banana')))
+      expect_error(ddbs_sym_difference(poly2_ddbs, poly1_sf, conn = conn_test, name = c('banana', 'banana', 'banana')))
     })
 
   })

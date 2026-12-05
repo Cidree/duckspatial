@@ -134,7 +134,7 @@ describe("ddbs_locate_along()", {
     })
 
     it("requires name to be single character string", {
-      expect_error(ddbs_locate_along(line_m_ddbs, 50, conn = conn_test, name = c("banana", "banana")))
+      expect_error(ddbs_locate_along(line_m_ddbs, 50, conn = conn_test, name = c("banana", "banana", "banana")))
     })
   })
 })
@@ -246,7 +246,7 @@ describe("ddbs_locate_between()", {
     })
 
     it("requires name to be single character string", {
-      expect_error(ddbs_locate_between(line_m_ddbs, 25, 75, conn = conn_test, name = c("banana", "banana")))
+      expect_error(ddbs_locate_between(line_m_ddbs, 25, 75, conn = conn_test, name = c("banana", "banana", "banana")))
     })
   })
 })

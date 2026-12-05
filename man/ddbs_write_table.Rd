@@ -19,11 +19,11 @@ ddbs_write_table(
 \item{data}{A \code{sf} object to write to the DuckDB database, or the path to
 a local file that can be read with \code{ST_READ}}
 
-\item{name}{A character string of length one specifying the name of the table,
-or a character string of length two specifying the schema and table
-names. If \code{NULL} (the default), no table is written and the result is
-returned as a \code{duckspatial_df} or \code{sf} object, depending on
-\code{mode}}
+\item{name}{A character string of length one specifying the name of the table
+(optionally schema-qualified as \code{"schema.table"}), or a character
+vector of length two, \code{c(schema, table)}. If \code{NULL} (the default), no
+table is written and the result is returned as a \code{duckspatial_df}
+or \code{sf} object, depending on \code{mode}}
 
 \item{overwrite}{Boolean. whether to overwrite the existing table if it exists. Defaults
 to \code{FALSE}. This argument is ignored when \code{name} is \code{NULL}.}

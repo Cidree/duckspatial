@@ -376,7 +376,7 @@ describe("ddbs_predicate()", {
     })
     
     it("requires name to be single character string", {
-      expect_error(ddbs_predicate(argentina_ddbs, points_sf, conn = conn_test, name = c('banana', 'banana')))
+      expect_error(ddbs_predicate(argentina_ddbs, points_sf, conn = conn_test, name = c('banana', 'banana', 'banana')))
     })
   })
 })

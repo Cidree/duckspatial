@@ -123,7 +123,7 @@ describe("ddbs_is_valid()", {
     })
     
     it("requires name to be single character string", {
-      expect_error(ddbs_is_valid(countries_2_ddbs, conn = conn_test, name = c('banana', 'banana')))
+      expect_error(ddbs_is_valid(countries_2_ddbs, conn = conn_test, name = c('banana', 'banana', 'banana')))
     })
   })
 })
@@ -228,7 +228,7 @@ describe("ddbs_is_simple()", {
     })
     
     it("requires name to be single character string", {
-      expect_error(ddbs_is_simple(countries_2_ddbs, conn = conn_test, name = c('banana', 'banana')))
+      expect_error(ddbs_is_simple(countries_2_ddbs, conn = conn_test, name = c('banana', 'banana', 'banana')))
     })
   })
 })
@@ -333,7 +333,7 @@ describe("ddbs_is_empty()", {
     })
     
     it("requires name to be single character string", {
-      expect_error(ddbs_is_empty(countries_2_ddbs, conn = conn_test, name = c('banana', 'banana')))
+      expect_error(ddbs_is_empty(countries_2_ddbs, conn = conn_test, name = c('banana', 'banana', 'banana')))
     })
   })
 })
@@ -441,7 +441,7 @@ describe("ddbs_is_ring()", {
     })
     
     it("requires name to be single character string", {
-      expect_error(ddbs_is_ring(countries_2_ddbs, conn = conn_test, name = c('banana', 'banana')))
+      expect_error(ddbs_is_ring(countries_2_ddbs, conn = conn_test, name = c('banana', 'banana', 'banana')))
     })
   })
 })
@@ -572,7 +572,7 @@ describe("ddbs_is_closed()", {
     })
     
     it("requires name to be single character string", {
-      expect_error(ddbs_is_closed(lines_ddbs, conn = conn_test, name = c('banana', 'banana')))
+      expect_error(ddbs_is_closed(lines_ddbs, conn = conn_test, name = c('banana', 'banana', 'banana')))
     })
   })
 })
