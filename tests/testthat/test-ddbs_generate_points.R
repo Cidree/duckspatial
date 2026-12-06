@@ -159,6 +159,7 @@ describe("ddbs_make_grid()", {
     })
 
     it("shows and suppresses messages correctly", {
+      withr::local_options(duckspatial.verbosity = "debug")
       expect_no_message(ddbs_make_grid(grid_ddbs, 1))
       expect_message(ddbs_make_grid("grid_input", 1, conn = conn_test, name = "grid"))
       expect_message(ddbs_make_grid("grid_input", 1, conn = conn_test, name = "grid", overwrite = TRUE))
