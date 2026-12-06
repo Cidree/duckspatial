@@ -73,15 +73,41 @@ GeoPackage) or of the table (DuckDB database output). If \code{NULL} (default),
 the file name without extension is used. Ignored for Parquet, CSV and
 single-layer formats that always use the file name (e.g. Shapefile).}
 
-\item{options}{Named list of additional options passed to \code{COPY}.}
+\item{options}{Named list of additional options passed to DuckDB's \code{COPY}
+statement. Names are DuckDB option names and values are scalars, or
+character vectors for options that take several values. They are added
+after (and override) the options built from the other arguments. Useful
+options include:
+\itemize{
+\item \strong{Parquet}: \code{COMPRESSION_LEVEL} (e.g. \code{22} for \code{zstd}),
+\code{PARQUET_VERSION} (\code{"v1"} or \code{"v2"}), \code{ROW_GROUPS_PER_FILE},
+\code{FILE_SIZE_BYTES}. See the
+\href{https://duckdb.org/docs/stable/data/parquet/overview}{Parquet export docs}.
+\item \strong{CSV}: \code{DELIMITER}, \code{HEADER}, \code{QUOTE}, \code{DATEFORMAT}. See the
+\href{https://duckdb.org/docs/stable/sql/statements/copy#csv-options}{CSV export docs}.
+\item \strong{GDAL formats}: \code{DATASET_CREATION_OPTIONS} (e.g.
+\code{c("VERSION=1.4")} for GeoPackage). See the
+\href{https://duckdb.org/docs/stable/core_extensions/spatial/gdal}{GDAL COPY docs}
+and the creation options of each \href{https://gdal.org/en/stable/drivers/vector/index.html}{GDAL vector driver}.
+}
+
+Ignored (with a warning) for DuckDB database output. See the
+\href{https://duckdb.org/docs/stable/sql/statements/copy}{\code{COPY} statement docs}
+for all options.}
 
 \item{partitioning}{Character vector of columns to partition by (Parquet/CSV only).}
 
-\item{parquet_compression}{Compression codec for Parquet.}
+\item{parquet_compression}{Compression codec for Parquet, such as
+\code{"snappy"} (DuckDB's default), \code{"zstd"}, \code{"gzip"}, \code{"lz4"} or
+\code{"uncompressed"}. Set the compression level with
+\code{options = list(COMPRESSION_LEVEL = ...)}.}
 
 \item{parquet_row_group_size}{Row group size for Parquet.}
 
-\item{layer_creation_options}{GDAL layer creation options.}
+\item{layer_creation_options}{Character vector of GDAL layer creation
+options as \code{"KEY=VALUE"} strings (e.g.
+\code{c("WRITE_BBOX=YES", "SPATIAL_INDEX=NO")}). Valid options depend on the
+driver. If \code{NULL} (default), \code{"WRITE_BBOX=YES"} is used.}
 
 \item{quiet}{A logical value. If \code{TRUE}, suppresses any informational messages
 for this call. Defaults to \code{FALSE}, in which case messages follow
@@ -125,6 +151,11 @@ metadata in native \code{GEOMETRY} columns. These files require DuckDB >= 2.0.0
 to open. Use \code{duckdb_storage_version = "v1.5.0"} for files readable by
 DuckDB >= 1.5.0, or \strong{Legacy Compatibility} (\code{"v1.0.0"}) when the output
 must be readable by older DuckDB versions.
+
+Any \code{COPY} option not covered by a dedicated argument (e.g. the Parquet
+compression level) can be passed through \code{options}. To run your own SQL on
+a \code{duckspatial_df} instead, get its connection with \code{dbplyr::remote_con()}
+and the name of its underlying table or view with \code{dbplyr::remote_name()}.
 }
 \examples{
 \dontrun{
@@ -162,10 +193,29 @@ ddbs_write_dataset(ds, file.path(out_dir, "output_3857.geojson"), crs = "EPSG:38
 # Overwrite existing file
 ddbs_write_dataset(ds, file.path(out_dir, "output.gpkg"), overwrite = TRUE)
 
+# Extra COPY options: maximum zstd compression and Parquet v2
+ddbs_write_dataset(
+  ds,
+  file.path(out_dir, "output_zstd.parquet"),
+  parquet_compression = "zstd",
+  options = list(COMPRESSION_LEVEL = 22, PARQUET_VERSION = "v2")
+)
+
+# CSV with a custom delimiter
+ddbs_write_dataset(ds, file.path(out_dir, "output.csv"), options = list(DELIMITER = ";"))
+
+# Several GDAL layer creation options
+ddbs_write_dataset(
+  ds,
+  file.path(out_dir, "output_lco.gpkg"),
+  layer_creation_options = c("WRITE_BBOX=YES", "SPATIAL_INDEX=NO")
+)
+
 # Clean up
 unlink(file.path(out_dir, c(
   "output.geojson", "output.gpkg", "output.parquet",
-  "mydata.dat", "output_3857.geojson", "layers.gpkg"
+  "mydata.dat", "output_3857.geojson", "layers.gpkg",
+  "output_zstd.parquet", "output.csv", "output_lco.gpkg"
 )))
 }
 }

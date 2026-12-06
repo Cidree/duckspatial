@@ -12,6 +12,11 @@
 #' DuckDB >= 1.5.0, or **Legacy Compatibility** (`"v1.0.0"`) when the output
 #' must be readable by older DuckDB versions.
 #'
+#' Any `COPY` option not covered by a dedicated argument (e.g. the Parquet
+#' compression level) can be passed through `options`. To run your own SQL on
+#' a `duckspatial_df` instead, get its connection with `dbplyr::remote_con()`
+#' and the name of its underlying table or view with `dbplyr::remote_name()`.
+#'
 #' @param data A `duckspatial_df`, `tbl_lazy` (DuckDB), or `sf` object.
 #' @param path Path to output file.
 #' @param gdal_driver GDAL driver name for writing spatial formats. If `NULL` (default),
@@ -50,11 +55,35 @@
 #'   GeoPackage) or of the table (DuckDB database output). If `NULL` (default),
 #'   the file name without extension is used. Ignored for Parquet, CSV and
 #'   single-layer formats that always use the file name (e.g. Shapefile).
-#' @param options Named list of additional options passed to `COPY`.
+#' @param options Named list of additional options passed to DuckDB's `COPY`
+#'   statement. Names are DuckDB option names and values are scalars, or
+#'   character vectors for options that take several values. They are added
+#'   after (and override) the options built from the other arguments. Useful
+#'   options include:
+#'   - **Parquet**: `COMPRESSION_LEVEL` (e.g. `22` for `zstd`),
+#'     `PARQUET_VERSION` (`"v1"` or `"v2"`), `ROW_GROUPS_PER_FILE`,
+#'     `FILE_SIZE_BYTES`. See the
+#'     [Parquet export docs](https://duckdb.org/docs/stable/data/parquet/overview).
+#'   - **CSV**: `DELIMITER`, `HEADER`, `QUOTE`, `DATEFORMAT`. See the
+#'     [CSV export docs](https://duckdb.org/docs/stable/sql/statements/copy#csv-options).
+#'   - **GDAL formats**: `DATASET_CREATION_OPTIONS` (e.g.
+#'     `c("VERSION=1.4")` for GeoPackage). See the
+#'     [GDAL COPY docs](https://duckdb.org/docs/stable/core_extensions/spatial/gdal)
+#'     and the creation options of each [GDAL vector driver](https://gdal.org/en/stable/drivers/vector/index.html).
+#'
+#'   Ignored (with a warning) for DuckDB database output. See the
+#'   [`COPY` statement docs](https://duckdb.org/docs/stable/sql/statements/copy)
+#'   for all options.
 #' @param partitioning Character vector of columns to partition by (Parquet/CSV only).
-#' @param parquet_compression Compression codec for Parquet.
+#' @param parquet_compression Compression codec for Parquet, such as
+#'   `"snappy"` (DuckDB's default), `"zstd"`, `"gzip"`, `"lz4"` or
+#'   `"uncompressed"`. Set the compression level with
+#'   `options = list(COMPRESSION_LEVEL = ...)`.
 #' @param parquet_row_group_size Row group size for Parquet.
-#' @param layer_creation_options GDAL layer creation options.
+#' @param layer_creation_options Character vector of GDAL layer creation
+#'   options as `"KEY=VALUE"` strings (e.g.
+#'   `c("WRITE_BBOX=YES", "SPATIAL_INDEX=NO")`). Valid options depend on the
+#'   driver. If `NULL` (default), `"WRITE_BBOX=YES"` is used.
 #' @template quiet
 #' @template duckdb_storage_version
 #'
@@ -107,10 +136,29 @@
 #' # Overwrite existing file
 #' ddbs_write_dataset(ds, file.path(out_dir, "output.gpkg"), overwrite = TRUE)
 #'
+#' # Extra COPY options: maximum zstd compression and Parquet v2
+#' ddbs_write_dataset(
+#'   ds,
+#'   file.path(out_dir, "output_zstd.parquet"),
+#'   parquet_compression = "zstd",
+#'   options = list(COMPRESSION_LEVEL = 22, PARQUET_VERSION = "v2")
+#' )
+#'
+#' # CSV with a custom delimiter
+#' ddbs_write_dataset(ds, file.path(out_dir, "output.csv"), options = list(DELIMITER = ";"))
+#'
+#' # Several GDAL layer creation options
+#' ddbs_write_dataset(
+#'   ds,
+#'   file.path(out_dir, "output_lco.gpkg"),
+#'   layer_creation_options = c("WRITE_BBOX=YES", "SPATIAL_INDEX=NO")
+#' )
+#'
 #' # Clean up
 #' unlink(file.path(out_dir, c(
 #'   "output.geojson", "output.gpkg", "output.parquet",
-#'   "mydata.dat", "output_3857.geojson", "layers.gpkg"
+#'   "mydata.dat", "output_3857.geojson", "layers.gpkg",
+#'   "output_zstd.parquet", "output.csv", "output_lco.gpkg"
 #' )))
 #' }
 ddbs_write_dataset <- function(
@@ -261,6 +309,11 @@ ddbs_write_dataset <- function(
   }
 
   if (is_duckdb) {
+    if (length(options) > 0) {
+      cli::cli_warn(
+        "{.arg options} is ignored when writing to a DuckDB database file."
+      )
+    }
     return(ddbs_write_duckdb_dataset(
       data = data,
       path = path,
@@ -503,13 +556,14 @@ ddbs_write_dataset <- function(
               val_str <- ifelse(val, "TRUE", "FALSE")
           } else if (is.numeric(val)) {
               val_str <- as.character(val)
+          } else if (n == "PARTITION_BY") {
+              # Already formatted as a column tuple: (col1, col2)
+              val_str <- val
           } else {
-              # String: handle single quotes escaping if needed, though rare in options
-              # PARTITION_BY handled specially (starts with parens)
-              if (grepl("^\\(", val)) {
-                  val_str <- val 
-              } else {
-                  val_str <- paste0("'", val, "'")
+              val_str <- ddbs_quote_sql_string(NULL, as.character(val))
+              # Several values (e.g. GDAL creation options) become a tuple
+              if (length(val_str) > 1) {
+                  val_str <- paste0("(", paste(val_str, collapse = ", "), ")")
               }
           }
           paste0(n, " ", val_str)
