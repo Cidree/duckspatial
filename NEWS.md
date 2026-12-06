@@ -28,6 +28,8 @@
 
 * `ddbs_cluster_kmeans()`: assigns a cluster id to each geometry using the K-means algorithm, optionally within groups.
 
+* `ddbs_make_grid()`: creates a regular grid of rectangular cells (as polygons or center points) covering the input geometries, from a cell size or a number of cells.
+
 # duckspatial 1.4.0
 
 * Updated the `duckdb` dependency to v2.0.0 See <https://r.duckdb.org/news/index.html#duckdb-200>.
