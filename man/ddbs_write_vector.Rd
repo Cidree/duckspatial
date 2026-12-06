@@ -32,8 +32,9 @@ to \code{FALSE}. This argument is ignored when \code{name} is \code{NULL}.}
 using \link{ddbs_register_table} instead of creating a persistent table. This is much faster but the view
 will not persist. Defaults to \code{FALSE}.}
 
-\item{quiet}{A logical value. If \code{TRUE}, suppresses any informational messages.
-Defaults to \code{FALSE}.}
+\item{quiet}{A logical value. If \code{TRUE}, suppresses any informational messages
+for this call. Defaults to \code{FALSE}, in which case messages follow
+the global verbosity set with \code{\link[=ddbs_options]{ddbs_options()}}.}
 }
 \value{
 TRUE (invisibly) for successful import

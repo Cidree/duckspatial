@@ -307,9 +307,7 @@ ddbs_write_mbtiles <- function(
   # 9. Write the MBTiles SQLite container
   mvt_write_mbtiles_sqlite(target_conn, tmp_out, dsn, layer_name, attr_cols, zoom_levels, ll)
 
-  if (!quiet) {
-    cli::cli_alert_success("Wrote {n_tiles} tile{?s} to {.file {dsn}}.")
-  }
+  ddbs_success("Wrote {n_tiles} tile{?s} to {.file {dsn}}.", quiet = quiet)
 
   invisible(dsn)
 }

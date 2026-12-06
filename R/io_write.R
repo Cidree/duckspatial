@@ -111,9 +111,7 @@ ddbs_write_table <- function(
                 )
                 import_result$cleanup()
                 
-                if (isFALSE(quiet)) {
-                    cli::cli_alert_success("Table {name_list$query_name} imported via {import_result$method}")
-                }
+                ddbs_success("Table {name_list$query_name} imported via {import_result$method}", quiet = quiet)
                 geom_col <- tryCatch(get_geom_name(conn, name_list$query_name), error = function(e) NULL)
                 ddbs_write_legacy_crs_comment_if_needed(
                     conn,
@@ -134,7 +132,7 @@ ddbs_write_table <- function(
             if (name_list$query_name %in% db_tables & !overwrite)
                 cli::cli_abort("The provided name is already present in the database. Please, use `overwrite = TRUE` or choose a different name.")
             # CREATE OR REPLACE instead of DROP + CREATE: `data` may read from the table being replaced
-            if (overwrite && isFALSE(quiet)) cli::cli_alert_info("Table <{name_list$query_name}> dropped")
+            if (overwrite) ddbs_debug("Table <{name_list$query_name}> dropped", quiet = quiet)
             DBI::dbExecute(conn, glue::glue(
                 "CREATE OR REPLACE TABLE {name_list$sql_name} AS {dbplyr::sql_render(data, con = conn)}"
             ))
@@ -148,7 +146,7 @@ ddbs_write_table <- function(
                 ))
             }
             ddbs_write_legacy_crs_comment_if_needed(conn, name_list$query_name, crs = input_crs)
-            if (isFALSE(quiet)) cli::cli_alert_success("Table {name_list$query_name} successfully imported")
+            ddbs_success("Table {name_list$query_name} successfully imported", quiet = quiet)
             return(invisible(TRUE))
         }
 
@@ -257,9 +255,7 @@ ddbs_write_table <- function(
 
 
     # 6. User feedback
-    if (isFALSE(quiet)) {
-        cli::cli_alert_success("Table {name_list$query_name} successfully imported")
-        }
+    ddbs_success("Table {name_list$query_name} successfully imported", quiet = quiet)
 
     return(invisible(TRUE))
 

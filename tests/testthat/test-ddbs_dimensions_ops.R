@@ -56,6 +56,7 @@ describe("ddbs_locate_along()", {
     })
 
     it("shows and suppresses messages correctly", {
+      withr::local_options(duckspatial.verbosity = "debug")
       expect_no_message(ddbs_locate_along(line_m_ddbs, measure = 50))
       expect_message(ddbs_locate_along("lines_m", 50, conn = conn_test, name = "locate_along"))
       expect_message(ddbs_locate_along("lines_m", 50, conn = conn_test, name = "locate_along", overwrite = TRUE))
@@ -164,6 +165,7 @@ describe("ddbs_locate_between()", {
     })
 
     it("shows and suppresses messages correctly", {
+      withr::local_options(duckspatial.verbosity = "debug")
       expect_no_message(ddbs_locate_between(line_m_ddbs, 25, 75))
       expect_message(ddbs_locate_between("lines_m", 25, 75, conn = conn_test, name = "locate_between"))
       expect_message(ddbs_locate_between("lines_m", 25, 75, conn = conn_test, name = "locate_between", overwrite = TRUE))

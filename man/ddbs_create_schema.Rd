@@ -11,8 +11,9 @@ ddbs_create_schema(conn, name, quiet = FALSE)
 
 \item{name}{A character string with the name of the schema to be created}
 
-\item{quiet}{A logical value. If \code{TRUE}, suppresses any informational messages.
-Defaults to \code{FALSE}.}
+\item{quiet}{A logical value. If \code{TRUE}, suppresses any informational messages
+for this call. Defaults to \code{FALSE}, in which case messages follow
+the global verbosity set with \code{\link[=ddbs_options]{ddbs_options()}}.}
 }
 \value{
 TRUE (invisibly) for successful schema creation

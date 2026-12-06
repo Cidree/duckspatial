@@ -43,6 +43,7 @@ describe("ddbs_generate_points()", {
     })
 
     it("shows and suppresses messages correctly", {
+      withr::local_options(duckspatial.verbosity = "debug")
       expect_no_message(ddbs_generate_points(argentina_ddbs, 10))
       expect_message(ddbs_generate_points("argentina", 50, conn = conn_test, name = "generate_points"))
       expect_message(ddbs_generate_points("argentina", 50, conn = conn_test, name = "generate_points", overwrite = TRUE))
@@ -158,6 +159,7 @@ describe("ddbs_make_grid()", {
     })
 
     it("shows and suppresses messages correctly", {
+      withr::local_options(duckspatial.verbosity = "debug")
       expect_no_message(ddbs_make_grid(grid_ddbs, 1))
       expect_message(ddbs_make_grid("grid_input", 1, conn = conn_test, name = "grid"))
       expect_message(ddbs_make_grid("grid_input", 1, conn = conn_test, name = "grid", overwrite = TRUE))

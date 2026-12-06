@@ -68,3 +68,95 @@ test_that("ddbs_options() rejects invalid mode values (#197)", {
   ddbs_options(mode = "sf")
   expect_equal(getOption("duckspatial.mode"), "sf")
 })
+
+describe("ddbs_options(verbosity) (#81)", {
+
+  it("defaults to 'info' on load", {
+    withr::local_options(duckspatial.verbosity = NULL)
+    duckspatial:::.onLoad(NULL, "duckspatial")
+    expect_equal(getOption("duckspatial.verbosity"), "info")
+    expect_equal(ddbs_options()$duckspatial.verbosity, "info")
+  })
+
+  it("sets every valid level and returns invisibly", {
+    withr::local_options(duckspatial.verbosity = "info")
+    for (lvl in c("quiet", "info", "debug")) {
+      expect_invisible(res <- ddbs_options(verbosity = lvl))
+      expect_equal(getOption("duckspatial.verbosity"), lvl)
+      expect_equal(res$duckspatial.verbosity, lvl)
+    }
+  })
+
+  it("keeps the current value when NULL", {
+    withr::local_options(duckspatial.verbosity = "debug")
+    ddbs_options(verbosity = NULL)
+    expect_equal(getOption("duckspatial.verbosity"), "debug")
+  })
+
+  it("rejects invalid values", {
+    withr::local_options(duckspatial.verbosity = "info")
+    expect_error(ddbs_options(verbosity = "loud"), "Invalid `verbosity`")
+    expect_error(ddbs_options(verbosity = c("quiet", "info")), "Invalid `verbosity`")
+    expect_error(ddbs_options(verbosity = TRUE), "Invalid `verbosity`")
+    expect_equal(getOption("duckspatial.verbosity"), "info")
+  })
+
+  it("falls back to 'info' with a warning when the option is invalid", {
+    withr::local_options(duckspatial.verbosity = "loud")
+    expect_warning(lvl <- duckspatial:::ddbs_get_verbosity(), "Using")
+    expect_equal(lvl, "info")
+  })
+
+  it("treats the legacy duckspatial.debug option as 'debug'", {
+    withr::local_options(duckspatial.verbosity = "quiet", duckspatial.debug = TRUE)
+    expect_equal(duckspatial:::ddbs_get_verbosity(), "debug")
+  })
+
+  it("is reported by ddbs_sitrep()", {
+    withr::local_options(duckspatial.verbosity = "debug")
+    res <- suppressMessages(ddbs_sitrep())
+    expect_equal(res$verbosity, "debug")
+  })
+})
+
+describe("verbosity levels control messages (#81)", {
+
+  conn <- ddbs_create_conn()
+  on.exit(ddbs_stop_conn(conn), add = TRUE)
+  pts_3857 <- sf::st_transform(points_sf[1:10, ], "EPSG:3857")
+
+  it("hides success confirmations at the default 'info' level", {
+    withr::local_options(duckspatial.verbosity = "info")
+    expect_no_message(ddbs_centroid(nc_sf, conn = conn, name = "v_info", overwrite = TRUE))
+  })
+
+  it("shows success confirmations at the 'debug' level", {
+    withr::local_options(duckspatial.verbosity = "debug")
+    expect_message(
+      ddbs_centroid(nc_sf, conn = conn, name = "v_debug", overwrite = TRUE),
+      "Query successful"
+    )
+  })
+
+  it("quiet = TRUE silences a call even at the 'debug' level", {
+    withr::local_options(duckspatial.verbosity = "debug")
+    expect_no_message(
+      ddbs_centroid(nc_sf, conn = conn, name = "v_debug_quiet", overwrite = TRUE, quiet = TRUE)
+    )
+  })
+
+  it("shows informational notes at the 'info' level", {
+    withr::local_options(duckspatial.verbosity = "info")
+    expect_message(ddbs_quadkey(pts_3857, level = 5), "EPSG:4326")
+  })
+
+  it("silences informational notes at the 'quiet' level", {
+    withr::local_options(duckspatial.verbosity = "quiet")
+    expect_no_message(ddbs_quadkey(pts_3857, level = 5))
+  })
+
+  it("never silences warnings", {
+    withr::local_options(duckspatial.verbosity = "quiet")
+    expect_warning(ddbs_buffer(nc_sf, 1), "degrees")
+  })
+})

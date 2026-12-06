@@ -48,8 +48,9 @@ connection from \code{\link[=ddbs_default_conn]{ddbs_default_conn()}} is used.}
 \item{overwrite}{Logical. Overwrite \code{dsn} if it already exists. Defaults
 to \code{FALSE}.}
 
-\item{quiet}{A logical value. If \code{TRUE}, suppresses any informational messages.
-Defaults to \code{FALSE}.}
+\item{quiet}{A logical value. If \code{TRUE}, suppresses any informational messages
+for this call. Defaults to \code{FALSE}, in which case messages follow
+the global verbosity set with \code{\link[=ddbs_options]{ddbs_options()}}.}
 }
 \value{
 The path to \code{dsn}, invisibly.

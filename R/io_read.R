@@ -166,9 +166,7 @@ ddbs_read_table <- function(
     )
 
     ## return result
-    if (isFALSE(quiet)) {
-        cli::cli_alert_success("{object_type} {name_list$query_name} successfully imported.")
-    }
+    ddbs_success("{object_type} {name_list$query_name} successfully imported.", quiet = quiet)
     return(data_sf)
 
 }

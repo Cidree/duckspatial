@@ -335,7 +335,7 @@ as_duckspatial_df.data.frame <- function(
      } else {
         # Pick the first sfc column as geometry
         first_sfc <- names(x)[which(is_sfc)[1]]
-        cli::cli_inform("Detected {.cls sfc} column {.val {first_sfc}}, converting to {.cls sf} first.")
+        ddbs_inform("Detected {.cls sfc} column {.val {first_sfc}}, converting to {.cls sf} first.")
         return(as_duckspatial_df(sf::st_as_sf(x, sf_column_name = first_sfc), conn = conn, crs = crs, ...))
      }
    }

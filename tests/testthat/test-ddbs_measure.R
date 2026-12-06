@@ -90,6 +90,7 @@ describe("ddbs_area()", {
     })
     
     it("shows and suppresses messages correctly", {
+      withr::local_options(duckspatial.verbosity = "debug")
       expect_no_message(ddbs_area(nc_4326_sf, new_column = "area_calc"))
       expect_message(ddbs_area(nc_4326_sf, conn = conn_test, name = "area_tbl2", new_column = "area_calc"))
       
@@ -161,6 +162,7 @@ describe("ddbs_area()", {
     })
     
     it("shows and suppresses messages correctly", {
+      withr::local_options(duckspatial.verbosity = "debug")
       expect_no_message(ddbs_area(nc_ddbs, new_column = "area_calc"))
       expect_message(ddbs_area(nc_ddbs, conn = conn_test, name = "ddbs_area_tbl2", new_column = "area_calc"))
 
@@ -235,6 +237,7 @@ describe("ddbs_area()", {
     })
     
     it("shows and suppresses messages correctly", {
+      withr::local_options(duckspatial.verbosity = "debug")
       expect_no_message(ddbs_area("nc", conn = conn_test, new_column = "area_calc"))
       expect_message(ddbs_area("nc", conn = conn_test, name = "conn_area_tbl2", new_column = "area_calc"))
       
@@ -390,6 +393,7 @@ describe("ddbs_length()", {
     })
     
     it("shows and suppresses messages correctly", {
+      withr::local_options(duckspatial.verbosity = "debug")
       expect_no_message(ddbs_length(rivers_sf, new_column = "length_calc"))
       expect_message(ddbs_length(rivers_sf, conn = conn_test, name = "length_tbl2", new_column = "length_calc"))
       
@@ -471,6 +475,7 @@ describe("ddbs_length()", {
     })
     
     it("shows and suppresses messages correctly", {
+      withr::local_options(duckspatial.verbosity = "debug")
       expect_no_message(ddbs_length(rivers_ddbs, new_column = "length_calc"))
       expect_message(ddbs_length(rivers_ddbs, conn = conn_test, name = "ddbs_length_tbl2", new_column = "length_calc") |> suppressWarnings())
 
@@ -545,6 +550,7 @@ describe("ddbs_length()", {
     })
     
     it("shows and suppresses messages correctly", {
+      withr::local_options(duckspatial.verbosity = "debug")
       expect_no_message(ddbs_length("rivers", conn = conn_test, new_column = "length_calc"))
       expect_message(ddbs_length("rivers", conn = conn_test, name = "conn_length_tbl2", new_column = "length_calc"))
       
@@ -706,6 +712,7 @@ describe("ddbs_distance()", {
     })
     
     it("shows and suppresses messages correctly", {
+      withr::local_options(duckspatial.verbosity = "debug")
       expect_message(ddbs_distance(points_sample_sf, points_sample_ddbs))
       expect_no_message(ddbs_distance(points_sample_sf, points_sample_ddbs, quiet = TRUE))
     })
@@ -866,6 +873,7 @@ describe("ddbs_perimeter()", {
     })
     
     it("shows and suppresses messages correctly", {
+      withr::local_options(duckspatial.verbosity = "debug")
       expect_no_message(ddbs_perimeter(nc_4326_sf, new_column = "perimeter_calc"))
       expect_message(ddbs_perimeter(nc_4326_sf, conn = conn_test, name = "perimeter_tbl2", new_column = "perimeter_calc"))
       
@@ -937,6 +945,7 @@ describe("ddbs_perimeter()", {
     })
     
     it("shows and suppresses messages correctly", {
+      withr::local_options(duckspatial.verbosity = "debug")
       expect_no_message(ddbs_perimeter(nc_ddbs, new_column = "perimeter_calc"))
       expect_message(ddbs_perimeter(nc_ddbs, conn = conn_test, name = "ddbs_perimeter_tbl2", new_column = "perimeter_calc"))
 
@@ -1011,6 +1020,7 @@ describe("ddbs_perimeter()", {
     })
     
     it("shows and suppresses messages correctly", {
+      withr::local_options(duckspatial.verbosity = "debug")
       expect_no_message(ddbs_perimeter("nc", conn = conn_test, new_column = "perimeter_calc"))
       expect_message(ddbs_perimeter("nc", conn = conn_test, name = "conn_perimeter_tbl2", new_column = "perimeter_calc"))
       
@@ -1250,6 +1260,7 @@ describe("ddbs_azimuth()", {
     })
 
     it("writes the result to `name` and returns TRUE invisibly (#202)", {
+      withr::local_options(duckspatial.verbosity = "debug")
       conn <- ddbs_create_conn()
       on.exit(ddbs_stop_conn(conn), add = TRUE)
       ddbs_create_schema(conn, "s1", quiet = TRUE)

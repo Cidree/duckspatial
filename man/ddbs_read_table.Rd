@@ -18,8 +18,9 @@ or \code{sf} object, depending on \code{mode}}
 \item{clauses}{character, additional SQL code to modify the query from the
 table (e.g. "WHERE ...", "ORDER BY...")}
 
-\item{quiet}{A logical value. If \code{TRUE}, suppresses any informational messages.
-Defaults to \code{FALSE}.}
+\item{quiet}{A logical value. If \code{TRUE}, suppresses any informational messages
+for this call. Defaults to \code{FALSE}, in which case messages follow
+the global verbosity set with \code{\link[=ddbs_options]{ddbs_options()}}.}
 }
 \value{
 an sf object

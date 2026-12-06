@@ -81,6 +81,7 @@ describe("ddbs_union_agg()", {
     })
     
     it("shows and suppresses messages correctly", {
+      withr::local_options(duckspatial.verbosity = "debug")
       expect_no_message(ddbs_union_agg(countries_group_ddbs, "n"))
       expect_message(ddbs_union_agg("countries", "n", conn = conn_test, name = "union_agg"))
       expect_message(ddbs_union_agg("countries", "n", conn = conn_test, name = "union_agg", overwrite = TRUE))
@@ -227,6 +228,7 @@ describe("ddbs_union()", {
     })
     
     it("shows and suppresses messages correctly", {
+      withr::local_options(duckspatial.verbosity = "debug")
       expect_no_message(ddbs_union(countries_ddbs))
       expect_message(ddbs_union("countries", conn = conn_test, name = "union_test"))
       expect_message(ddbs_union("countries", conn = conn_test, name = "union_test", overwrite = TRUE))
@@ -347,6 +349,7 @@ describe("ddbs_combine()", {
     })
     
     it("shows and suppresses messages correctly", {
+      withr::local_options(duckspatial.verbosity = "debug")
       expect_no_message(ddbs_combine(countries_ddbs))
       expect_message(ddbs_combine("countries", conn = conn_test, name = "combine"))
       expect_message(ddbs_combine("countries", conn = conn_test, name = "combine", overwrite = TRUE))
@@ -445,6 +448,7 @@ describe("ddbs_dump()", {
     })
 
     it("shows and suppresses messages correctly", {
+      withr::local_options(duckspatial.verbosity = "debug")
       expect_no_message(ddbs_dump(two_poly_ddbs))
       expect_message(ddbs_dump("two_poly", conn = conn_test, name = "dump"))
       expect_message(ddbs_dump("two_poly", conn = conn_test, name = "dump", overwrite = TRUE))

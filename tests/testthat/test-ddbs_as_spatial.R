@@ -44,6 +44,7 @@ describe("ddbs_as_points()", {
     })
 
     it("shows and suppresses messages correctly", {
+      withr::local_options(duckspatial.verbosity = "debug")
       expect_no_message(ddbs_as_points(cities_tbl))
       expect_message(ddbs_as_points("cities", conn = conn_test, name = "as_spatial"))
       expect_message(ddbs_as_points("cities", conn = conn_test, name = "as_spatial", overwrite = TRUE))
@@ -195,6 +196,7 @@ describe("ddbs_point()", {
     })
 
     it("shows and suppresses messages correctly", {
+      withr::local_options(duckspatial.verbosity = "debug")
       expect_no_message(ddbs_point(x_vec, y_vec))
       expect_message(
         ddbs_point(x_vec, y_vec, conn = conn_test, name = "pts_tbl")

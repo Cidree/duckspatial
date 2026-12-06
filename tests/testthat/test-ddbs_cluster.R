@@ -59,6 +59,7 @@ describe("ddbs_cluster_dbscan()", {
     })
 
     it("shows and suppresses messages correctly", {
+      withr::local_options(duckspatial.verbosity = "debug")
       expect_no_message(ddbs_cluster_dbscan(clust_sf, 1.5, 2))
       expect_message(ddbs_cluster_dbscan(clust_sf, 1.5, 2, conn = conn_test, name = "db_sf_tbl2"))
 
@@ -157,6 +158,7 @@ describe("ddbs_cluster_dbscan()", {
     })
 
     it("shows and suppresses messages correctly", {
+      withr::local_options(duckspatial.verbosity = "debug")
       expect_message(ddbs_cluster_dbscan("clust", 1.5, 2, conn = conn_test, name = "db_tbl_tbl2"))
       expect_no_message(ddbs_cluster_dbscan("clust", 1.5, 2, conn = conn_test, name = "db_tbl_tbl3", quiet = TRUE))
     })
@@ -233,6 +235,7 @@ describe("ddbs_cluster_kmeans()", {
     })
 
     it("shows and suppresses messages correctly", {
+      withr::local_options(duckspatial.verbosity = "debug")
       expect_no_message(ddbs_cluster_kmeans(clust_sf, 2))
       expect_message(ddbs_cluster_kmeans(clust_sf, 2, conn = conn_test, name = "km_sf_tbl2"))
 

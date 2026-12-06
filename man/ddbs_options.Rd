@@ -4,7 +4,12 @@
 \alias{ddbs_options}
 \title{Get or set global duckspatial options}
 \usage{
-ddbs_options(output_type = NULL, mode = NULL, duckdb_storage_version = NULL)
+ddbs_options(
+  output_type = NULL,
+  mode = NULL,
+  duckdb_storage_version = NULL,
+  verbosity = NULL
+)
 }
 \arguments{
 \item{output_type}{Character string. Controls the default return type for \link{ddbs_collect}.
@@ -46,6 +51,21 @@ recognized by other spatial software).
 installed DuckDB engine.
 }
 Other major version strings like \code{"v1.4.0"}, \code{"v1.3.0"}, etc., are also supported.}
+
+\item{verbosity}{Character string. Controls which informational messages are
+shown. Must be one of:
+\itemize{
+\item \code{"quiet"}: Suppress all informational messages.
+\item \code{"info"} (default): Show useful notes (e.g. a CRS
+transformation or an assumed default), but not confirmations of
+successful operations.
+\item \code{"debug"}: Also show confirmations and diagnostic messages
+(e.g. \code{"Query successful"}, \code{"Table imported"},
+\code{"extension loaded"}).
+}
+Warnings and errors are always shown. Setting \code{quiet = TRUE} in a
+function call silences that call regardless of this option.
+If \code{NULL} (the default), the existing option is not changed.}
 }
 \value{
 Invisibly returns a list containing the currently set options.
@@ -60,6 +80,12 @@ ddbs_options(mode = "sf")
 
 # Set default output to tibble
 ddbs_options(output_type = "tibble")
+
+# Show confirmation messages such as "Query successful"
+ddbs_options(verbosity = "debug")
+
+# Silence all informational messages
+ddbs_options(verbosity = "quiet")
 
 # Check current settings
 ddbs_options()

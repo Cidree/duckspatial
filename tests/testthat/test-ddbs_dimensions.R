@@ -42,6 +42,7 @@ describe("ddbs_force_2d()", {
     })
 
     it("shows and suppresses messages correctly", {
+      withr::local_options(duckspatial.verbosity = "debug")
       expect_no_message(ddbs_force_2d(nc_ddbs_local))
       expect_message(ddbs_force_2d("nc", conn = conn_test, name = "force_2d"))
       expect_message(ddbs_force_2d("nc", conn = conn_test, name = "force_2d", overwrite = TRUE))
@@ -127,6 +128,7 @@ describe("ddbs_force_3d()", {
     })
 
     it("shows and suppresses messages correctly", {
+      withr::local_options(duckspatial.verbosity = "debug")
       expect_no_message(ddbs_force_3d(nc_ddbs_local, "AREA"))
       expect_message(ddbs_force_3d("nc", "AREA", conn = conn_test, name = "force_3d"))
       expect_message(ddbs_force_3d("nc", "AREA", conn = conn_test, name = "force_3d", overwrite = TRUE))
@@ -238,6 +240,7 @@ describe("ddbs_force_4d()", {
     })
 
     it("shows and suppresses messages correctly", {
+      withr::local_options(duckspatial.verbosity = "debug")
       expect_no_message(ddbs_force_4d(nc_ddbs_local, "AREA", "PERIMETER"))
       expect_message(ddbs_force_4d("nc", "AREA", "PERIMETER", conn = conn_test, name = "force_4d"))
       expect_message(ddbs_force_4d("nc", "AREA", "PERIMETER", conn = conn_test, name = "force_4d", overwrite = TRUE))

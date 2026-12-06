@@ -83,8 +83,9 @@ single-layer formats that always use the file name (e.g. Shapefile).}
 
 \item{layer_creation_options}{GDAL layer creation options.}
 
-\item{quiet}{A logical value. If \code{TRUE}, suppresses any informational messages.
-Defaults to \code{FALSE}.}
+\item{quiet}{A logical value. If \code{TRUE}, suppresses any informational messages
+for this call. Defaults to \code{FALSE}, in which case messages follow
+the global verbosity set with \code{\link[=ddbs_options]{ddbs_options()}}.}
 
 \item{duckdb_storage_version}{Storage compatibility for newly created persistent
 native DuckDB files (\code{.duckdb}, \code{.db}, \code{.ddb}). See

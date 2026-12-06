@@ -5,6 +5,8 @@
 
 * `ddbs_write_dataset()`: `layer` now defaults to `NULL`, which uses the file name without extension, and it also sets the layer name for GDAL formats such as GeoPackage. DuckDB database files written without `layer` now get a table named after the file instead of `"spatial"` (#201).
 
+* Confirmations of successful operations (`"Query successful"`, `"Table … successfully imported"`, `"spatial extension loaded"`, `"Written to …"`, etc.) are no longer shown by default; set `ddbs_options(verbosity = "debug")` to see them. The undocumented `duckspatial.debug` option is superseded by `verbosity = "debug"` (#81).
+
 ## BUG FIXES
 
 * `mode` is now validated against `"duckspatial"` and `"sf"` in all functions, in `ddbs_options()` and for the `duckspatial.mode` option, with an error listing the valid values; previously any other string silently behaved as `"duckspatial"` (#197).
@@ -19,6 +21,8 @@
 * `ddbs_open_dataset()` now records the resolved CRS on the geometry column, not only on the R object. Shapefiles read with `read_shp_mode = "ST_ReadSHP"` (the default) and datasets opened with a `crs` override previously lost their CRS when written to GeoParquet, which readers then took as `OGC:CRS84`. `ddbs_write_dataset()` now also writes the CRS of a `duckspatial_df` to GeoParquet when its column has none, and no longer ignores `crs` for Parquet output (it assigns the CRS without reprojecting) (#204).
 
 ## NEW FEATURES
+
+* `ddbs_options()` gains `verbosity` (`"quiet"`, `"info"` or `"debug"`) to control informational messages globally. The default `"info"` shows useful notes but not success confirmations; `quiet = TRUE` still silences a single call, and warnings are always shown (#81).
 
 * `ddbs_write_dataset()` can now add layers to an existing GeoPackage, SQLite or DuckDB database file. `overwrite = TRUE` replaces only the target layer instead of the whole file.
 

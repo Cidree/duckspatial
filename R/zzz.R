@@ -6,7 +6,8 @@
   op_duckspatial <- list(
     duckspatial.output_type = "sf",
     duckspatial.max_rows = 1e6,
-    duckspatial.duckdb_storage_version = "v2.0.0"
+    duckspatial.duckdb_storage_version = "v2.0.0",
+    duckspatial.verbosity = "info"
   )
   toset <- !(names(op_duckspatial) %in% names(op))
   if (any(toset)) options(op_duckspatial[toset])

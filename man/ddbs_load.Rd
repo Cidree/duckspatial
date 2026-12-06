@@ -9,8 +9,9 @@ ddbs_load(conn, quiet = FALSE, extension = "spatial", create_macros = TRUE)
 \arguments{
 \item{conn}{A \code{DBIConnection} object to a DuckDB database}
 
-\item{quiet}{A logical value. If \code{TRUE}, suppresses any informational messages.
-Defaults to \code{FALSE}.}
+\item{quiet}{A logical value. If \code{TRUE}, suppresses any informational messages
+for this call. Defaults to \code{FALSE}, in which case messages follow
+the global verbosity set with \code{\link[=ddbs_options]{ddbs_options()}}.}
 
 \item{extension}{name of the extension to load, default is "spatial"}
 

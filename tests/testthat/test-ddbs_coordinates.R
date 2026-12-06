@@ -52,6 +52,7 @@ describe("ddbs_xmax()", {
     })
 
     it("shows and suppresses messages correctly", {
+      withr::local_options(duckspatial.verbosity = "debug")
       expect_no_message(ddbs_xmax(argentina_ddbs))
       expect_message(ddbs_xmax("argentina", conn = conn_test, name = "xmax_tbl"))
       expect_no_message(ddbs_xmax(argentina_ddbs, quiet = TRUE))

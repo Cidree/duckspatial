@@ -79,6 +79,7 @@ describe("ddbs_coverage_union()", {
     })
 
     it("shows and suppresses messages correctly", {
+      withr::local_options(duckspatial.verbosity = "debug")
       expect_no_message(ddbs_coverage_union(grid_ddbs))
       expect_message(ddbs_coverage_union("grid", conn = conn_test, name = "cov_union"))
       expect_message(ddbs_coverage_union("grid", conn = conn_test, name = "cov_union", overwrite = TRUE))
@@ -208,6 +209,7 @@ describe("ddbs_coverage_invalid_edges()", {
     })
 
     it("shows and suppresses messages correctly", {
+      withr::local_options(duckspatial.verbosity = "debug")
       expect_no_message(ddbs_coverage_invalid_edges(bad_cov_ddbs))
       expect_message(ddbs_coverage_invalid_edges("bad_cov", conn = conn_test, name = "cov_edges"))
       expect_message(ddbs_coverage_invalid_edges("bad_cov", conn = conn_test, name = "cov_edges", overwrite = TRUE))

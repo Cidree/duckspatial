@@ -90,11 +90,9 @@ ddbs_register_table <- function(
                 glue::glue("DROP TABLE IF EXISTS {name_list$sql_name};")
             }
             DBI::dbExecute(conn, drop_stmt)
-            if (isFALSE(quiet)) {
-                cli::cli_alert_info("Existing object {view_name} dropped")
-            }
+            ddbs_debug("Existing object {view_name} dropped", quiet = quiet)
         }
-        
+
         # Also clean up any potential hidden raw arrow view
         if (raw_exists) {
             try(duckdb::duckdb_unregister_arrow(conn, raw_view_name), silent = TRUE)
@@ -218,9 +216,7 @@ ddbs_register_table <- function(
     })
 
     ## User feedback
-    if (isFALSE(quiet)) {
-        cli::cli_alert_success("Temporary view {view_name} registered")
-    }
+    ddbs_success("Temporary view {view_name} registered", quiet = quiet)
 
     invisible(TRUE)
 }

@@ -39,6 +39,7 @@ describe("ddbs_buffer()", {
     })
     
     it("shows and suppresses messages correctly", {
+      withr::local_options(duckspatial.verbosity = "debug")
       expect_no_message(ddbs_buffer(points_ddbs, 10))
       expect_message(ddbs_buffer("points", 50, conn = conn_test, name = "buffer"))
       expect_message(ddbs_buffer("points", 50, conn = conn_test, name = "buffer", overwrite = TRUE))
@@ -391,6 +392,7 @@ describe("ddbs_centroid()", {
     })
     
     it("shows and suppresses messages correctly", {
+      withr::local_options(duckspatial.verbosity = "debug")
       expect_no_message(ddbs_centroid(argentina_ddbs))
       expect_message(ddbs_centroid("argentina", conn = conn_test, name = "centroid"))
       expect_message(ddbs_centroid("argentina", conn = conn_test, name = "centroid", overwrite = TRUE))
@@ -476,6 +478,7 @@ describe("ddbs_make_valid()", {
     })
     
     it("shows and suppresses messages correctly", {
+      withr::local_options(duckspatial.verbosity = "debug")
       expect_no_message(ddbs_make_valid(argentina_ddbs))
       expect_message(ddbs_make_valid("argentina", conn = conn_test, name = "make_valid"))
       expect_message(ddbs_make_valid("argentina", conn = conn_test, name = "make_valid", overwrite = TRUE))
@@ -559,6 +562,7 @@ describe("ddbs_simplify()", {
     })
     
     it("shows and suppresses messages correctly", {
+      withr::local_options(duckspatial.verbosity = "debug")
       expect_no_message(ddbs_simplify(argentina_ddbs, tolerance = 0.01))
       expect_message(ddbs_simplify("argentina", tolerance = 0.01, conn = conn_test, name = "simplify"))
       expect_message(ddbs_simplify("argentina", tolerance = 0.01, conn = conn_test, name = "simplify", overwrite = TRUE))
@@ -647,6 +651,7 @@ describe("ddbs_exterior_ring()", {
     })
     
     it("shows and suppresses messages correctly", {
+      withr::local_options(duckspatial.verbosity = "debug")
       expect_no_message(ddbs_exterior_ring(argentina_ddbs))
       expect_message(ddbs_exterior_ring("argentina", conn = conn_test, name = "exterior_ring"))
       expect_message(ddbs_exterior_ring("argentina", conn = conn_test, name = "exterior_ring", overwrite = TRUE))
@@ -736,6 +741,7 @@ describe("ddbs_convex_hull()", {
     })
     
     it("shows and suppresses messages correctly", {
+      withr::local_options(duckspatial.verbosity = "debug")
       expect_no_message(ddbs_convex_hull(argentina_ddbs))
       expect_message(ddbs_convex_hull("argentina", conn = conn_test, name = "convex_hull"))
       expect_message(ddbs_convex_hull("argentina", conn = conn_test, name = "convex_hull", overwrite = TRUE))
@@ -821,6 +827,7 @@ describe("ddbs_concave_hull()", {
     })
     
     it("shows and suppresses messages correctly", {
+      withr::local_options(duckspatial.verbosity = "debug")
       expect_no_message(ddbs_concave_hull(argentina_ddbs))
       expect_message(ddbs_concave_hull("argentina", conn = conn_test, name = "concave_hull"))
       expect_message(ddbs_concave_hull("argentina", conn = conn_test, name = "concave_hull", overwrite = TRUE))
@@ -979,6 +986,7 @@ describe("ddbs_geometry_type()", {
     })
     
     it("shows and suppresses messages correctly", {
+      withr::local_options(duckspatial.verbosity = "debug")
       expect_no_message(ddbs_geometry_type(argentina_ddbs))
     })
     
@@ -1060,6 +1068,7 @@ describe("ddbs_flip_coordinates()", {
     })
 
     it("shows and suppresses messages correctly", {
+      withr::local_options(duckspatial.verbosity = "debug")
       expect_no_message(ddbs_flip_coordinates(argentina_ddbs))
       expect_message(ddbs_flip_coordinates("argentina", conn = conn_test, name = "flip_coords"))
       expect_message(ddbs_flip_coordinates("argentina", conn = conn_test, name = "flip_coords", overwrite = TRUE))
@@ -1182,6 +1191,7 @@ describe("ddbs_make_line()", {
     })
 
     it("shows and suppresses messages correctly", {
+      withr::local_options(duckspatial.verbosity = "debug")
       expect_no_message(ddbs_make_line(points_ddbs))
       expect_message(ddbs_make_line("points", conn = conn_test, name = "make_line"))
       expect_message(ddbs_make_line("points", conn = conn_test, name = "make_line", overwrite = TRUE))
@@ -1291,6 +1301,7 @@ describe("ddbs_maximum_inscribed_circle()", {
     })
 
     it("shows and suppresses messages correctly", {
+      withr::local_options(duckspatial.verbosity = "debug")
       expect_no_message(ddbs_maximum_inscribed_circle(argentina_ddbs))
       expect_message(ddbs_maximum_inscribed_circle("argentina", conn = conn_test, name = "max_inscribed"))
       expect_message(ddbs_maximum_inscribed_circle("argentina", conn = conn_test, name = "max_inscribed", overwrite = TRUE))
@@ -1393,6 +1404,7 @@ describe("ddbs_remove_repeated_points()", {
     })
 
     it("shows and suppresses messages correctly", {
+      withr::local_options(duckspatial.verbosity = "debug")
       expect_no_message(ddbs_remove_repeated_points(argentina_ddbs))
       expect_message(ddbs_remove_repeated_points("argentina", conn = conn_test, name = "remove_repeated"))
       expect_message(ddbs_remove_repeated_points("argentina", conn = conn_test, name = "remove_repeated", overwrite = TRUE))
@@ -1518,6 +1530,7 @@ describe("ddbs_vertices()", {
     })
 
     it("shows and suppresses messages correctly", {
+      withr::local_options(duckspatial.verbosity = "debug")
       expect_no_message(ddbs_vertices(argentina_ddbs))
       expect_message(ddbs_vertices("argentina", conn = conn_test, name = "vertices"))
       expect_message(ddbs_vertices("argentina", conn = conn_test, name = "vertices", overwrite = TRUE))
@@ -1618,6 +1631,7 @@ describe("ddbs_reverse()", {
     })
 
     it("shows and suppresses messages correctly", {
+      withr::local_options(duckspatial.verbosity = "debug")
       expect_no_message(ddbs_reverse(argentina_ddbs))
       expect_message(ddbs_reverse("argentina", conn = conn_test, name = "reversed"))
       expect_no_message(ddbs_reverse("argentina", conn = conn_test, name = "reversed", overwrite = TRUE, quiet = TRUE))
@@ -1686,6 +1700,7 @@ describe("ddbs_normalize()", {
     })
 
     it("shows and suppresses messages correctly", {
+      withr::local_options(duckspatial.verbosity = "debug")
       expect_no_message(ddbs_normalize(argentina_ddbs))
       expect_message(ddbs_normalize("argentina", conn = conn_test, name = "normalized"))
       expect_no_message(ddbs_normalize("argentina", conn = conn_test, name = "normalized", overwrite = TRUE, quiet = TRUE))
@@ -1759,6 +1774,7 @@ describe("ddbs_reduce_precision()", {
     })
 
     it("shows and suppresses messages correctly", {
+      withr::local_options(duckspatial.verbosity = "debug")
       expect_no_message(ddbs_reduce_precision(prec_ddbs, precision = 0.1))
       expect_message(ddbs_reduce_precision("prec", precision = 0.1, conn = conn_test, name = "prec_out"))
       expect_no_message(

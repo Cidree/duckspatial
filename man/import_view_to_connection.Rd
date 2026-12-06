@@ -21,8 +21,9 @@ import_view_to_connection(
 
 \item{target_name}{Name for view in target connection (auto-generated if NULL)}
 
-\item{quiet}{A logical value. If \code{TRUE}, suppresses any informational messages.
-Defaults to \code{FALSE}.}
+\item{quiet}{A logical value. If \code{TRUE}, suppresses any informational messages
+for this call. Defaults to \code{FALSE}, in which case messages follow
+the global verbosity set with \code{\link[=ddbs_options]{ddbs_options()}}.}
 }
 \value{
 List with imported view name and cleanup function

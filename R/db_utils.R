@@ -46,9 +46,7 @@ ddbs_create_schema <- function(conn, name, quiet = FALSE) {
             glue::glue("CREATE SCHEMA {sql_ident(name)};")
         )
 
-        if (isFALSE(quiet)) {
-            cli::cli_alert_success("Schema {name} created")
-        }
+        ddbs_success("Schema {name} created", quiet = quiet)
     }
     return(invisible(TRUE))
 

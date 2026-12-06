@@ -79,6 +79,7 @@ describe("ddbs_make_polygon()", {
     })
 
     it("shows and suppresses messages correctly", {
+      withr::local_options(duckspatial.verbosity = "debug")
       expect_no_message(ddbs_make_polygon(ext_ring_ddbs))
       expect_message(ddbs_make_polygon("exterior_ring", conn = conn_test, name = "make_polygon"))
       expect_message(ddbs_make_polygon("exterior_ring", conn = conn_test, name = "make_polygon", overwrite = TRUE))
@@ -175,6 +176,7 @@ describe("ddbs_line_startpoint()", {
     })
 
     it("shows and suppresses messages correctly", {
+      withr::local_options(duckspatial.verbosity = "debug")
       expect_no_message(ddbs_line_startpoint(rivers_ddbs))
       expect_message(ddbs_line_startpoint("rivers", conn = conn_test, name = "startpoint"))
       expect_message(ddbs_line_startpoint("rivers", conn = conn_test, name = "startpoint", overwrite = TRUE))
@@ -251,6 +253,7 @@ describe("ddbs_line_endpoint()", {
     })
 
     it("shows and suppresses messages correctly", {
+      withr::local_options(duckspatial.verbosity = "debug")
       expect_no_message(ddbs_line_endpoint(rivers_ddbs))
       expect_message(ddbs_line_endpoint("rivers", conn = conn_test, name = "endpoint"))
       expect_message(ddbs_line_endpoint("rivers", conn = conn_test, name = "endpoint", overwrite = TRUE))
@@ -346,6 +349,7 @@ describe("ddbs_line_interpolate()", {
     })
 
     it("shows and suppresses messages correctly", {
+      withr::local_options(duckspatial.verbosity = "debug")
       expect_no_message(ddbs_line_interpolate(rivers_ddbs))
       expect_message(ddbs_line_interpolate("rivers", conn = conn_test, name = "interpolate"))
       expect_message(ddbs_line_interpolate("rivers", conn = conn_test, name = "interpolate", overwrite = TRUE))
@@ -476,6 +480,7 @@ describe("ddbs_line_substring()", {
     })
 
     it("shows and suppresses messages correctly", {
+      withr::local_options(duckspatial.verbosity = "debug")
       expect_no_message(ddbs_line_substring(rivers_ddbs))
       expect_message(ddbs_line_substring("rivers", conn = conn_test, name = "substring"))
       expect_message(ddbs_line_substring("rivers", conn = conn_test, name = "substring", overwrite = TRUE))
@@ -592,6 +597,7 @@ describe("ddbs_line_merge()", {
     })
 
     it("shows and suppresses messages correctly", {
+      withr::local_options(duckspatial.verbosity = "debug")
       expect_no_message(ddbs_line_merge(rivers_ddbs))
       expect_message(ddbs_line_merge("rivers", conn = conn_test, name = "line_merge"))
       expect_message(ddbs_line_merge("rivers", conn = conn_test, name = "line_merge", overwrite = TRUE))
@@ -683,6 +689,7 @@ describe("ddbs_polygonize()", {
     })
 
     it("shows and suppresses messages correctly", {
+      withr::local_options(duckspatial.verbosity = "debug")
       expect_no_message(ddbs_polygonize(rivers_ddbs))
       expect_message(ddbs_polygonize("rivers", conn = conn_test, name = "polygonize"))
       expect_message(ddbs_polygonize("rivers", conn = conn_test, name = "polygonize", overwrite = TRUE))
@@ -762,6 +769,7 @@ describe("ddbs_build_area()", {
     })
 
     it("shows and suppresses messages correctly", {
+      withr::local_options(duckspatial.verbosity = "debug")
       expect_no_message(ddbs_build_area(rivers_ddbs))
       expect_message(ddbs_build_area("rivers", conn = conn_test, name = "build_area"))
       expect_message(ddbs_build_area("rivers", conn = conn_test, name = "build_area", overwrite = TRUE))
@@ -888,6 +896,7 @@ describe("ddbs_line_locate_point()", {
     })
 
     it("shows and suppresses messages correctly", {
+      withr::local_options(duckspatial.verbosity = "debug")
       expect_no_message(ddbs_line_locate_point(locate_ddbs, y = ref_point_sf))
       expect_no_message(ddbs_line_locate_point(locate_ddbs, y = ref_point_sf, quiet = TRUE))
     })
@@ -930,6 +939,7 @@ describe("ddbs_line_locate_point()", {
     })
 
     it("shows and suppresses messages correctly", {
+      withr::local_options(duckspatial.verbosity = "debug")
       expect_no_message(ddbs_line_locate_point(locate_ddbs, y = ref_point_ddbs))
     })
 
@@ -969,6 +979,7 @@ describe("ddbs_line_locate_point()", {
     })
 
     it("shows and suppresses messages correctly", {
+      withr::local_options(duckspatial.verbosity = "debug")
       expect_no_message(
         ddbs_line_locate_point("locate_test", y = "ref_point", conn = conn_test)
       )
@@ -1117,6 +1128,7 @@ describe("ddbs_line_node()", {
     })
 
     it("shows and suppresses messages correctly", {
+      withr::local_options(duckspatial.verbosity = "debug")
       expect_no_message(ddbs_line_node(rivers_ddbs))
       expect_message(ddbs_line_node("rivers", conn = conn_test, name = "noded"))
       expect_no_message(

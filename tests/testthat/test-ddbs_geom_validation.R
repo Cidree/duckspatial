@@ -60,6 +60,7 @@ describe("ddbs_is_valid()", {
     })
     
     it("shows and suppresses messages correctly", {
+      withr::local_options(duckspatial.verbosity = "debug")
       expect_no_message(ddbs_is_valid(countries_2_ddbs))
       expect_message(ddbs_is_valid("countries", conn = conn_test, name = "is_valid_tbl"))
       expect_message(ddbs_is_valid("countries", conn = conn_test, name = "is_valid_tbl", overwrite = TRUE))
@@ -166,6 +167,7 @@ describe("ddbs_is_simple()", {
     })
     
     it("shows and suppresses messages correctly", {
+      withr::local_options(duckspatial.verbosity = "debug")
       expect_no_message(ddbs_is_simple(countries_2_ddbs))
       expect_message(ddbs_is_simple("countries", conn = conn_test, name = "is_simple_tbl"))
       expect_message(ddbs_is_simple("countries", conn = conn_test, name = "is_simple_tbl", overwrite = TRUE))
@@ -271,6 +273,7 @@ describe("ddbs_is_empty()", {
     })
     
     it("shows and suppresses messages correctly", {
+      withr::local_options(duckspatial.verbosity = "debug")
       expect_no_message(ddbs_is_empty(countries_2_ddbs))
       expect_message(ddbs_is_empty("countries", conn = conn_test, name = "is_empty_tbl"))
       expect_message(ddbs_is_empty("countries", conn = conn_test, name = "is_empty_tbl", overwrite = TRUE))
@@ -376,6 +379,7 @@ describe("ddbs_is_ring()", {
     })
     
     it("shows and suppresses messages correctly", {
+      withr::local_options(duckspatial.verbosity = "debug")
       expect_no_message(ddbs_is_ring(countries_2_ddbs))
       expect_message(ddbs_is_ring("countries", conn = conn_test, name = "is_ring_tbl"))
       expect_message(ddbs_is_ring("countries", conn = conn_test, name = "is_ring_tbl", overwrite = TRUE))
@@ -507,6 +511,7 @@ describe("ddbs_is_closed()", {
     })
     
     it("shows and suppresses messages correctly", {
+      withr::local_options(duckspatial.verbosity = "debug")
       expect_no_message(ddbs_is_closed(lines_ddbs))
       expect_message(ddbs_is_closed("lines", conn = conn_test, name = "is_closed_tbl"))
       expect_message(ddbs_is_closed("lines", conn = conn_test, name = "is_closed_tbl", overwrite = TRUE))

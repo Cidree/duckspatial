@@ -145,7 +145,7 @@ ddbs_quadkey <- function(
   ## input table is never modified, keeping lon/lat axis order
   geom_4326 <- sql_ident(x_geom)
   if (!crs_x$input %in% c("EPSG:4326", "WGS 84")) {
-    if (!quiet) cli::cli_alert_info("Transforming {.arg x} crs to {.val EPSG:4326}")
+    ddbs_inform("Transforming {.arg x} crs to {.val EPSG:4326}", quiet = quiet)
     geom_4326 <- glue::glue("ST_Transform({sql_ident(x_geom)}, '{crs_x$input}', 'EPSG:4326', always_xy := true)")
   }
 

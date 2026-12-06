@@ -79,6 +79,7 @@ describe("ddbs_as_wkb()", {
     })
 
     it("shows and suppresses messages correctly", {
+      withr::local_options(duckspatial.verbosity = "debug")
       expect_no_message(ddbs_as_wkb(countries_sf))
     })
 
@@ -129,6 +130,7 @@ describe("ddbs_as_hexwkb()", {
     })
 
     it("shows and suppresses messages correctly", {
+      withr::local_options(duckspatial.verbosity = "debug")
       expect_no_message(ddbs_as_hexwkb(countries_sf))
     })
 

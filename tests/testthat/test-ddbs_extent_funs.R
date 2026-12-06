@@ -44,6 +44,7 @@ describe("ddbs_boundary()", {
     })
 
     it("shows and suppresses messages correctly", {
+      withr::local_options(duckspatial.verbosity = "debug")
       expect_no_message(ddbs_boundary(countries_ddbs))
       expect_message(ddbs_boundary("countries", conn = conn_test, name = "boundary"))
       expect_message(ddbs_boundary("countries", conn = conn_test, name = "boundary", overwrite = TRUE))
@@ -136,6 +137,7 @@ describe("ddbs_envelope()", {
     })
 
     it("shows and suppresses messages correctly", {
+      withr::local_options(duckspatial.verbosity = "debug")
       expect_no_message(ddbs_envelope(countries_ddbs))
       expect_message(ddbs_envelope("countries", conn = conn_test, name = "envelope"))
       expect_message(ddbs_envelope("countries", conn = conn_test, name = "envelope", overwrite = TRUE))
@@ -255,6 +257,7 @@ describe("ddbs_bbox()", {
     })
 
     it("shows and suppresses messages correctly", {
+      withr::local_options(duckspatial.verbosity = "debug")
       expect_no_message(ddbs_bbox(countries_ddbs))
       expect_message(ddbs_bbox("countries", conn = conn_test, name = "bbox"))
       expect_message(ddbs_bbox("countries", conn = conn_test, name = "bbox", overwrite = TRUE))
@@ -348,6 +351,7 @@ describe("ddbs_make_envelope()", {
     })
 
     it("shows and suppresses messages correctly", {
+      withr::local_options(duckspatial.verbosity = "debug")
       expect_no_message(ddbs_make_envelope(0, 0, 10, 10))
       expect_message(ddbs_make_envelope(0, 0, 10, 10, conn = conn_test, name = "make_envelope"))
       expect_message(ddbs_make_envelope(0, 0, 10, 10, conn = conn_test, name = "make_envelope", overwrite = TRUE))
@@ -442,6 +446,7 @@ describe("ddbs_minimum_rotated_rectangle()", {
     })
 
     it("shows and suppresses messages correctly", {
+      withr::local_options(duckspatial.verbosity = "debug")
       expect_no_message(ddbs_minimum_rotated_rectangle(countries_ddbs))
       expect_message(ddbs_minimum_rotated_rectangle("countries", conn = conn_test, name = "min_rect"))
       expect_message(ddbs_minimum_rotated_rectangle("countries", conn = conn_test, name = "min_rect", overwrite = TRUE))
@@ -544,6 +549,7 @@ describe("ddbs_expand()", {
     })
 
     it("shows and suppresses messages correctly", {
+      withr::local_options(duckspatial.verbosity = "debug")
       expect_no_message(ddbs_expand(countries_ddbs, distance = 1))
       expect_message(ddbs_expand("countries", distance = 1, conn = conn_test, name = "expand"))
       expect_message(ddbs_expand("countries", distance = 1, conn = conn_test, name = "expand", overwrite = TRUE))
