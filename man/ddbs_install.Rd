@@ -17,8 +17,9 @@ ddbs_install(
 
 \item{upgrade}{if TRUE, it upgrades the DuckDB extension to the latest version}
 
-\item{quiet}{A logical value. If \code{TRUE}, suppresses any informational messages.
-Defaults to \code{FALSE}.}
+\item{quiet}{A logical value. If \code{TRUE}, suppresses any informational messages
+for this call. Defaults to \code{FALSE}, in which case messages follow
+the global verbosity set with \code{\link[=ddbs_options]{ddbs_options()}}.}
 
 \item{extension}{name of the extension to install, default is "spatial"}
 

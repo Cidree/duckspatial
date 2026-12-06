@@ -35,12 +35,14 @@ describe("ddbs_install()", {
     })
 
     it("shows a message with quiet = FALSE", {
+      withr::local_options(duckspatial.verbosity = "debug")
       conn <- duckdb::dbConnect(duckdb::duckdb())
       on.exit(duckdb::dbDisconnect(conn), add = TRUE)
       expect_message(ddbs_install(conn, quiet = FALSE))
     })
 
     it("shows already-installed message on repeated calls with quiet = FALSE", {
+      withr::local_options(duckspatial.verbosity = "debug")
       conn <- duckdb::dbConnect(duckdb::duckdb())
       on.exit(duckdb::dbDisconnect(conn), add = TRUE)
       ddbs_install(conn, quiet = TRUE)
@@ -125,6 +127,7 @@ describe("ddbs_load()", {
     })
 
     it("shows success message with quiet = FALSE", {
+      withr::local_options(duckspatial.verbosity = "debug")
       conn <- duckdb::dbConnect(duckdb::duckdb())
       on.exit(duckdb::dbDisconnect(conn), add = TRUE)
       ddbs_install(conn, quiet = TRUE)

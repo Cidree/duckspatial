@@ -311,6 +311,7 @@ describe("ddbs_write_table() sf fast path", {
 describe("ddbs_write_table() same-connection lazy input", {
 
   it("materializes a filtered/mutated pipeline in-database with types and CRS", {
+    withr::local_options(duckspatial.verbosity = "debug")
     conn <- ddbs_temp_conn()
     ddbs_write_table(conn, nc_sf, "nc_src", quiet = TRUE)
     lazy <- as_duckspatial_df("nc_src", conn = conn) |>
@@ -330,6 +331,7 @@ describe("ddbs_write_table() same-connection lazy input", {
   })
 
   it("can overwrite the table it reads from", {
+    withr::local_options(duckspatial.verbosity = "debug")
     conn <- ddbs_temp_conn()
     ddbs_write_table(conn, nc_sf, "nc_self", quiet = TRUE)
     lazy <- as_duckspatial_df("nc_self", conn = conn) |> dplyr::filter(AREA > 0.1)
@@ -422,6 +424,7 @@ describe("schema-qualified `name`", {
   })
 
   it("writes and reads tables with c(schema, table)", {
+    withr::local_options(duckspatial.verbosity = "debug")
     conn <- ddbs_create_conn()
     on.exit(ddbs_stop_conn(conn), add = TRUE)
     ddbs_create_schema(conn, "s1", quiet = TRUE)

@@ -344,6 +344,7 @@ describe("ddbs_predicate()", {
     })
 
     it("honours `overwrite`, `quiet` and schema-qualified `name` (#202)", {
+      withr::local_options(duckspatial.verbosity = "debug")
       conn <- ddbs_create_conn()
       on.exit(ddbs_stop_conn(conn), add = TRUE)
       ddbs_create_schema(conn, "s1", quiet = TRUE)

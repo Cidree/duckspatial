@@ -3,6 +3,7 @@ testthat::skip_on_cran()
 # Tests for import_view_to_connection -------------------------------------
 
 test_that("Strategy 1: SQL recreation works for same DB (direct view)", {
+  withr::local_options(duckspatial.verbosity = "debug")
   skip_if_not_installed("duckdb")
   
   # File-based DB required for testing same-file connections
@@ -30,6 +31,7 @@ test_that("Strategy 1: SQL recreation works for same DB (direct view)", {
 })
 
 test_that("Strategy 2: SQL render works for same DB (lazy query)", {
+  withr::local_options(duckspatial.verbosity = "debug")
   skip_if_not_installed("duckdb")
   
   # File-based DB required for testing same-file connections
@@ -126,6 +128,7 @@ test_that("Strategy 5: Collect+sf works for duckspatial_df", {
 })
 
 test_that("Quoted identifiers work correctly", {
+  withr::local_options(duckspatial.verbosity = "debug")
   skip_if_not_installed("duckdb")
   
   conn1 <- ddbs_temp_conn(file = TRUE)

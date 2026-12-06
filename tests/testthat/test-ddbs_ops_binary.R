@@ -82,6 +82,7 @@ describe("ddbs_intersection()", {
     })
 
     it("handles messages correctly", {
+      withr::local_options(duckspatial.verbosity = "debug")
       expect_no_message(ddbs_intersection(poly1_sf, poly2_sf))
       expect_message(ddbs_intersection(poly1_sf, poly2_sf, conn = conn_test, name = "intersection"))
       expect_message(ddbs_intersection(poly1_sf, poly2_sf, conn = conn_test, name = "intersection", overwrite = TRUE))
@@ -98,6 +99,7 @@ describe("ddbs_intersection()", {
     })
 
     it("works with separate connections for x and y", {
+      withr::local_options(duckspatial.verbosity = "debug")
       output_1 <- ddbs_intersection(poly1_sf, poly2_sf)
       output_10 <- ddbs_intersection("poly1", "poly2", conn_x = conn_test, conn_y = conn_test_2)
       expect_equal(ddbs_collect(output_1), ddbs_collect(output_10))
@@ -188,6 +190,7 @@ describe("ddbs_difference()", {
     })
 
     it("handles messages correctly", {
+      withr::local_options(duckspatial.verbosity = "debug")
       expect_no_message(ddbs_difference(poly1_sf, poly2_sf))
       expect_message(ddbs_difference(poly1_sf, poly2_sf, conn = conn_test, name = "difference"))
       expect_message(ddbs_difference(poly1_sf, poly2_sf, conn = conn_test, name = "difference", overwrite = TRUE))
@@ -204,6 +207,7 @@ describe("ddbs_difference()", {
     })
 
     it("works with separate connections for x and y", {
+      withr::local_options(duckspatial.verbosity = "debug")
       output_1 <- ddbs_difference(poly1_sf, poly2_sf)
       output_10 <- ddbs_difference("poly1", "poly2", conn_x = conn_test, conn_y = conn_test_2)
       expect_equal(ddbs_collect(output_1), ddbs_collect(output_10))
@@ -287,6 +291,7 @@ describe("ddbs_sym_difference()", {
     })
 
     it("handles messages correctly", {
+      withr::local_options(duckspatial.verbosity = "debug")
       expect_no_message(ddbs_sym_difference(poly1_sf, poly2_sf))
       expect_message(ddbs_sym_difference(poly1_sf, poly2_sf, conn = conn_test, name = "symdifference"))
       expect_message(ddbs_sym_difference(poly1_sf, poly2_sf, conn = conn_test, name = "symdifference", overwrite = TRUE))
@@ -303,6 +308,7 @@ describe("ddbs_sym_difference()", {
     })
 
     it("works with separate connections for x and y", {
+      withr::local_options(duckspatial.verbosity = "debug")
       output_1 <- ddbs_sym_difference(poly1_sf, poly2_sf)
       output_10 <- ddbs_sym_difference("poly1", "poly2", conn_x = conn_test, conn_y = conn_test_2)
       expect_equal(ddbs_collect(output_1), ddbs_collect(output_10))
@@ -400,6 +406,7 @@ describe("ddbs_crop()", {
     })
 
     it("handles messages correctly", {
+      withr::local_options(duckspatial.verbosity = "debug")
       expect_no_message(ddbs_crop(poly1_sf, poly2_sf))
       expect_message(ddbs_crop(poly1_sf, poly2_sf, conn = conn_test, name = "crop"))
       expect_message(ddbs_crop(poly1_sf, poly2_sf, conn = conn_test, name = "crop", overwrite = TRUE))
@@ -492,6 +499,7 @@ describe("ddbs_shortest_line()", {
     })
 
     it("shows and suppresses messages correctly", {
+      withr::local_options(duckspatial.verbosity = "debug")
       expect_message(
         ddbs_shortest_line(pt_a_sf, pt_b_sf, conn = conn_test, name = "shortest_tbl2")
       )

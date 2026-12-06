@@ -411,7 +411,7 @@ ddbs_distance <- function(
       ## Otherwise, default to planar
       dist_type <- "planar"
     }
-    if (!quiet) cli::cli_alert_info("Using {.arg dist_type = {.val {dist_type}}} by default.")
+    ddbs_inform("Using {.arg dist_type = {.val {dist_type}}} by default.", quiet = quiet)
   }
 
   ## 2.5. Warnings/Errors for wrong election of dist_type

@@ -62,11 +62,10 @@ ddbs_install <- function(
     ## "needs upgrade" flag, so we always re-install on upgrade.
     target_ext <- ext[ext$extension_name == extension, ]
     if (nrow(target_ext) == 1 && target_ext$installed && !upgrade) {
-        if (isFALSE(quiet)) {
-            cli::cli_alert_info(
-                "{extension} extension version {.val {target_ext$extension_version}} is already installed. Use {.code upgrade = TRUE} to upgrade."
-            )
-        }
+        ddbs_debug(
+            "{extension} extension version {.val {target_ext$extension_version}} is already installed. Use {.code upgrade = TRUE} to upgrade.",
+            quiet = quiet
+        )
         return(invisible(TRUE))
     }
 
@@ -137,11 +136,9 @@ ddbs_install <- function(
         }
     }
 
-    if (isFALSE(quiet)) {
-        action <- if (upgrade) "upgraded" else "installed"
-        repo_note <- if (!identical(installed, "core")) glue::glue(" (from {installed} repository)") else ""
-        cli::cli_alert_success("{extension} extension {action}{repo_note}")
-    }
+    action <- if (upgrade) "upgraded" else "installed"
+    repo_note <- if (!identical(installed, "core")) glue::glue(" (from {installed} repository)") else ""
+    ddbs_success("{extension} extension {action}{repo_note}", quiet = quiet)
 
     return(invisible(TRUE))
 }
@@ -221,9 +218,7 @@ ddbs_load <- function(
     DBI::dbExecute(conn, "SET geometry_always_xy = true")
 
     ## 2.3. Message
-    if (isFALSE(quiet)) {
-        cli::cli_alert_success("{extension} extension loaded")
-    }
+    ddbs_success("{extension} extension loaded", quiet = quiet)
 
     invisible(TRUE)
 }

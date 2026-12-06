@@ -203,12 +203,10 @@ import_view_to_connection <- function(target_conn, source_conn, source_object, t
         
         tryCatch({
           DBI::dbExecute(target_conn, new_sql)
-          if (!quiet) cli::cli_inform("Imported view using SQL recreation (zero overhead)")
+          ddbs_debug("Imported view using SQL recreation (zero overhead)", quiet = quiet)
           return(list(name = target_name, method = "sql_recreation", cleanup = function() NULL))
         }, error = function(e) {
-          if (isTRUE(getOption("duckspatial.debug", FALSE))) {
-            cli::cli_alert_info("Strategy 1 (SQL recreation) failed: {conditionMessage(e)}")
-          }
+          ddbs_debug("Strategy 1 (SQL recreation) failed: {conditionMessage(e)}", quiet = quiet)
         })
       }
     }
@@ -225,12 +223,10 @@ import_view_to_connection <- function(target_conn, source_conn, source_object, t
       
       tryCatch({
         DBI::dbExecute(target_conn, view_query)
-        if (!quiet) cli::cli_inform("Imported view using SQL query (zero overhead)")
+        ddbs_debug("Imported view using SQL query (zero overhead)", quiet = quiet)
         return(list(name = target_name, method = "sql_render", cleanup = function() NULL))
       }, error = function(e) {
-        if (isTRUE(getOption("duckspatial.debug", FALSE))) {
-          cli::cli_alert_info("Strategy 2 (SQL render) failed: {conditionMessage(e)}")
-        }
+        ddbs_debug("Strategy 2 (SQL render) failed: {conditionMessage(e)}", quiet = quiet)
       })
     }
   }
@@ -268,7 +264,7 @@ import_view_to_connection <- function(target_conn, source_conn, source_object, t
         ")
         DBI::dbExecute(target_conn, view_query)
         
-        if (!quiet) cli::cli_inform("Imported view using ATTACH (zero-copy, READ_ONLY)")
+        ddbs_debug("Imported view using ATTACH (zero-copy, READ_ONLY)", quiet = quiet)
         return(list(
           name = target_name, 
           method = "attach",
@@ -277,9 +273,7 @@ import_view_to_connection <- function(target_conn, source_conn, source_object, t
           }
         ))
       }, error = function(e) {
-        if (isTRUE(getOption("duckspatial.debug", FALSE))) {
-          cli::cli_alert_info("Strategy 3 (ATTACH) failed: {conditionMessage(e)}")
-        }
+        ddbs_debug("Strategy 3 (ATTACH) failed: {conditionMessage(e)}", quiet = quiet)
         tryCatch(DBI::dbExecute(target_conn, glue::glue("DETACH IF EXISTS {attach_alias}")), error = function(e) NULL)
       })
     }
@@ -312,12 +306,10 @@ import_view_to_connection <- function(target_conn, source_conn, source_object, t
         DBI::dbClearResult(res)
         tryCatch(duckdb::duckdb_unregister_arrow(target_conn, temp_arrow_name), error = function(e) NULL)
         
-        if (!quiet) cli::cli_inform("Imported via nanoarrow streaming (zero R materialization)")
+        ddbs_debug("Imported via nanoarrow streaming (zero R materialization)", quiet = quiet)
         return(list(name = target_name, method = "nanoarrow", cleanup = function() NULL))
       }, error = function(e) {
-        if (isTRUE(getOption("duckspatial.debug", FALSE))) {
-          cli::cli_alert_info("Strategy 4 (nanoarrow) failed: {conditionMessage(e)}")
-        }
+        ddbs_debug("Strategy 4 (nanoarrow) failed: {conditionMessage(e)}", quiet = quiet)
       })
     }
   }
@@ -666,7 +658,7 @@ overwrite_table <- function(x, conn, quiet, overwrite) { # nocov start
     DBI::dbExecute(conn, glue::glue(
       "DROP {if (is_view) 'VIEW' else 'TABLE'} IF EXISTS {sql_table(x)};"
     ))
-    if (isFALSE(quiet)) cli::cli_alert_info("Table <{x}> dropped")
+    ddbs_debug("Table <{x}> dropped", quiet = quiet)
   }
 } # nocov end
 
@@ -681,7 +673,7 @@ overwrite_table <- function(x, conn, quiet, overwrite) { # nocov start
 #' @keywords internal
 #' @returns cli message
 feedback_query <- function(quiet) { # nocov start
-  if (isFALSE(quiet)) cli::cli_alert_success("Query successful")
+  ddbs_success("Query successful", quiet = quiet)
 } # nocov end
 
 

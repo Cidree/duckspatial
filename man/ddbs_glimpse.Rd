@@ -15,8 +15,9 @@ vector of length two, \code{c(schema, table)}. If \code{NULL} (the default), no
 table is written and the result is returned as a \code{duckspatial_df}
 or \code{sf} object, depending on \code{mode}}
 
-\item{quiet}{A logical value. If \code{TRUE}, suppresses any informational messages.
-Defaults to \code{FALSE}.}
+\item{quiet}{A logical value. If \code{TRUE}, suppresses any informational messages
+for this call. Defaults to \code{FALSE}, in which case messages follow
+the global verbosity set with \code{\link[=ddbs_options]{ddbs_options()}}.}
 }
 \value{
 Invisibly \code{duckspatial_df} object

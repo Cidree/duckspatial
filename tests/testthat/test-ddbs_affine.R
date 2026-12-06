@@ -90,6 +90,7 @@ describe("ddbs_rotate()", {
     })
 
     it("shows and suppresses messages correctly", {
+      withr::local_options(duckspatial.verbosity = "debug")
       expect_no_message(ddbs_rotate(argentina_ddbs, 50))
       expect_message(ddbs_rotate("argentina", 50, conn = conn_test, name = "rotated"))
       expect_message(ddbs_rotate("argentina", 50, conn = conn_test, name = "rotated", overwrite = TRUE))
@@ -234,6 +235,7 @@ describe("ddbs_rotate_3d()", {
     })
 
     it("shows and suppresses messages correctly", {
+      withr::local_options(duckspatial.verbosity = "debug")
       expect_no_message(ddbs_rotate_3d(argentina_ddbs, 50))
       expect_message(ddbs_rotate_3d("argentina", 50, conn = conn_test, name = "rotated_3d"))
       expect_message(ddbs_rotate_3d("argentina", 50, conn = conn_test, name = "rotated_3d", overwrite = TRUE))
@@ -375,6 +377,7 @@ describe("ddbs_shift()", {
     })
 
     it("shows and suppresses messages correctly", {
+      withr::local_options(duckspatial.verbosity = "debug")
       expect_no_message(ddbs_shift(argentina_ddbs, 50))
       expect_message(ddbs_shift("argentina", 50, conn = conn_test, name = "shift"))
       expect_message(ddbs_shift("argentina", 50, conn = conn_test, name = "shift", overwrite = TRUE))
@@ -512,6 +515,7 @@ describe("ddbs_flip()", {
     })
 
     it("shows and suppresses messages correctly", {
+      withr::local_options(duckspatial.verbosity = "debug")
       expect_no_message(ddbs_flip(nc_ddbs))
       expect_message(ddbs_flip("nc", conn = conn_test, name = "flip"))
       expect_message(ddbs_flip("nc", conn = conn_test, name = "flip", overwrite = TRUE))
@@ -642,6 +646,7 @@ describe("ddbs_scale()", {
     })
 
     it("shows and suppresses messages correctly", {
+      withr::local_options(duckspatial.verbosity = "debug")
       expect_no_message(ddbs_scale(nc_ddbs))
       expect_message(ddbs_scale("nc", conn = conn_test, name = "shear"))
       expect_message(ddbs_scale("nc", conn = conn_test, name = "shear", overwrite = TRUE))
@@ -776,6 +781,7 @@ describe("ddbs_shear()", {
     })
 
     it("shows and suppresses messages correctly", {
+      withr::local_options(duckspatial.verbosity = "debug")
       expect_no_message(ddbs_shear(nc_ddbs))
       expect_message(ddbs_shear("nc", conn = conn_test, name = "scale"))
       expect_message(ddbs_shear("nc", conn = conn_test, name = "scale", overwrite = TRUE))
@@ -939,6 +945,7 @@ describe("ddbs_affine()", {
     })
 
     it("shows and suppresses messages correctly", {
+      withr::local_options(duckspatial.verbosity = "debug")
       expect_no_message(ddbs_affine(argentina_ddbs, mat_identity_2d))
       expect_message(ddbs_affine("argentina", mat_identity_2d, conn = conn_test, name = "affine"))
       expect_message(ddbs_affine("argentina", mat_identity_2d, conn = conn_test, name = "affine", overwrite = TRUE))

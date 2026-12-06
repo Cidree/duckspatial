@@ -85,6 +85,7 @@ describe("ddbs_intersection_agg()", {
     })
 
     it("shows and suppresses messages correctly", {
+      withr::local_options(duckspatial.verbosity = "debug")
       expect_no_message(ddbs_intersection_agg(inter_ddbs, by = "grp"))
       expect_message(ddbs_intersection_agg("inter", by = "grp", conn = conn_test, name = "iagg"))
       expect_no_message(

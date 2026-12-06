@@ -541,9 +541,7 @@ ddbs_write_dataset <- function(
       }
   })
   
-  if (!quiet) {
-      cli::cli_alert_success("Written to {.path {path}}")
-  }
+  ddbs_success("Written to {.path {path}}", quiet = quiet)
   
   invisible(path)
 }
@@ -650,9 +648,7 @@ ddbs_write_duckdb_dataset <- function(
   )
   ddbs_checkpoint_if_possible(target_conn)
 
-  if (!quiet) {
-    cli::cli_alert_success("Written to {.path {path}}")
-  }
+  ddbs_success("Written to {.path {path}}", quiet = quiet)
 
   invisible(path)
 }

@@ -125,6 +125,7 @@ describe("ddbs_get_npoints()", {
     })
 
     it("shows and suppresses messages correctly", {
+      withr::local_options(duckspatial.verbosity = "debug")
       expect_no_message(ddbs_get_npoints(simple_sf))
       expect_message(ddbs_get_npoints(simple_sf, conn = conn_test, name = "np_sf_tbl2", new_column = "np"))
 
@@ -177,6 +178,7 @@ describe("ddbs_get_npoints()", {
     })
 
     it("shows and suppresses messages correctly", {
+      withr::local_options(duckspatial.verbosity = "debug")
       expect_no_message(ddbs_get_npoints(simple_ddbs))
       expect_message(ddbs_get_npoints(simple_ddbs, conn = conn_test, name = "np_ddbs_tbl2", new_column = "np"))
 
@@ -228,6 +230,7 @@ describe("ddbs_get_npoints()", {
     })
 
     it("shows and suppresses messages correctly", {
+      withr::local_options(duckspatial.verbosity = "debug")
       expect_no_message(ddbs_get_npoints("simple", conn = conn_test))
       expect_message(ddbs_get_npoints("simple", conn = conn_test, name = "np_tbl_tbl2", new_column = "np"))
 
@@ -346,6 +349,7 @@ describe("ddbs_get_ngeometries()", {
     })
 
     it("shows and suppresses messages correctly", {
+      withr::local_options(duckspatial.verbosity = "debug")
       expect_no_message(ddbs_get_ngeometries(simple_sf))
       expect_message(ddbs_get_ngeometries(simple_sf, conn = conn_test, name = "ng_sf_tbl2", new_column = "ng"))
 
@@ -403,6 +407,7 @@ describe("ddbs_get_ngeometries()", {
     })
 
     it("shows and suppresses messages correctly", {
+      withr::local_options(duckspatial.verbosity = "debug")
       expect_no_message(ddbs_get_ngeometries(simple_ddbs))
       expect_message(ddbs_get_ngeometries(simple_ddbs, conn = conn_test, name = "ng_ddbs_tbl2", new_column = "ng"))
 
@@ -454,6 +459,7 @@ describe("ddbs_get_ngeometries()", {
     })
 
     it("shows and suppresses messages correctly", {
+      withr::local_options(duckspatial.verbosity = "debug")
       expect_no_message(ddbs_get_ngeometries("two_poly", conn = conn_test))
       expect_message(ddbs_get_ngeometries("two_poly", conn = conn_test, name = "ng_tbl_tbl2", new_column = "ng"))
 
@@ -573,6 +579,7 @@ describe("ddbs_dimension()", {
     })
 
     it("shows and suppresses messages correctly", {
+      withr::local_options(duckspatial.verbosity = "debug")
       expect_no_message(ddbs_dimension(simple_sf))
       expect_message(ddbs_dimension(simple_sf, conn = conn_test, name = "dim_sf_tbl2", new_column = "dim"))
 
@@ -635,6 +642,7 @@ describe("ddbs_dimension()", {
     })
 
     it("shows and suppresses messages correctly", {
+      withr::local_options(duckspatial.verbosity = "debug")
       expect_no_message(ddbs_dimension(simple_ddbs))
       expect_message(ddbs_dimension(simple_ddbs, conn = conn_test, name = "dim_ddbs_tbl2", new_column = "dim"))
 
@@ -686,6 +694,7 @@ describe("ddbs_dimension()", {
     })
 
     it("shows and suppresses messages correctly", {
+      withr::local_options(duckspatial.verbosity = "debug")
       expect_no_message(ddbs_dimension("simple", conn = conn_test))
       expect_message(ddbs_dimension("simple", conn = conn_test, name = "dim_tbl_tbl2", new_column = "dim"))
 
@@ -804,6 +813,7 @@ describe("ddbs_get_ninterior_rings()", {
     })
 
     it("shows and suppresses messages correctly", {
+      withr::local_options(duckspatial.verbosity = "debug")
       expect_no_message(ddbs_get_ninterior_rings(hole_poly_sf))
       expect_message(ddbs_get_ninterior_rings(hole_poly_sf, conn = conn_test, name = "nir_sf_tbl2", new_column = "nir"))
 
@@ -861,6 +871,7 @@ describe("ddbs_get_ninterior_rings()", {
     })
 
     it("shows and suppresses messages correctly", {
+      withr::local_options(duckspatial.verbosity = "debug")
       expect_no_message(ddbs_get_ninterior_rings(hole_poly_ddbs))
       expect_message(ddbs_get_ninterior_rings(hole_poly_ddbs, conn = conn_test, name = "nir_ddbs_tbl2", new_column = "nir"))
 
@@ -912,6 +923,7 @@ describe("ddbs_get_ninterior_rings()", {
     })
 
     it("shows and suppresses messages correctly", {
+      withr::local_options(duckspatial.verbosity = "debug")
       expect_no_message(ddbs_get_ninterior_rings("hole_poly", conn = conn_test))
       expect_message(ddbs_get_ninterior_rings("hole_poly", conn = conn_test, name = "nir_tbl_tbl2", new_column = "nir"))
 
