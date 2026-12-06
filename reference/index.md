@@ -98,6 +98,8 @@ Create new geometries from scratch or from existing data
   : Create point geometries from coordinate vectors
 - [`ddbs_generate_points()`](https://cidree.github.io/duckspatial/reference/ddbs_generate_points.md)
   : Generate random points within the bounding box of the input
+- [`ddbs_make_grid()`](https://cidree.github.io/duckspatial/reference/ddbs_make_grid.md)
+  : Create a regular grid covering the input geometries
 - [`ddbs_quadkey()`](https://cidree.github.io/duckspatial/reference/ddbs_quadkey.md)
   : Convert point geometries to QuadKey tiles
 

@@ -229,7 +229,7 @@
 <span>  <span class="fu"><a href="https://rdrr.io/r/base/system.file.html" class="external-link">system.file</a></span><span class="op">(</span><span class="st">"spatial/countries.geojson"</span>, package <span class="op">=</span> <span class="st">"duckspatial"</span><span class="op">)</span></span>
 <span><span class="op">)</span></span>
 <span><span class="co">#&gt; duckdb keeps downloaded extensions and secrets in a temporary directory:</span></span>
-<span><span class="co">#&gt; ℹ /tmp/Rtmpx5vHkM/duckdb</span></span>
+<span><span class="co">#&gt; ℹ /tmp/RtmpHADYFM/duckdb</span></span>
 <span><span class="co">#&gt; This is removed when the R session ends.</span></span>
 <span><span class="co">#&gt; • Extensions are re-downloaded each session.</span></span>
 <span><span class="co">#&gt; • Secrets are lost.</span></span>
@@ -382,7 +382,7 @@
 <code class="sourceCode R"><span><span class="va">europe_path</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="va">out_dir</span>, <span class="st">"europe.parquet"</span><span class="op">)</span></span>
 <span></span>
 <span><span class="fu"><a href="../reference/ddbs_write_dataset.html">ddbs_write_dataset</a></span><span class="op">(</span><span class="va">europe_ddbs</span>, <span class="va">europe_path</span>, overwrite <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
-<span><span class="co">#&gt; ✔ Written to '/tmp/Rtmpx5vHkM/duckspatial-io/europe.parquet'</span></span></code></pre></div>
+<span><span class="co">#&gt; ✔ Written to '/tmp/RtmpHADYFM/duckspatial-io/europe.parquet'</span></span></code></pre></div>
 </div>
 <p>Reading it back:</p>
 <div class="cell">
@@ -426,7 +426,7 @@
 <span><span class="va">points_ddbs</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/group_by.html" class="external-link">group_by</a></span><span class="op">(</span><span class="va">class</span><span class="op">)</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu"><a href="../reference/ddbs_write_dataset.html">ddbs_write_dataset</a></span><span class="op">(</span><span class="va">points_path</span>, overwrite <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
-<span><span class="co">#&gt; ✔ Written to '/tmp/Rtmpx5vHkM/duckspatial-io/points.parquet'</span></span>
+<span><span class="co">#&gt; ✔ Written to '/tmp/RtmpHADYFM/duckspatial-io/points.parquet'</span></span>
 <span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/list.files.html" class="external-link">list.files</a></span><span class="op">(</span><span class="va">points_path</span>, recursive <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
 <span><span class="co">#&gt; [1] "class=A/data_0.parquet" "class=B/data_0.parquet" "class=C/data_0.parquet"</span></span></code></pre></div>
@@ -443,8 +443,8 @@
 <span><span class="co">#&gt; # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1020-azure:R 4.6.2/:memory:]</span></span>
 <span><span class="co">#&gt;   class     n</span></span>
 <span><span class="co">#&gt;   &lt;chr&gt; &lt;dbl&gt;</span></span>
-<span><span class="co">#&gt; 1 B       347</span></span>
-<span><span class="co">#&gt; 2 C       316</span></span>
+<span><span class="co">#&gt; 1 C       316</span></span>
+<span><span class="co">#&gt; 2 B       347</span></span>
 <span><span class="co">#&gt; 3 A       337</span></span></code></pre></div>
 </div>
 </section><section class="level2"><h3 id="other-formats">Other formats<a class="anchor" aria-label="anchor" href="#other-formats"></a>
@@ -457,7 +457,7 @@
 <span>  <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="va">out_dir</span>, <span class="st">"europe.gpkg"</span><span class="op">)</span>,</span>
 <span>  overwrite <span class="op">=</span> <span class="cn">TRUE</span></span>
 <span><span class="op">)</span></span>
-<span><span class="co">#&gt; ✔ Written to '/tmp/Rtmpx5vHkM/duckspatial-io/europe.gpkg'</span></span></code></pre></div>
+<span><span class="co">#&gt; ✔ Written to '/tmp/RtmpHADYFM/duckspatial-io/europe.gpkg'</span></span></code></pre></div>
 </div>
 </section></section><section class="section level2"><h2 id="persistent-duckdb-databases">Persistent DuckDB databases<a class="anchor" aria-label="anchor" href="#persistent-duckdb-databases"></a>
 </h2>
@@ -468,7 +468,7 @@
 <span></span>
 <span><span class="va">conn</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ddbs_create_conn.html">ddbs_create_conn</a></span><span class="op">(</span><span class="va">db_path</span><span class="op">)</span></span>
 <span><span class="co">#&gt; duckdb keeps downloaded extensions and secrets in a temporary directory:</span></span>
-<span><span class="co">#&gt; ℹ /tmp/Rtmpx5vHkM/duckdb</span></span>
+<span><span class="co">#&gt; ℹ /tmp/RtmpHADYFM/duckdb</span></span>
 <span><span class="co">#&gt; This is removed when the R session ends.</span></span>
 <span><span class="co">#&gt; • Extensions are re-downloaded each session.</span></span>
 <span><span class="co">#&gt; • Secrets are lost.</span></span>
@@ -477,7 +477,7 @@
 <span><span class="co">#&gt; ℹ See ?duckdb_storage for details and alternatives.</span></span>
 <span></span>
 <span><span class="fu"><a href="../reference/ddbs_write_table.html">ddbs_write_table</a></span><span class="op">(</span><span class="va">conn</span>, <span class="va">europe_ddbs</span>, <span class="st">"europe"</span>, overwrite <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
-<span><span class="co">#&gt; ✔ Temporary view temp_import_f6be065c_c7c4_4200_ac82_c2397b83328a registered</span></span>
+<span><span class="co">#&gt; ✔ Temporary view temp_import_206391c7_47b6_4990_bcd1_169a97f01ca8 registered</span></span>
 <span><span class="co">#&gt; Warning: Imported via collection (materialized to R, then uploaded)</span></span>
 <span><span class="co">#&gt; ℹ Table &lt;europe&gt; dropped</span></span>
 <span><span class="co">#&gt; ✔ Table europe imported via collect_and_write</span></span>
@@ -500,7 +500,7 @@
 <div class="sourceCode cell-code" id="cb18"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/ddbs_open_dataset.html">ddbs_open_dataset</a></span><span class="op">(</span><span class="va">db_path</span>, layer <span class="op">=</span> <span class="st">"europe"</span><span class="op">)</span></span>
 <span><span class="co">#&gt; duckdb keeps downloaded extensions and secrets in a temporary directory:</span></span>
-<span><span class="co">#&gt; ℹ /tmp/Rtmpx5vHkM/duckdb</span></span>
+<span><span class="co">#&gt; ℹ /tmp/RtmpHADYFM/duckdb</span></span>
 <span><span class="co">#&gt; This is removed when the R session ends.</span></span>
 <span><span class="co">#&gt; • Extensions are re-downloaded each session.</span></span>
 <span><span class="co">#&gt; • Secrets are lost.</span></span>
@@ -516,7 +516,7 @@
 <span><span class="co">#&gt; # Use ddbs_collect() or st_as_sf() to materialize to sf</span></span>
 <span><span class="co">#&gt; #</span></span>
 <span><span class="co">#&gt; # A query:  ?? x 4</span></span>
-<span><span class="co">#&gt; # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1020-azure:R 4.6.2//tmp/Rtmpx5vHkM/duckspatial-io/europe.duckdb]</span></span>
+<span><span class="co">#&gt; # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1020-azure:R 4.6.2//tmp/RtmpHADYFM/duckspatial-io/europe.duckdb]</span></span>
 <span><span class="co">#&gt;    NAME_ENGL      ISO3_CODE area_km2 geom                                       </span></span>
 <span><span class="co">#&gt;    &lt;chr&gt;          &lt;chr&gt;        &lt;dbl&gt; &lt;wk_wkb&gt;                                   </span></span>
 <span><span class="co">#&gt;  1 Spain          ESP        493511. &lt;POLYGON ((3367336 2324216, 3371029 231752…</span></span>

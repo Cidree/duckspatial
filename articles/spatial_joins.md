@@ -374,7 +374,7 @@ ddbs_list_tables(conn)
 #> 1         main                                       countries      BASE TABLE
 #> 2         main                                          points      BASE TABLE
 #> 3         main                             points_in_countries      BASE TABLE
-#> 4         main temp_table_67cde29d_1a00_49f9_9e8c_7d8b03137465 LOCAL TEMPORARY
+#> 4         main temp_table_11997ae6_f149_4cc9_b67d_c788f16cfb95 LOCAL TEMPORARY
 ```
 
 The table can be read back as `sf` later:
