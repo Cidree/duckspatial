@@ -219,6 +219,7 @@ reference:
   - ddbs_as_points
   - ddbs_point
   - ddbs_generate_points
+  - ddbs_make_grid
   - ddbs_quadkey
 
 - title: Geometry Processing - General
