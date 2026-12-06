@@ -20,6 +20,12 @@
 
 * `ddbs_open_dataset()` now records the resolved CRS on the geometry column, not only on the R object. Shapefiles read with `read_shp_mode = "ST_ReadSHP"` (the default) and datasets opened with a `crs` override previously lost their CRS when written to GeoParquet, which readers then took as `OGC:CRS84`. `ddbs_write_dataset()` now also writes the CRS of a `duckspatial_df` to GeoParquet when its column has none, and no longer ignores `crs` for Parquet output (it assigns the CRS without reprojecting) (#204).
 
+* `ddbs_write_dataset()` now accepts several values in `layer_creation_options` and character vectors in `options` (e.g. `DATASET_CREATION_OPTIONS`); previously they failed with "the condition has length > 1". It also warns when `options` is given for DuckDB database output, where it is ignored (#149).
+
+## DOCUMENTATION
+
+* `ddbs_write_dataset()`: expanded the documentation of `options`, `parquet_compression` and `layer_creation_options`, with links to the DuckDB and GDAL docs and examples such as setting the Parquet compression level (#149).
+
 ## NEW FEATURES
 
 * `ddbs_options()` gains `verbosity` (`"quiet"`, `"info"` or `"debug"`) to control informational messages globally. The default `"info"` shows useful notes but not success confirmations; `quiet = TRUE` still silences a single call, and warnings are always shown (#81).
