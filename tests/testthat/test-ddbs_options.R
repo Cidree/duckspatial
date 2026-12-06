@@ -56,3 +56,15 @@ test_that("the default output_type can be set again with ddbs_options()", {
   ddbs_options(output_type = "duckspatial_df")
   expect_equal(getOption("duckspatial.output_type"), "sf")
 })
+
+test_that("ddbs_options() rejects invalid mode values (#197)", {
+  withr::local_options(duckspatial.mode = NULL)
+  expect_error(ddbs_options(mode = "foo"), "must be one of")
+  expect_error(ddbs_options(mode = c("sf", "foo")), "must be one of")
+  expect_error(ddbs_options(mode = NA_character_), "must be one of")
+  expect_error(ddbs_options(mode = 1), "must be one of")
+  expect_null(getOption("duckspatial.mode"))
+
+  ddbs_options(mode = "sf")
+  expect_equal(getOption("duckspatial.mode"), "sf")
+})

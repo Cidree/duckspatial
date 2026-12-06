@@ -841,12 +841,7 @@ ddbs_handle_query <- function(
   }
   
   # Validate mode type
-  valid_modes <- c("duckspatial", "sf")
-  if (!mode %in% valid_modes) {
-    cli::cli_abort(
-      "{.arg mode} must be one of {.val {valid_modes}}, not {.val {mode}}."
-    )
-  }
+  assert_mode(mode)
   
   # Handle based on mode type
   if (mode == "sf") {
@@ -1258,6 +1253,9 @@ build_geom_query <- function(fun, name, crs, mode) { # nocov start
 #' @noRd
 get_mode <- function(mode, name) { # nocov start
 
+  ## Validate the argument before anything else, so it errors even with name
+  assert_mode(mode)
+
   ## If name is not NULL, the geospatial operations will create a new table,
   ## so we are interested in the duckspatial version (i.e. not add ST_AsWKB())
   ## This is the same as ignoring the option
@@ -1268,6 +1266,7 @@ get_mode <- function(mode, name) { # nocov start
   ## Get the current option
   if (is.null(mode)) {
     mode <- getOption("duckspatial.mode", "duckspatial")
+    assert_mode(mode, ref = "duckspatial.mode option")
   }
 
   return(mode)

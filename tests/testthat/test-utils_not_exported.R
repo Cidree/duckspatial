@@ -184,6 +184,24 @@ describe("resolve_spatial_connections()", {
   })
 })
 
+test_that("get_mode() validates mode and the duckspatial.mode option (#197)", {
+  withr::local_options(duckspatial.mode = NULL)
+  expect_equal(duckspatial:::get_mode(NULL, NULL), "duckspatial")
+  expect_equal(duckspatial:::get_mode("sf", NULL), "sf")
+  expect_equal(duckspatial:::get_mode("sf", "tbl"), "duckspatial")
+
+  expect_error(duckspatial:::get_mode("foo", NULL), "must be one of")
+  expect_error(duckspatial:::get_mode("foo", "tbl"), "must be one of")
+
+  withr::local_options(duckspatial.mode = "foo")
+  expect_error(duckspatial:::get_mode(NULL, NULL), "duckspatial.mode")
+})
+
+test_that("exported functions reject invalid mode values (#197)", {
+  expect_error(ddbs_area(argentina_ddbs, mode = "foo"), "must be one of")
+  expect_error(ddbs_buffer(argentina_ddbs, 1, mode = "foo"), "must be one of")
+})
+
 describe("normalize_spatial_input() with schema-qualified names (#195)", {
   conn <- ddbs_create_conn()
   on.exit(ddbs_stop_conn(conn), add = TRUE)

@@ -1149,7 +1149,7 @@ ddbs_maximum_inscribed_circle <- function(
   assert_conn_x_name(conn, x, name)
   assert_conn_character(conn, x)
   assert_name(name)
-  assert_name(mode, "mode")
+  assert_mode(mode)
   assert_logic(overwrite, "overwrite")
   assert_logic(quiet, "quiet")
 
@@ -1373,7 +1373,7 @@ ddbs_make_line <- function(
   assert_conn_x_name(conn, x, name)
   assert_conn_character(conn, x)
   assert_name(name)
-  assert_name(mode, "mode")
+  assert_mode(mode)
   assert_logic(overwrite, "overwrite")
   assert_logic(quiet, "quiet")
   assert_geom_type(x = x, conn = conn, geom = "POINT", multi = FALSE)

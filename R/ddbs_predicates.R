@@ -151,7 +151,7 @@ ddbs_predicate <- function(
   assert_name(id_y, "id_y")
   assert_logic(sparse, "sparse")
   assert_name(name)
-  assert_name(mode, "mode")
+  assert_mode(mode)
   assert_logic(overwrite, "overwrite")
   assert_logic(quiet, "quiet")
 

@@ -365,7 +365,7 @@ ddbs_transform <- function(
     ## 0. Handle errors
     assert_xy(x, "x")
     assert_name(name)
-    assert_name(mode, "mode")
+    assert_mode(mode)
     assert_logic(overwrite, "overwrite")
     assert_logic(quiet, "quiet")
     ## `y` may be a CRS string (e.g. "EPSG:4326"), so only `x` is checked
@@ -526,7 +526,7 @@ ddbs_set_crs <- function(
     assert_conn_x_name(conn, x, name)
     assert_conn_character(conn, x)
     assert_name(name)
-    assert_name(mode, "mode")
+    assert_mode(mode)
     assert_logic(overwrite, "overwrite")
     assert_logic(quiet, "quiet")
 

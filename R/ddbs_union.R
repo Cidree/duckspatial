@@ -113,7 +113,7 @@ ddbs_union <- function(
   assert_xy(x, "x")
   assert_logic(by_feature, "by_feature")
   assert_name(name)
-  assert_name(mode, "mode")
+  assert_mode(mode)
   assert_logic(overwrite, "overwrite")
   assert_logic(quiet, "quiet")
   if (isTRUE(by_feature) && is.null(y)) {
@@ -315,7 +315,7 @@ ddbs_combine <- function(
     assert_conn_x_name(conn, x, name)
     assert_conn_character(conn, x)
     assert_name(name)
-    assert_name(mode, "mode")
+    assert_mode(mode)
     assert_logic(overwrite, "overwrite")
     assert_logic(quiet, "quiet")
   
@@ -401,7 +401,7 @@ ddbs_union_agg <- function(
   assert_conn_x_name(conn, x, name)
   assert_conn_character(conn, x)
   assert_name(name)
-  assert_name(mode, "mode")
+  assert_mode(mode)
   assert_logic(mem, "mem")
   assert_logic(overwrite, "overwrite")
   assert_logic(quiet, "quiet")
@@ -555,7 +555,7 @@ ddbs_intersection_agg <- function(
   assert_conn_x_name(conn, x, name)
   assert_conn_character(conn, x)
   assert_name(name)
-  assert_name(mode, "mode")
+  assert_mode(mode)
   assert_logic(overwrite, "overwrite")
   assert_logic(quiet, "quiet")
   if (!is.null(by) && !is.character(by)) {
@@ -690,7 +690,7 @@ ddbs_dump <- function(
   assert_conn_x_name(conn, x, name)
   assert_conn_character(conn, x)
   assert_name(name)
-  assert_name(mode, "mode")
+  assert_mode(mode)
   assert_logic(overwrite, "overwrite")
   assert_logic(quiet, "quiet")
 

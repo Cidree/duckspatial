@@ -7,6 +7,7 @@
 
 ## BUG FIXES
 
+* `mode` is now validated against `"duckspatial"` and `"sf"` in all functions, in `ddbs_options()` and for the `duckspatial.mode` option, with an error listing the valid values; previously any other string silently behaved as `"duckspatial"` (#197).
 * Functions that take a table name in `x` or `y` now accept schema-qualified tables, either as `"schema.table"` or as `c(schema, table)`; previously the first was reported as missing and the second failed with "the condition has length > 1". `as_duckspatial_df()` also accepts `c(schema, table)` (#195).
 
 * `name` now accepts a length-two character vector `c(schema, table)`, as documented; previously `assert_name()` rejected it. `ddbs_read_table()` also prints the schema-qualified name in its success message (#196).

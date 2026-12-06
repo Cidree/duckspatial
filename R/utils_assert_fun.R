@@ -46,6 +46,20 @@ assert_name <- function(name = parent.frame()$name,
     invisible(TRUE)
 } # nocov end
 
+assert_mode <- function(mode, ref = "mode") { # nocov start
+
+    if (is.null(mode)) return(invisible(TRUE))
+
+    valid <- c("duckspatial", "sf")
+    if (!is.character(mode) || length(mode) != 1 || is.na(mode) || !mode %in% valid) {
+        cli::cli_abort(
+            "{.arg {ref}} must be one of {.or {.val {valid}}}, not {.val {mode}}.",
+            .frame = parent.frame()
+        )
+    }
+    invisible(TRUE)
+} # nocov end
+
 assert_character_scalar <- function(arg, ref) { # nocov start
 
     if (!is.character(arg) || length(arg) != 1) {

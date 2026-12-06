@@ -334,7 +334,7 @@ ddbs_distance <- function(
   assert_name(id_y, "id_y")
   assert_name(dist_type, "dist_type")
   assert_name(name)
-  assert_name(mode, "mode")
+  assert_mode(mode)
   assert_logic(overwrite, "overwrite")
   assert_logic(quiet, "quiet")
 
@@ -588,7 +588,7 @@ ddbs_azimuth <- function(
   assert_name(id_x, "id_x")
   assert_name(id_y, "id_y")
   assert_name(name)
-  assert_name(mode, "mode")
+  assert_mode(mode)
   assert_logic(overwrite, "overwrite")
   assert_logic(quiet, "quiet")
 
