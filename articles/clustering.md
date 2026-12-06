@@ -78,7 +78,7 @@ points_dbscan <- ddbs_cluster_dbscan(
   min_points = 5
 )
 #> duckdb keeps downloaded extensions and secrets in a temporary directory:
-#> ℹ /tmp/Rtmpn4zZx3/duckdb
+#> ℹ /tmp/RtmpI1QvHa/duckdb
 #> This is removed when the R session ends.
 #> • Extensions are re-downloaded each session.
 #> • Secrets are lost.

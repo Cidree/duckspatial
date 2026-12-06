@@ -10,7 +10,7 @@ articles:
   geometry_ops: geometry_ops.html
   io_large_data: io_large_data.html
   spatial_joins: spatial_joins.html
-last_built: 2026-12-05T16:52Z
+last_built: 2026-12-06T06:57Z
 urls:
   reference: https://cidree.github.io/duckspatial/reference
   article: https://cidree.github.io/duckspatial/articles
