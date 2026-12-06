@@ -367,14 +367,13 @@ ddbs_join(
   conn = conn,
   name = "points_in_countries"
 )
-#> ✔ Query successful
 
 ddbs_list_tables(conn)
 #>   table_schema                                      table_name      table_type
 #> 1         main                                       countries      BASE TABLE
 #> 2         main                                          points      BASE TABLE
 #> 3         main                             points_in_countries      BASE TABLE
-#> 4         main temp_table_11997ae6_f149_4cc9_b67d_c788f16cfb95 LOCAL TEMPORARY
+#> 4         main temp_table_869c3f0f_aeef_42f3_9700_dad01da28ea7 LOCAL TEMPORARY
 ```
 
 The table can be read back as `sf` later:
@@ -383,7 +382,6 @@ The table can be read back as `sf` later:
 
 ddbs_read_table(conn, "points_in_countries") |>
   head()
-#> ✔ table points_in_countries successfully imported.
 #> Simple feature collection with 6 features and 8 fields
 #> Geometry type: POINT
 #> Dimension:     XY

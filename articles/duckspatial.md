@@ -65,7 +65,7 @@ countries_ddbs <- ddbs_open_dataset(
   )
 )
 #> duckdb keeps downloaded extensions and secrets in a temporary directory:
-#> ℹ /tmp/RtmpBvn8VP/duckdb
+#> ℹ /tmp/RtmpUCN5v5/duckdb
 #> This is removed when the R session ends.
 #> • Extensions are re-downloaded each session.
 #> • Secrets are lost.
@@ -382,7 +382,7 @@ loads it, all in one call:
 
 conn <- ddbs_create_conn()
 #> duckdb keeps downloaded extensions and secrets in a temporary directory:
-#> ℹ /tmp/RtmpBvn8VP/duckdb
+#> ℹ /tmp/RtmpUCN5v5/duckdb
 #> This is removed when the R session ends.
 #> • Extensions are re-downloaded each session.
 #> • Secrets are lost.
@@ -400,7 +400,7 @@ conn <- ddbs_create_conn(
   memory_limit_gb = 8
 )
 #> duckdb keeps downloaded extensions and secrets in a temporary directory:
-#> ℹ /tmp/RtmpBvn8VP/duckdb
+#> ℹ /tmp/RtmpUCN5v5/duckdb
 #> This is removed when the R session ends.
 #> • Extensions are re-downloaded each session.
 #> • Secrets are lost.
@@ -442,7 +442,6 @@ It accepts both `sf` and `duckspatial_df` objects:
 ``` r
 
 ddbs_write_table(conn, countries_sf, name = "countries")
-#> ✔ Table countries successfully imported
 ```
 
 Verify the table is there:
@@ -483,9 +482,7 @@ passing a `name` argument:
 ``` r
 
 ddbs_make_valid("countries", conn = conn, name = "countries_valid")
-#> ✔ Query successful
 ddbs_union("countries_valid", conn = conn, name = "world")
-#> ✔ Query successful
 ```
 
 [`ddbs_read_table()`](https://cidree.github.io/duckspatial/reference/ddbs_read_table.md)
@@ -497,7 +494,6 @@ passed straight to
 
 ddbs_read_table(conn, "world") |>
   plot()
-#> ✔ table world successfully imported.
 ```
 
 ![](duckspatial_files/figure-html/unnamed-chunk-16-1.png)

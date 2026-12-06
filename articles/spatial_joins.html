@@ -587,21 +587,19 @@
 <span>  conn <span class="op">=</span> <span class="va">conn</span>,</span>
 <span>  name <span class="op">=</span> <span class="st">"points_in_countries"</span></span>
 <span><span class="op">)</span></span>
-<span><span class="co">#&gt; ✔ Query successful</span></span>
 <span></span>
 <span><span class="fu"><a href="../reference/ddbs_list_tables.html">ddbs_list_tables</a></span><span class="op">(</span><span class="va">conn</span><span class="op">)</span></span>
 <span><span class="co">#&gt;   table_schema                                      table_name      table_type</span></span>
 <span><span class="co">#&gt; 1         main                                       countries      BASE TABLE</span></span>
 <span><span class="co">#&gt; 2         main                                          points      BASE TABLE</span></span>
 <span><span class="co">#&gt; 3         main                             points_in_countries      BASE TABLE</span></span>
-<span><span class="co">#&gt; 4         main temp_table_11997ae6_f149_4cc9_b67d_c788f16cfb95 LOCAL TEMPORARY</span></span></code></pre></div>
+<span><span class="co">#&gt; 4         main temp_table_869c3f0f_aeef_42f3_9700_dad01da28ea7 LOCAL TEMPORARY</span></span></code></pre></div>
 </div>
 <p>The table can be read back as <code>sf</code> later:</p>
 <div class="cell">
 <div class="sourceCode cell-code" id="cb11"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/ddbs_read_table.html">ddbs_read_table</a></span><span class="op">(</span><span class="va">conn</span>, <span class="st">"points_in_countries"</span><span class="op">)</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu"><a href="https://rspatial.github.io/terra/reference/headtail.html" class="external-link">head</a></span><span class="op">(</span><span class="op">)</span></span>
-<span><span class="co">#&gt; ✔ table points_in_countries successfully imported.</span></span>
 <span><span class="co">#&gt; Simple feature collection with 6 features and 8 fields</span></span>
 <span><span class="co">#&gt; Geometry type: POINT</span></span>
 <span><span class="co">#&gt; Dimension:     XY</span></span>

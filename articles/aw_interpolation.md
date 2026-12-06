@@ -86,7 +86,7 @@ res_extensive <- ddbs_interpolate_aw(
   mode = "sf"
 )
 #> duckdb keeps downloaded extensions and secrets in a temporary directory:
-#> ℹ /tmp/RtmpS8PrOP/duckdb
+#> ℹ /tmp/Rtmpc9iIP0/duckdb
 #> This is removed when the R session ends.
 #> • Extensions are re-downloaded each session.
 #> • Secrets are lost.
@@ -255,7 +255,7 @@ tables.
 # Create connection
 conn <- ddbs_create_conn()
 #> duckdb keeps downloaded extensions and secrets in a temporary directory:
-#> ℹ /tmp/RtmpS8PrOP/duckdb
+#> ℹ /tmp/Rtmpc9iIP0/duckdb
 #> This is removed when the R session ends.
 #> • Extensions are re-downloaded each session.
 #> • Secrets are lost.
@@ -265,11 +265,7 @@ conn <- ddbs_create_conn()
 
 # Write layers to DuckDB
 ddbs_write_table(conn, nc, "nc_table", overwrite = TRUE)
-#> ℹ Table <nc_table> dropped
-#> ✔ Table nc_table successfully imported
 ddbs_write_table(conn, grid, "grid_table", overwrite = TRUE)
-#> ℹ Table <grid_table> dropped
-#> ✔ Table grid_table successfully imported
 ```
 
 Now we run the interpolation by referencing the table names. We can also
@@ -290,8 +286,6 @@ ddbs_interpolate_aw(
   name = "nc_grid_births", # <--- Writes to DB
   overwrite = TRUE
 )
-#> ℹ Table <nc_grid_births> dropped
-#> ✔ Query successful
 
 # Verify the table was created
 ddbs_list_tables(conn)
@@ -307,7 +301,6 @@ We can now query this table or read it back later.
 
 # Read the result back from the database
 final_sf <- ddbs_read_table(conn, "nc_grid_births")
-#> ✔ table nc_grid_births successfully imported.
 
 head(final_sf)
 #> Simple feature collection with 6 features and 2 fields

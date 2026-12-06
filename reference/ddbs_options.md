@@ -5,7 +5,12 @@ Get or set global duckspatial options
 ## Usage
 
 ``` r
-ddbs_options(output_type = NULL, mode = NULL, duckdb_storage_version = NULL)
+ddbs_options(
+  output_type = NULL,
+  mode = NULL,
+  duckdb_storage_version = NULL,
+  verbosity = NULL
+)
 ```
 
 ## Arguments
@@ -66,6 +71,23 @@ ddbs_options(output_type = NULL, mode = NULL, duckdb_storage_version = NULL)
   Other major version strings like `"v1.4.0"`, `"v1.3.0"`, etc., are
   also supported.
 
+- verbosity:
+
+  Character string. Controls which informational messages are shown.
+  Must be one of:
+
+  - `"quiet"`: Suppress all informational messages.
+
+  - `"info"` (default): Show useful notes (e.g. a CRS transformation or
+    an assumed default), but not confirmations of successful operations.
+
+  - `"debug"`: Also show confirmations and diagnostic messages (e.g.
+    `"Query successful"`, `"Table imported"`, `"extension loaded"`).
+
+  Warnings and errors are always shown. Setting `quiet = TRUE` in a
+  function call silences that call regardless of this option. If `NULL`
+  (the default), the existing option is not changed.
+
 ## Value
 
 Invisibly returns a list containing the currently set options.
@@ -79,6 +101,12 @@ ddbs_options(mode = "sf")
 
 # Set default output to tibble
 ddbs_options(output_type = "tibble")
+
+# Show confirmation messages such as "Query successful"
+ddbs_options(verbosity = "debug")
+
+# Silence all informational messages
+ddbs_options(verbosity = "quiet")
 
 # Check current settings
 ddbs_options()

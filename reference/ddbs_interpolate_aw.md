@@ -124,8 +124,10 @@ ddbs_interpolate_aw(
 
 - quiet:
 
-  A logical value. If `TRUE`, suppresses any informational messages.
-  Defaults to `FALSE`.
+  A logical value. If `TRUE`, suppresses any informational messages for
+  this call. Defaults to `FALSE`, in which case messages follow the
+  global verbosity set with
+  [`ddbs_options()`](https://cidree.github.io/duckspatial/reference/ddbs_options.md).
 
 ## Value
 
@@ -225,7 +227,7 @@ res_ext <- ddbs_interpolate_aw(
   mode = "sf"
 )
 #> duckdb keeps downloaded extensions and secrets in a temporary directory:
-#> ℹ /tmp/RtmpCrurH6/duckdb
+#> ℹ /tmp/RtmpavKQhr/duckdb
 #> This is removed when the R session ends.
 #> • Extensions are re-downloaded each session.
 #> • Secrets are lost.

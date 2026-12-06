@@ -43,7 +43,7 @@ countries_ddbs <- ddbs_open_dataset(
   system.file("spatial/countries.geojson", package = "duckspatial")
 )
 #> duckdb keeps downloaded extensions and secrets in a temporary directory:
-#> ℹ /tmp/RtmpHADYFM/duckdb
+#> ℹ /tmp/RtmpCIEzpQ/duckdb
 #> This is removed when the R session ends.
 #> • Extensions are re-downloaded each session.
 #> • Secrets are lost.
@@ -232,6 +232,7 @@ ddbs_sitrep()
 #> • Output Type: "sf"
 #> • Mode: "duckspatial (default)"
 #> • DuckDB Storage Version: "v2.0.0"
+#> • Verbosity: "info"
 #> 
 #> ── Default Connection ──
 #> 
@@ -256,7 +257,6 @@ be read by most GIS software.
 europe_path <- file.path(out_dir, "europe.parquet")
 
 ddbs_write_dataset(europe_ddbs, europe_path, overwrite = TRUE)
-#> ✔ Written to '/tmp/RtmpHADYFM/duckspatial-io/europe.parquet'
 ```
 
 Reading it back:
@@ -313,7 +313,6 @@ points_path <- file.path(out_dir, "points.parquet")
 points_ddbs |>
   group_by(class) |>
   ddbs_write_dataset(points_path, overwrite = TRUE)
-#> ✔ Written to '/tmp/RtmpHADYFM/duckspatial-io/points.parquet'
 
 list.files(points_path, recursive = TRUE)
 #> [1] "class=A/data_0.parquet" "class=B/data_0.parquet" "class=C/data_0.parquet"
@@ -352,7 +351,6 @@ ddbs_write_dataset(
   file.path(out_dir, "europe.gpkg"),
   overwrite = TRUE
 )
-#> ✔ Written to '/tmp/RtmpHADYFM/duckspatial-io/europe.gpkg'
 ```
 
 ## Persistent DuckDB databases
@@ -369,7 +367,7 @@ db_path <- file.path(out_dir, "europe.duckdb")
 
 conn <- ddbs_create_conn(db_path)
 #> duckdb keeps downloaded extensions and secrets in a temporary directory:
-#> ℹ /tmp/RtmpHADYFM/duckdb
+#> ℹ /tmp/RtmpCIEzpQ/duckdb
 #> This is removed when the R session ends.
 #> • Extensions are re-downloaded each session.
 #> • Secrets are lost.
@@ -378,15 +376,8 @@ conn <- ddbs_create_conn(db_path)
 #> ℹ See ?duckdb_storage for details and alternatives.
 
 ddbs_write_table(conn, europe_ddbs, "europe", overwrite = TRUE)
-#> ✔ Temporary view temp_import_206391c7_47b6_4990_bcd1_169a97f01ca8 registered
 #> Warning: Imported via collection (materialized to R, then uploaded)
-#> ℹ Table <europe> dropped
-#> ✔ Table europe imported via collect_and_write
 ddbs_write_table(conn, points_ddbs, "points", overwrite = TRUE)
-#> Imported view using SQL recreation (zero overhead)
-#> ℹ Table <points> dropped
-#> 
-#> ✔ Table points imported via sql_recreation
 
 ddbs_list_tables(conn)
 #>   table_schema table_name table_type
@@ -414,7 +405,7 @@ choosing the table with `layer`:
 
 ddbs_open_dataset(db_path, layer = "europe")
 #> duckdb keeps downloaded extensions and secrets in a temporary directory:
-#> ℹ /tmp/RtmpHADYFM/duckdb
+#> ℹ /tmp/RtmpCIEzpQ/duckdb
 #> This is removed when the R session ends.
 #> • Extensions are re-downloaded each session.
 #> • Secrets are lost.
@@ -430,7 +421,7 @@ ddbs_open_dataset(db_path, layer = "europe")
 #> # Use ddbs_collect() or st_as_sf() to materialize to sf
 #> #
 #> # A query:  ?? x 4
-#> # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1020-azure:R 4.6.2//tmp/RtmpHADYFM/duckspatial-io/europe.duckdb]
+#> # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1020-azure:R 4.6.2//tmp/RtmpCIEzpQ/duckspatial-io/europe.duckdb]
 #>    NAME_ENGL      ISO3_CODE area_km2 geom                                       
 #>    <chr>          <chr>        <dbl> <wk_wkb>                                   
 #>  1 Spain          ESP        493511. <POLYGON ((3367336 2324216, 3371029 231752…

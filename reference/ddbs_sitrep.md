@@ -25,6 +25,7 @@ ddbs_sitrep()
 #> • Output Type: "sf"
 #> • Mode: "duckspatial (default)"
 #> • DuckDB Storage Version: "v2.0.0"
+#> • Verbosity: "info"
 #> 
 #> ── Default Connection ──
 #> 
