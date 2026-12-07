@@ -107,7 +107,30 @@ ddbs_write_dataset(
 
 - options:
 
-  Named list of additional options passed to `COPY`.
+  Named list of additional options passed to DuckDB's `COPY` statement.
+  Names are DuckDB option names and values are scalars, or character
+  vectors for options that take several values. They are added after
+  (and override) the options built from the other arguments. Useful
+  options include:
+
+  - **Parquet**: `COMPRESSION_LEVEL` (e.g. `22` for `zstd`),
+    `PARQUET_VERSION` (`"v1"` or `"v2"`), `ROW_GROUPS_PER_FILE`,
+    `FILE_SIZE_BYTES`. See the [Parquet export
+    docs](https://duckdb.org/docs/stable/data/parquet/overview).
+
+  - **CSV**: `DELIMITER`, `HEADER`, `QUOTE`, `DATEFORMAT`. See the [CSV
+    export
+    docs](https://duckdb.org/docs/stable/sql/statements/copy#csv-options).
+
+  - **GDAL formats**: `DATASET_CREATION_OPTIONS` (e.g.
+    `c("VERSION=1.4")` for GeoPackage). See the [GDAL COPY
+    docs](https://duckdb.org/docs/stable/core_extensions/spatial/gdal)
+    and the creation options of each [GDAL vector
+    driver](https://gdal.org/en/stable/drivers/vector/index.html).
+
+  Ignored (with a warning) for DuckDB database output. See the [`COPY`
+  statement docs](https://duckdb.org/docs/stable/sql/statements/copy)
+  for all options.
 
 - partitioning:
 
@@ -115,7 +138,9 @@ ddbs_write_dataset(
 
 - parquet_compression:
 
-  Compression codec for Parquet.
+  Compression codec for Parquet, such as `"snappy"` (DuckDB's default),
+  `"zstd"`, `"gzip"`, `"lz4"` or `"uncompressed"`. Set the compression
+  level with `options = list(COMPRESSION_LEVEL = ...)`.
 
 - parquet_row_group_size:
 
@@ -123,7 +148,10 @@ ddbs_write_dataset(
 
 - layer_creation_options:
 
-  GDAL layer creation options.
+  Character vector of GDAL layer creation options as `"KEY=VALUE"`
+  strings (e.g. `c("WRITE_BBOX=YES", "SPATIAL_INDEX=NO")`). Valid
+  options depend on the driver. If `NULL` (default), `"WRITE_BBOX=YES"`
+  is used.
 
 - quiet:
 
@@ -171,6 +199,13 @@ CRS metadata in native `GEOMETRY` columns. These files require DuckDB
 \>= 2.0.0 to open. Use `duckdb_storage_version = "v1.5.0"` for files
 readable by DuckDB \>= 1.5.0, or **Legacy Compatibility** (`"v1.0.0"`)
 when the output must be readable by older DuckDB versions.
+
+Any `COPY` option not covered by a dedicated argument (e.g. the Parquet
+compression level) can be passed through `options`. To run your own SQL
+on a `duckspatial_df` instead, get its connection with
+[`dbplyr::remote_con()`](https://dbplyr.tidyverse.org/reference/remote_name.html)
+and the name of its underlying table or view with
+[`dbplyr::remote_name()`](https://dbplyr.tidyverse.org/reference/remote_name.html).
 
 ## References
 
@@ -223,10 +258,29 @@ ddbs_write_dataset(ds, file.path(out_dir, "output_3857.geojson"), crs = "EPSG:38
 # Overwrite existing file
 ddbs_write_dataset(ds, file.path(out_dir, "output.gpkg"), overwrite = TRUE)
 
+# Extra COPY options: maximum zstd compression and Parquet v2
+ddbs_write_dataset(
+  ds,
+  file.path(out_dir, "output_zstd.parquet"),
+  parquet_compression = "zstd",
+  options = list(COMPRESSION_LEVEL = 22, PARQUET_VERSION = "v2")
+)
+
+# CSV with a custom delimiter
+ddbs_write_dataset(ds, file.path(out_dir, "output.csv"), options = list(DELIMITER = ";"))
+
+# Several GDAL layer creation options
+ddbs_write_dataset(
+  ds,
+  file.path(out_dir, "output_lco.gpkg"),
+  layer_creation_options = c("WRITE_BBOX=YES", "SPATIAL_INDEX=NO")
+)
+
 # Clean up
 unlink(file.path(out_dir, c(
   "output.geojson", "output.gpkg", "output.parquet",
-  "mydata.dat", "output_3857.geojson", "layers.gpkg"
+  "mydata.dat", "output_3857.geojson", "layers.gpkg",
+  "output_zstd.parquet", "output.csv", "output_lco.gpkg"
 )))
 } # }
 ```

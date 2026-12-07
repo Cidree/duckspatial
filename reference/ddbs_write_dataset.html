@@ -120,7 +120,7 @@ formats, or can be specified explicitly via gdal_driver."><meta property="og:ima
 
     <a class="navbar-brand me-2" href="../index.html">duckspatial</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.0.9000</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.0.9001</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -259,7 +259,23 @@ single-layer formats that always use the file name (e.g. Shapefile).</p></dd>
 
 
 <dt id="arg-options">options<a class="anchor" aria-label="anchor" href="#arg-options"></a></dt>
-<dd><p>Named list of additional options passed to <code>COPY</code>.</p></dd>
+<dd><p>Named list of additional options passed to DuckDB's <code>COPY</code>
+statement. Names are DuckDB option names and values are scalars, or
+character vectors for options that take several values. They are added
+after (and override) the options built from the other arguments. Useful
+options include:</p><ul><li><p><strong>Parquet</strong>: <code>COMPRESSION_LEVEL</code> (e.g. <code>22</code> for <code>zstd</code>),
+<code>PARQUET_VERSION</code> (<code>"v1"</code> or <code>"v2"</code>), <code>ROW_GROUPS_PER_FILE</code>,
+<code>FILE_SIZE_BYTES</code>. See the
+<a href="https://duckdb.org/docs/stable/data/parquet/overview" class="external-link">Parquet export docs</a>.</p></li>
+<li><p><strong>CSV</strong>: <code>DELIMITER</code>, <code>HEADER</code>, <code>QUOTE</code>, <code>DATEFORMAT</code>. See the
+<a href="https://duckdb.org/docs/stable/sql/statements/copy#csv-options" class="external-link">CSV export docs</a>.</p></li>
+<li><p><strong>GDAL formats</strong>: <code>DATASET_CREATION_OPTIONS</code> (e.g.
+<code>c("VERSION=1.4")</code> for GeoPackage). See the
+<a href="https://duckdb.org/docs/stable/core_extensions/spatial/gdal" class="external-link">GDAL COPY docs</a>
+and the creation options of each <a href="https://gdal.org/en/stable/drivers/vector/index.html" class="external-link">GDAL vector driver</a>.</p></li>
+</ul><p>Ignored (with a warning) for DuckDB database output. See the
+<a href="https://duckdb.org/docs/stable/sql/statements/copy" class="external-link"><code>COPY</code> statement docs</a>
+for all options.</p></dd>
 
 
 <dt id="arg-partitioning">partitioning<a class="anchor" aria-label="anchor" href="#arg-partitioning"></a></dt>
@@ -267,7 +283,10 @@ single-layer formats that always use the file name (e.g. Shapefile).</p></dd>
 
 
 <dt id="arg-parquet-compression">parquet_compression<a class="anchor" aria-label="anchor" href="#arg-parquet-compression"></a></dt>
-<dd><p>Compression codec for Parquet.</p></dd>
+<dd><p>Compression codec for Parquet, such as
+<code>"snappy"</code> (DuckDB's default), <code>"zstd"</code>, <code>"gzip"</code>, <code>"lz4"</code> or
+<code>"uncompressed"</code>. Set the compression level with
+<code>options = list(COMPRESSION_LEVEL = ...)</code>.</p></dd>
 
 
 <dt id="arg-parquet-row-group-size">parquet_row_group_size<a class="anchor" aria-label="anchor" href="#arg-parquet-row-group-size"></a></dt>
@@ -275,7 +294,10 @@ single-layer formats that always use the file name (e.g. Shapefile).</p></dd>
 
 
 <dt id="arg-layer-creation-options">layer_creation_options<a class="anchor" aria-label="anchor" href="#arg-layer-creation-options"></a></dt>
-<dd><p>GDAL layer creation options.</p></dd>
+<dd><p>Character vector of GDAL layer creation
+options as <code>"KEY=VALUE"</code> strings (e.g.
+<code>c("WRITE_BBOX=YES", "SPATIAL_INDEX=NO")</code>). Valid options depend on the
+driver. If <code>NULL</code> (default), <code>"WRITE_BBOX=YES"</code> is used.</p></dd>
 
 
 <dt id="arg-quiet">quiet<a class="anchor" aria-label="anchor" href="#arg-quiet"></a></dt>
@@ -317,6 +339,10 @@ metadata in native <code>GEOMETRY</code> columns. These files require DuckDB &gt
 to open. Use <code>duckdb_storage_version = "v1.5.0"</code> for files readable by
 DuckDB &gt;= 1.5.0, or <strong>Legacy Compatibility</strong> (<code>"v1.0.0"</code>) when the output
 must be readable by older DuckDB versions.</p>
+<p>Any <code>COPY</code> option not covered by a dedicated argument (e.g. the Parquet
+compression level) can be passed through <code>options</code>. To run your own SQL on
+a <code>duckspatial_df</code> instead, get its connection with <code><a href="https://dbplyr.tidyverse.org/reference/remote_name.html" class="external-link">dbplyr::remote_con()</a></code>
+and the name of its underlying table or view with <code><a href="https://dbplyr.tidyverse.org/reference/remote_name.html" class="external-link">dbplyr::remote_name()</a></code>.</p>
     </div>
     <div class="section level2">
     <h2 id="references">References<a class="anchor" aria-label="anchor" href="#references"></a></h2>
@@ -368,10 +394,29 @@ For advanced features like cloud storage (S3) support, the
 <span class="r-in"><span><span class="co"># Overwrite existing file</span></span></span>
 <span class="r-in"><span><span class="fu">ddbs_write_dataset</span><span class="op">(</span><span class="va">ds</span>, <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="va">out_dir</span>, <span class="st">"output.gpkg"</span><span class="op">)</span>, overwrite <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></span>
 <span class="r-in"><span></span></span>
+<span class="r-in"><span><span class="co"># Extra COPY options: maximum zstd compression and Parquet v2</span></span></span>
+<span class="r-in"><span><span class="fu">ddbs_write_dataset</span><span class="op">(</span></span></span>
+<span class="r-in"><span>  <span class="va">ds</span>,</span></span>
+<span class="r-in"><span>  <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="va">out_dir</span>, <span class="st">"output_zstd.parquet"</span><span class="op">)</span>,</span></span>
+<span class="r-in"><span>  parquet_compression <span class="op">=</span> <span class="st">"zstd"</span>,</span></span>
+<span class="r-in"><span>  options <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>COMPRESSION_LEVEL <span class="op">=</span> <span class="fl">22</span>, PARQUET_VERSION <span class="op">=</span> <span class="st">"v2"</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="op">)</span></span></span>
+<span class="r-in"><span></span></span>
+<span class="r-in"><span><span class="co"># CSV with a custom delimiter</span></span></span>
+<span class="r-in"><span><span class="fu">ddbs_write_dataset</span><span class="op">(</span><span class="va">ds</span>, <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="va">out_dir</span>, <span class="st">"output.csv"</span><span class="op">)</span>, options <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>DELIMITER <span class="op">=</span> <span class="st">";"</span><span class="op">)</span><span class="op">)</span></span></span>
+<span class="r-in"><span></span></span>
+<span class="r-in"><span><span class="co"># Several GDAL layer creation options</span></span></span>
+<span class="r-in"><span><span class="fu">ddbs_write_dataset</span><span class="op">(</span></span></span>
+<span class="r-in"><span>  <span class="va">ds</span>,</span></span>
+<span class="r-in"><span>  <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="va">out_dir</span>, <span class="st">"output_lco.gpkg"</span><span class="op">)</span>,</span></span>
+<span class="r-in"><span>  layer_creation_options <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"WRITE_BBOX=YES"</span>, <span class="st">"SPATIAL_INDEX=NO"</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="op">)</span></span></span>
+<span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># Clean up</span></span></span>
 <span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/unlink.html" class="external-link">unlink</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="va">out_dir</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span></span></span>
 <span class="r-in"><span>  <span class="st">"output.geojson"</span>, <span class="st">"output.gpkg"</span>, <span class="st">"output.parquet"</span>,</span></span>
-<span class="r-in"><span>  <span class="st">"mydata.dat"</span>, <span class="st">"output_3857.geojson"</span>, <span class="st">"layers.gpkg"</span></span></span>
+<span class="r-in"><span>  <span class="st">"mydata.dat"</span>, <span class="st">"output_3857.geojson"</span>, <span class="st">"layers.gpkg"</span>,</span></span>
+<span class="r-in"><span>  <span class="st">"output_zstd.parquet"</span>, <span class="st">"output.csv"</span>, <span class="st">"output_lco.gpkg"</span></span></span>
 <span class="r-in"><span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="op">}</span> <span class="co"># }</span></span></span>
 </code></pre></div>
