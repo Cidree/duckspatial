@@ -24,7 +24,8 @@ ddbs_make_grid(
 \item A \code{duckspatial_df} object (lazy spatial data frame via dbplyr)
 \item An \code{sf} object
 \item A \code{tbl_lazy} from dbplyr
-\item A character string naming a table/view in \code{conn}
+\item A character string naming a table/view in \code{conn}, optionally
+schema-qualified as \code{"schema.table"} or \code{c(schema, table)}
 }
 Data is returned from this object.}
 
@@ -71,8 +72,9 @@ per-function via this argument. Per-function overrides global setting.}
 \item{overwrite}{Boolean. whether to overwrite the existing table if it exists. Defaults
 to \code{FALSE}. This argument is ignored when \code{name} is \code{NULL}.}
 
-\item{quiet}{A logical value. If \code{TRUE}, suppresses any informational messages.
-Defaults to \code{FALSE}.}
+\item{quiet}{A logical value. If \code{TRUE}, suppresses any informational messages
+for this call. Defaults to \code{FALSE}, in which case messages follow
+the global verbosity set with \code{\link[=ddbs_options]{ddbs_options()}}.}
 }
 \value{
 Depends on the \code{mode} argument (or global preference set by \code{\link{ddbs_options}}):
