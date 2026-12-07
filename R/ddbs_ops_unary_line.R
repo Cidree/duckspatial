@@ -31,7 +31,7 @@ ddbs_startpoint <- function(
   overwrite = FALSE,
   quiet = FALSE) {
   
-  lifecycle::deprecate_soft(
+  lifecycle::deprecate_warn(
     when    = "1.1.0",
     what    = "ddbs_startpoint()",
     with    = "ddbs_line_startpoint()"
@@ -70,7 +70,7 @@ ddbs_endpoint <- function(
   overwrite = FALSE,
   quiet = FALSE) {
   
-  lifecycle::deprecate_soft(
+  lifecycle::deprecate_warn(
     when    = "1.1.0",
     what    = "ddbs_endpoint()",
     with    = "ddbs_line_endpoint()"

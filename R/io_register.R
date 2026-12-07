@@ -368,7 +368,7 @@ ddbs_register_vector <- function(
     overwrite = FALSE,
     quiet = FALSE) {
     
-    lifecycle::deprecate_soft(
+    lifecycle::deprecate_warn(
         when    = "1.0.0",
         what    = "ddbs_register_vector()",
         with    = "ddbs_register_table()"

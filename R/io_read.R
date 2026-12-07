@@ -192,7 +192,7 @@ ddbs_read_vector <- function(
     clauses = NULL,
     quiet = FALSE) {
     
-    lifecycle::deprecate_soft(
+    lifecycle::deprecate_warn(
         when    = "1.0.0",
         what    = "ddbs_read_vector()",
         with    = "ddbs_read_table()"

@@ -283,7 +283,7 @@ ddbs_write_vector <- function(
     temp_view = FALSE,
     quiet = FALSE) {
     
-    lifecycle::deprecate_soft(
+    lifecycle::deprecate_warn(
         when    = "1.0.0",
         what    = "ddbs_write_vector()",
         with    = "ddbs_write_table()"

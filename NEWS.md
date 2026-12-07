@@ -26,6 +26,8 @@
 
 * `ddbs_write_dataset()`: expanded the documentation of `options`, `parquet_compression` and `layer_creation_options`, with links to the DuckDB and GDAL docs and examples such as setting the Parquet compression level (#149).
 
+* `ddbs_write_vector()`, `ddbs_register_vector()`, `ddbs_read_vector()`, `ddbs_startpoint()` and `ddbs_endpoint()` now return a warning on deprecation message.
+
 ## NEW FEATURES
 
 * `ddbs_options()` gains `verbosity` (`"quiet"`, `"info"` or `"debug"`) to control informational messages globally. The default `"info"` shows useful notes but not success confirmations; `quiet = TRUE` still silences a single call, and warnings are always shown (#81).
