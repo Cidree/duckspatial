@@ -197,7 +197,8 @@ DuckDB counterpart of <code><a href="https://r-spatial.github.io/sf/reference/st
 <dd><p>Input spatial data. Can be:</p><ul><li><p>A <code>duckspatial_df</code> object (lazy spatial data frame via dbplyr)</p></li>
 <li><p>An <code>sf</code> object</p></li>
 <li><p>A <code>tbl_lazy</code> from dbplyr</p></li>
-<li><p>A character string naming a table/view in <code>conn</code></p></li>
+<li><p>A character string naming a table/view in <code>conn</code>, optionally
+schema-qualified as <code>"schema.table"</code> or <code>c(schema, table)</code></p></li>
 </ul><p>Data is returned from this object.</p></dd>
 
 
@@ -260,8 +261,9 @@ to <code>FALSE</code>. This argument is ignored when <code>name</code> is <code>
 
 
 <dt id="arg-quiet">quiet<a class="anchor" aria-label="anchor" href="#arg-quiet"></a></dt>
-<dd><p>A logical value. If <code>TRUE</code>, suppresses any informational messages.
-Defaults to <code>FALSE</code>.</p></dd>
+<dd><p>A logical value. If <code>TRUE</code>, suppresses any informational messages
+for this call. Defaults to <code>FALSE</code>, in which case messages follow
+the global verbosity set with <code><a href="ddbs_options.html">ddbs_options()</a></code>.</p></dd>
 
 </dl></div>
     <div class="section level2">

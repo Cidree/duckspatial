@@ -36,7 +36,8 @@ ddbs_make_grid(
 
   - A `tbl_lazy` from dbplyr
 
-  - A character string naming a table/view in `conn`
+  - A character string naming a table/view in `conn`, optionally
+    schema-qualified as `"schema.table"` or `c(schema, table)`
 
   Data is returned from this object.
 
@@ -109,8 +110,10 @@ ddbs_make_grid(
 
 - quiet:
 
-  A logical value. If `TRUE`, suppresses any informational messages.
-  Defaults to `FALSE`.
+  A logical value. If `TRUE`, suppresses any informational messages for
+  this call. Defaults to `FALSE`, in which case messages follow the
+  global verbosity set with
+  [`ddbs_options()`](https://cidree.github.io/duckspatial/reference/ddbs_options.md).
 
 ## Value
 
