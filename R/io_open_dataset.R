@@ -83,6 +83,7 @@ ddbs_open_dataset <- function(path,
   # Capture the call for error reporting
   fn_call <- rlang::current_call()
   crs_override <- crs
+  geom_col_override <- geom_col
   
   # Get or create connection
   if (is.null(conn)) {
@@ -243,23 +244,42 @@ ddbs_open_dataset <- function(path,
          }
       }
 
-      # Intercept GeoArrow structs (native Arrow encoding) which DuckDB cannot parse
-      if (!is.null(geom_col) && !is.null(try_cols)) {
-          col_type <- try_cols$column_type[try_cols$column_name == geom_col]
-          if (length(col_type) > 0 && grepl("STRUCT", toupper(col_type[1]))) {
+      view_from <- scan_query
+
+      # Native GeoArrow encodings (nested lists of coordinates, e.g. from
+      # arrow::write_parquet() with geoarrow) are not read as GEOMETRY by
+      # DuckDB: rebuild the geometries lazily in SQL
+      has_geometry <- !is.null(try_cols) &&
+          any(grepl("^GEOMETRY(\\(|$)", try_cols$column_type, ignore.case = TRUE))
+      native <- if (has_geometry && is.null(geom_col_override)) {
+          NULL
+      } else {
+          geoarrow_native_info(path, conn, try_cols, geom_col_override)
+      }
+      if (!is.null(native)) {
+          if (is.null(native$encoding)) {
               cli::cli_abort(c(
-                  "The geometry column {.val {geom_col}} uses a native Arrow/GeoArrow struct encoding that DuckDB's spatial extension cannot parse here.",
-                  "x" = "This file uses a GeoParquet/GeoArrow geometry encoding that {.pkg duckspatial} cannot open through DuckDB yet.",
-                  "i" = "To work around this, rewrite the geometry column to WKB GeoParquet, for example using:",
-                  " " = "  {.code duckspatial::ddbs_write_dataset(data, path)}",
-                  " " = "  # OR if using geoarrow:",
-                  " " = "  {.code data${geom_col} <- geoarrow::as_geoarrow_vctr(data${geom_col}, schema = geoarrow::geoarrow_wkb())}",
-                  " " = "  {.code arrow::write_parquet(data, path)}"
-              ))
+                  "Cannot tell the geometry type of the native GeoArrow column {.val {native$col}}.",
+                  "x" = "The file has no GeoParquet or GeoArrow metadata, and its nesting is ambiguous (e.g. polygon or multilinestring).",
+                  "i" = "Rewrite the geometry column as WKB GeoParquet, for example with {.code duckspatial::ddbs_write_dataset(data, path)}."
+              ), call = fn_call)
+          }
+          geom_expr <- geoarrow_native_to_sql(native, conn)
+          q_native <- DBI::dbQuoteIdentifier(conn, native$col)
+          view_from <- glue::glue(
+              "(SELECT * REPLACE ({geom_expr} AS {q_native}) FROM {scan_query})"
+          )
+          geom_col <- native$col
+      } else if (!is.null(geom_col) && !is.null(try_cols)) {
+          # Nested coordinates that are not a known GeoArrow layout
+          col_type <- try_cols$column_type[try_cols$column_name == geom_col]
+          if (length(col_type) > 0 && grepl("^STRUCT|\\]$", toupper(col_type[1]))) {
+              cli::cli_abort(c(
+                  "The geometry column {.val {geom_col}} uses a nested encoding ({.val {col_type[1]}}) that cannot be converted to DuckDB geometries.",
+                  "i" = "Rewrite the geometry column as WKB GeoParquet, for example with {.code duckspatial::ddbs_write_dataset(data, path)}."
+              ), call = fn_call)
           }
       }
-      
-      view_from <- scan_query
       
   } else if (is_dedicated_shp) {      
       geom_col <- "geom" # Standard for ST_ReadSHP
@@ -645,4 +665,353 @@ warn_default_layer <- function(conn, path) {
   }
 
   invisible(layers)
+}
+
+
+#' Native GeoArrow encodings that can be converted to GEOMETRY
+#' @noRd
+geoarrow_native_encodings <- c(
+  "point", "linestring", "polygon",
+  "multipoint", "multilinestring", "multipolygon"
+)
+
+#' Parse the DuckDB type of a native GeoArrow column
+#'
+#' Native GeoArrow coordinates are read by DuckDB as `STRUCT(x, y[, z][, m])`
+#' (separated) or `DOUBLE[]` (interleaved), nested in lists.
+#'
+#' @param col_type DuckDB column type, e.g. `STRUCT(x DOUBLE, y DOUBLE)[][]`.
+#' @return `NULL` if the type is not a native GeoArrow layout, otherwise a list
+#'   with `depth` (list levels above a coordinate), `interleaved` and `dims`
+#'   (`"xy"`, `"xyz"`, `"xym"`, `"xyzm"`, or `NA` when it can't be read from
+#'   the type).
+#' @noRd
+geoarrow_parse_duckdb_type <- function(col_type) {
+  col_type <- toupper(trimws(col_type))
+
+  struct_re <- "^STRUCT\\(([^()]*)\\)((\\[\\])*)$"
+  if (grepl(struct_re, col_type)) {
+    fields <- sub(struct_re, "\\1", col_type)
+    lists <- sub(struct_re, "\\2", col_type)
+    names <- tolower(trimws(sub("\\s+.*$", "", trimws(strsplit(fields, ",")[[1]]))))
+    names <- gsub('"', "", names, fixed = TRUE)
+    dims <- paste(names, collapse = "")
+    if (!dims %in% c("xy", "xyz", "xym", "xyzm")) {
+      return(NULL)
+    }
+    return(list(depth = nchar(lists) / 2, interleaved = FALSE, dims = dims))
+  }
+
+  # Interleaved: the innermost list holds the coordinate values
+  inter_re <- "^(DOUBLE|FLOAT)\\[(\\d*)\\]((\\[\\])*)$"
+  if (grepl(inter_re, col_type)) {
+    n <- suppressWarnings(as.integer(sub(inter_re, "\\2", col_type)))
+    lists <- sub(inter_re, "\\3", col_type)
+    dims <- switch(as.character(n), "2" = "xy", "4" = "xyzm", NA_character_)
+    return(list(depth = nchar(lists) / 2, interleaved = TRUE, dims = dims))
+  }
+
+  NULL
+}
+
+#' Read GeoArrow column info from the Arrow schema of a Parquet file
+#'
+#' Files written by `arrow::write_parquet()` with geoarrow store the geometry
+#' type and CRS only as an Arrow extension type, not as GeoParquet metadata.
+#'
+#' @return A named list (one element per GeoArrow column) of lists with
+#'   `encoding`, `crs` (PROJJSON string or `NULL`) and `dims`.
+#' @noRd
+geoarrow_arrow_schema_info <- function(path) {
+  # geoarrow registers its extension types, which keep the coordinate
+  # dimensions ("xy", "xyz", ...) of interleaved encodings
+  requireNamespace("geoarrow", quietly = TRUE)
+  schema <- tryCatch(arrow::open_dataset(path)$schema, error = function(e) NULL)
+  if (is.null(schema)) {
+    return(list())
+  }
+
+  out <- list()
+  for (name in names(schema)) {
+    fld <- schema$GetFieldByName(name)
+    ty <- fld$type
+    if (inherits(ty, "ExtensionType")) {
+      ext_name <- tryCatch(ty$extension_name(), error = function(e) NULL)
+      ext_meta <- tryCatch(ty$extension_metadata_utf8(), error = function(e) NULL)
+      storage <- tryCatch(ty$storage_type()$ToString(), error = function(e) "")
+    } else {
+      meta <- fld$metadata
+      ext_name <- meta[["ARROW:extension:name"]]
+      ext_meta <- meta[["ARROW:extension:metadata"]]
+      storage <- tryCatch(ty$ToString(), error = function(e) "")
+    }
+
+    if (is.null(ext_name) || !grepl("^geoarrow\\.", ext_name)) next
+    encoding <- sub("^geoarrow\\.", "", ext_name)
+    if (!encoding %in% geoarrow_native_encodings) next
+
+    crs <- NULL
+    if (!is.null(ext_meta) && nzchar(ext_meta)) {
+      parsed <- tryCatch(
+        jsonlite::fromJSON(ext_meta, simplifyVector = FALSE),
+        error = function(e) NULL
+      )
+      if (!is.null(parsed$crs)) {
+        crs <- if (is.character(parsed$crs)) {
+          parsed$crs
+        } else {
+          as.character(jsonlite::toJSON(parsed$crs, auto_unbox = TRUE, digits = NA))
+        }
+      }
+    }
+
+    # Interleaved coordinates name their values field "xy", "xyz", ...
+    dims <- regmatches(storage, regexpr("fixed_size_list<xy[zm]*:", storage))
+    dims <- if (length(dims) == 1) sub("fixed_size_list<(xy[zm]*):", "\\1", dims) else NA_character_
+
+    out[[name]] <- list(encoding = encoding, crs = crs, dims = dims)
+  }
+  out
+}
+
+#' Read native GeoArrow columns from the GeoParquet `geo` metadata
+#'
+#' GeoParquet 1.1 (e.g. GeoPandas with `geometry_encoding = "geoarrow"`)
+#' records native encodings in the `encoding` field of each column.
+#' @noRd
+geoarrow_geo_metadata_info <- function(path, conn) {
+  meta <- tryCatch({
+    res <- DBI::dbGetQuery(conn, glue::glue("
+      SELECT value FROM parquet_kv_metadata({ddbs_quote_sql_string(conn, path)})
+      WHERE decode(key) = 'geo' LIMIT 1
+    "))
+    if (nrow(res) == 0) NULL else jsonlite::fromJSON(rawToChar(res$value[[1]]), simplifyVector = FALSE)
+  }, error = function(e) NULL)
+
+  out <- list()
+  for (name in names(meta$columns)) {
+    col <- meta$columns[[name]]
+    encoding <- tolower(col$encoding %||% "")
+    if (!encoding %in% geoarrow_native_encodings) next
+    crs <- col$crs
+    if (is.list(crs)) {
+      crs <- as.character(jsonlite::toJSON(crs, auto_unbox = TRUE, digits = NA))
+    }
+    out[[name]] <- list(encoding = encoding, crs = crs, dims = NA_character_)
+  }
+  out
+}
+
+#' Find a native GeoArrow geometry column in a Parquet scan
+#'
+#' @param path Path passed to `read_parquet()`.
+#' @param conn DuckDB connection.
+#' @param cols DESCRIBE output of the scan.
+#' @param geom_col User-supplied geometry column, or `NULL`.
+#' @return `NULL` when no native GeoArrow column is found, otherwise a list
+#'   with `col`, `encoding`, `crs` (PROJJSON/authority string or `NULL`),
+#'   `interleaved` and `dims`.
+#' @noRd
+geoarrow_native_info <- function(path, conn, cols, geom_col = NULL) {
+  if (is.null(cols) || nrow(cols) == 0) {
+    return(NULL)
+  }
+
+  parsed <- lapply(cols$column_type, geoarrow_parse_duckdb_type)
+  names(parsed) <- cols$column_name
+  candidates <- names(parsed)[!vapply(parsed, is.null, logical(1))]
+  if (length(candidates) == 0) {
+    return(NULL)
+  }
+  if (!is.null(geom_col) && !is.na(geom_col)) {
+    if (!geom_col %in% candidates) {
+      return(NULL)
+    }
+    candidates <- geom_col
+  }
+
+  # Metadata, from the first file when `path` is a glob
+  first_file <- path
+  if (grepl("[*?\\[]", path)) {
+    first_file <- tryCatch(
+      DBI::dbGetQuery(conn, glue::glue(
+        "SELECT file FROM glob({ddbs_quote_sql_string(conn, path)}) ORDER BY file LIMIT 1"
+      ))$file[1],
+      error = function(e) NA_character_
+    )
+  }
+  meta <- list()
+  if (!is.na(first_file)) {
+    meta <- geoarrow_geo_metadata_info(first_file, conn)
+    arrow_meta <- geoarrow_arrow_schema_info(first_file)
+    for (name in names(arrow_meta)) {
+      if (is.null(meta[[name]])) {
+        meta[[name]] <- arrow_meta[[name]]
+      } else {
+        if (is.null(meta[[name]]$crs)) meta[[name]]$crs <- arrow_meta[[name]]$crs
+        meta[[name]]$dims <- arrow_meta[[name]]$dims
+      }
+    }
+  }
+
+  # Prefer a column described by metadata, then the usual geometry names
+  known <- c("geom", "geometry", "wkb_geometry")
+  with_meta <- intersect(candidates, names(meta))
+  col <- if (length(with_meta) > 0) {
+    with_meta[1]
+  } else if (any(candidates %in% known)) {
+    candidates[candidates %in% known][1]
+  } else if (!is.null(geom_col)) {
+    geom_col
+  } else {
+    return(NULL)
+  }
+
+  layout <- parsed[[col]]
+  info <- meta[[col]]
+  dims <- if (!is.null(info) && !is.na(info$dims)) info$dims else layout$dims
+
+  encoding <- info$encoding
+  if (is.null(encoding)) {
+    # Without metadata only some nesting depths are unambiguous
+    encoding <- switch(as.character(layout$depth),
+      "0" = "point",
+      "3" = "multipolygon",
+      NULL
+    )
+  }
+
+  list(
+    col = col,
+    encoding = encoding,
+    crs = info$crs,
+    interleaved = layout$interleaved,
+    dims = dims,
+    depth = layout$depth
+  )
+}
+
+#' Build the SQL that converts a native GeoArrow column to GEOMETRY
+#'
+#' @param info Output of [geoarrow_native_info()].
+#' @param conn DuckDB connection, used for quoting.
+#' @return SQL expression (character).
+#' @noRd
+geoarrow_native_to_sql <- function(info, conn) {
+  expected_depth <- c(
+    point = 0, linestring = 1, polygon = 2,
+    multipoint = 1, multilinestring = 2, multipolygon = 3
+  )[[info$encoding]]
+  if (!identical(as.numeric(info$depth), as.numeric(expected_depth))) {
+    cli::cli_abort(
+      "The GeoArrow column {.val {info$col}} is declared as {.val {info$encoding}} but its nesting does not match."
+    )
+  }
+
+  dims <- info$dims
+  if (is.na(dims)) {
+    dims <- "xy"
+  }
+  if (grepl("m", dims)) {
+    cli::cli_abort(c(
+      "The geometry column {.val {info$col}} has M coordinates, which cannot be converted to DuckDB geometries yet.",
+      "i" = "Drop the M values, or rewrite the column as WKB GeoParquet."
+    ))
+  }
+
+  coord <- function(v) {
+    if (info$interleaved) {
+      xyz <- paste0(v, "[", 1:3, "]")
+    } else {
+      xyz <- paste0(v, ".", c("x", "y", "z"))
+    }
+    if (dims == "xyz") {
+      glue::glue("ST_Point3D({xyz[1]}, {xyz[2]}, {xyz[3]})::GEOMETRY")
+    } else {
+      glue::glue("ST_Point({xyz[1]}, {xyz[2]})")
+    }
+  }
+  empty_or <- function(v, type, expr) {
+    glue::glue("CASE WHEN len({v}) = 0 THEN '{type} EMPTY'::GEOMETRY ELSE {expr} END")
+  }
+  line <- function(v, lvl) {
+    p <- paste0("c", lvl)
+    empty_or(v, "LINESTRING", glue::glue(
+      "ST_MakeLine(list_transform({v}, lambda {p}: {coord(p)}))"
+    ))
+  }
+  polygon <- function(v, lvl) {
+    r <- paste0("r", lvl)
+    empty_or(v, "POLYGON", glue::glue(
+      "ST_MakePolygon({line(paste0(v, '[1]'), lvl + 1)}, ",
+      "list_transform({v}[2:], lambda {r}: {line(r, lvl + 1)}))"
+    ))
+  }
+  multi <- function(v, lvl, type, single) {
+    g <- paste0("g", lvl)
+    empty_or(v, type, glue::glue(
+      "ST_Collect(list_transform({v}, lambda {g}: {single(g, lvl + 1)}))"
+    ))
+  }
+
+  v <- as.character(DBI::dbQuoteIdentifier(conn, info$col))
+
+  # ST_MakeLine() does not accept Z points: build Z geometries from WKT
+  if (dims == "xyz" && info$encoding != "point") {
+    return(geoarrow_native_to_sql_wkt(info, v, coord_txt = function(p) {
+      xyz <- if (info$interleaved) paste0(p, "[", 1:3, "]") else paste0(p, ".", c("x", "y", "z"))
+      paste0(xyz, "::VARCHAR", collapse = " || ' ' || ")
+    }, conn = conn))
+  }
+
+  expr <- switch(info$encoding,
+    point = coord(v),
+    linestring = line(v, 0),
+    polygon = polygon(v, 0),
+    multipoint = multi(v, 0, "MULTIPOINT", function(x, lvl) coord(x)),
+    multilinestring = multi(v, 0, "MULTILINESTRING", line),
+    multipolygon = multi(v, 0, "MULTIPOLYGON", polygon)
+  )
+
+  geoarrow_native_set_crs(expr, info$crs, conn)
+}
+
+#' Cast a GEOMETRY expression to the CRS recorded in GeoArrow metadata
+#' @noRd
+geoarrow_native_set_crs <- function(expr, crs, conn) {
+  if (!is.null(crs) && length(crs) == 1 && !is.na(crs) && nzchar(crs)) {
+    crs_obj <- tryCatch(sf::st_crs(crs), error = function(e) NULL)
+    if (!is.null(crs_obj) && !is.na(crs_obj)) {
+      expr <- glue::glue("({expr})::{duckdb_geometry_type(conn, crs_obj)}")
+    }
+  }
+  as.character(expr)
+}
+
+#' Build a WKT-based SQL conversion for native GeoArrow Z geometries
+#'
+#' @param info Output of [geoarrow_native_info()].
+#' @param v Quoted column name.
+#' @param coord_txt Function returning the SQL text of one coordinate.
+#' @noRd
+geoarrow_native_to_sql_wkt <- function(info, v, coord_txt, conn) {
+  join <- function(x, lambda_var, body) {
+    glue::glue("'(' || array_to_string(list_transform({x}, lambda {lambda_var}: {body}), ', ') || ')'")
+  }
+  seq_txt <- function(x, lvl) join(x, paste0("c", lvl), coord_txt(paste0("c", lvl)))
+  poly_txt <- function(x, lvl) join(x, paste0("r", lvl), seq_txt(paste0("r", lvl), lvl + 1))
+
+  body <- switch(info$encoding,
+    linestring = seq_txt(v, 0),
+    polygon = poly_txt(v, 0),
+    multipoint = seq_txt(v, 0),
+    multilinestring = join(v, "l0", seq_txt("l0", 1)),
+    multipolygon = join(v, "p0", poly_txt("p0", 1))
+  )
+  type <- toupper(info$encoding)
+  expr <- glue::glue(
+    "CASE WHEN len({v}) = 0 THEN '{type} Z EMPTY'::GEOMETRY ",
+    "ELSE ST_GeomFromText('{type} Z ' || {body}) END"
+  )
+  geoarrow_native_set_crs(expr, info$crs, conn)
 }

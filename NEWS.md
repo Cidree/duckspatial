@@ -30,6 +30,8 @@
 
 ## NEW FEATURES
 
+* `ddbs_open_dataset()` now opens Parquet files with native GeoArrow geometry encoding, such as those written by `arrow::write_parquet()` with geoarrow or by GeoPandas with `geometry_encoding = "geoarrow"`. Geometries and their CRS are rebuilt lazily inside DuckDB; previously these files failed with an error.
+
 * `ddbs_write_dataset()` gains `geoparquet_version` (`"v1"`, `"v2"`, `"both"` or `"none"`) to write GeoParquet 2.0 or the native Parquet `GEOMETRY` type. The default is still GeoParquet 1.0 (#184).
 
 * `ddbs_options()` gains `verbosity` (`"quiet"`, `"info"` or `"debug"`) to control informational messages globally. The default `"info"` shows useful notes but not success confirmations; `quiet = TRUE` still silences a single call, and warnings are always shown (#81).
