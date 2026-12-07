@@ -80,6 +80,18 @@
 #'   `"uncompressed"`. Set the compression level with
 #'   `options = list(COMPRESSION_LEVEL = ...)`.
 #' @param parquet_row_group_size Row group size for Parquet.
+#' @param geoparquet_version GeoParquet version to write (Parquet only). One of:
+#'   - `"v1"`: GeoParquet 1.0.0 metadata, geometries stored as plain WKB.
+#'   - `"v2"`: GeoParquet 2.0.0, geometries stored with the native Parquet
+#'     `GEOMETRY` type and 2.0.0 metadata.
+#'   - `"both"`: native Parquet `GEOMETRY` type and GeoParquet 1.0.0 metadata,
+#'     so readers that only understand GeoParquet 1.x can still read the file.
+#'   - `"none"`: native Parquet `GEOMETRY` type with no GeoParquet metadata.
+#'
+#'   If `NULL` (default), DuckDB's default is used (currently `"v1"`). Readers
+#'   that do not support the native Parquet `GEOMETRY` type may fail on
+#'   `"v2"`, `"both"` and `"none"` files. Ignored (with a warning) for other
+#'   formats.
 #' @param layer_creation_options Character vector of GDAL layer creation
 #'   options as `"KEY=VALUE"` strings (e.g.
 #'   `c("WRITE_BBOX=YES", "SPATIAL_INDEX=NO")`). Valid options depend on the
@@ -144,6 +156,9 @@
 #'   options = list(COMPRESSION_LEVEL = 22, PARQUET_VERSION = "v2")
 #' )
 #'
+#' # GeoParquet 2.0 (native Parquet GEOMETRY type)
+#' ddbs_write_dataset(ds, file.path(out_dir, "output_v2.parquet"), geoparquet_version = "v2")
+#'
 #' # CSV with a custom delimiter
 #' ddbs_write_dataset(ds, file.path(out_dir, "output.csv"), options = list(DELIMITER = ";"))
 #'
@@ -158,7 +173,7 @@
 #' unlink(file.path(out_dir, c(
 #'   "output.geojson", "output.gpkg", "output.parquet",
 #'   "mydata.dat", "output_3857.geojson", "layers.gpkg",
-#'   "output_zstd.parquet", "output.csv", "output_lco.gpkg"
+#'   "output_zstd.parquet", "output_v2.parquet", "output.csv", "output_lco.gpkg"
 #' )))
 #' }
 ddbs_write_dataset <- function(
@@ -173,6 +188,7 @@ ddbs_write_dataset <- function(
     partitioning = if (inherits(data, c("tbl_lazy", "duckspatial_df"))) dplyr::group_vars(data) else NULL,
     parquet_compression = NULL,
     parquet_row_group_size = NULL,
+    geoparquet_version = NULL,
     layer_creation_options = NULL,
     quiet = FALSE,
     duckdb_storage_version = duckspatial_storage_default()
@@ -205,6 +221,29 @@ ddbs_write_dataset <- function(
   is_csv <- ext == "csv"
   is_duckdb <- has_duckdb_file_extension(path)
   is_native <- is_parquet || is_csv || is_duckdb
+
+  # GeoParquet version (Parquet only)
+  if (!is.null(geoparquet_version)) {
+    assert_character_scalar(geoparquet_version, "geoparquet_version")
+    geoparquet_version <- rlang::arg_match0(
+      tolower(geoparquet_version),
+      c("v1", "v2", "both", "none"),
+      arg_nm = "geoparquet_version"
+    )
+    if (!is_parquet) {
+      cli::cli_warn("{.arg geoparquet_version} is ignored when not writing to Parquet.")
+      geoparquet_version <- NULL
+    } else {
+      opt_gpq <- options[toupper(names(options)) == "GEOPARQUET_VERSION"]
+      if (length(opt_gpq) > 0 &&
+          !identical(toupper(as.character(opt_gpq[[1]])), toupper(geoparquet_version))) {
+        cli::cli_abort(c(
+          "Conflicting GeoParquet versions: {.arg geoparquet_version} is {.val {geoparquet_version}} but {.code options$GEOPARQUET_VERSION} is {.val {opt_gpq[[1]]}}.",
+          "i" = "Use only {.arg geoparquet_version}."
+        ))
+      }
+    }
+  }
   
   # For GDAL formats, resolve driver
   driver_name <- NULL
@@ -525,6 +564,11 @@ ddbs_write_dataset <- function(
       copy_ops$COMPRESSION <- parquet_compression
   }
   
+  # Options: GeoParquet version
+  if (!is.null(geoparquet_version)) {
+      copy_ops$GEOPARQUET_VERSION <- toupper(geoparquet_version)
+  }
+
   # Options: Row Group Size
   if (!is.null(parquet_row_group_size)) {
       copy_ops$ROW_GROUP_SIZE <- as.integer(parquet_row_group_size)

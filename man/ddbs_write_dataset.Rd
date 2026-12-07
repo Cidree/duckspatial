@@ -17,6 +17,7 @@ ddbs_write_dataset(
     dplyr::group_vars(data) else NULL,
   parquet_compression = NULL,
   parquet_row_group_size = NULL,
+  geoparquet_version = NULL,
   layer_creation_options = NULL,
   quiet = FALSE,
   duckdb_storage_version = duckspatial_storage_default()
@@ -103,6 +104,21 @@ for all options.}
 \code{options = list(COMPRESSION_LEVEL = ...)}.}
 
 \item{parquet_row_group_size}{Row group size for Parquet.}
+
+\item{geoparquet_version}{GeoParquet version to write (Parquet only). One of:
+\itemize{
+\item \code{"v1"}: GeoParquet 1.0.0 metadata, geometries stored as plain WKB.
+\item \code{"v2"}: GeoParquet 2.0.0, geometries stored with the native Parquet
+\code{GEOMETRY} type and 2.0.0 metadata.
+\item \code{"both"}: native Parquet \code{GEOMETRY} type and GeoParquet 1.0.0 metadata,
+so readers that only understand GeoParquet 1.x can still read the file.
+\item \code{"none"}: native Parquet \code{GEOMETRY} type with no GeoParquet metadata.
+}
+
+If \code{NULL} (default), DuckDB's default is used (currently \code{"v1"}). Readers
+that do not support the native Parquet \code{GEOMETRY} type may fail on
+\code{"v2"}, \code{"both"} and \code{"none"} files. Ignored (with a warning) for other
+formats.}
 
 \item{layer_creation_options}{Character vector of GDAL layer creation
 options as \code{"KEY=VALUE"} strings (e.g.
@@ -201,6 +217,9 @@ ddbs_write_dataset(
   options = list(COMPRESSION_LEVEL = 22, PARQUET_VERSION = "v2")
 )
 
+# GeoParquet 2.0 (native Parquet GEOMETRY type)
+ddbs_write_dataset(ds, file.path(out_dir, "output_v2.parquet"), geoparquet_version = "v2")
+
 # CSV with a custom delimiter
 ddbs_write_dataset(ds, file.path(out_dir, "output.csv"), options = list(DELIMITER = ";"))
 
@@ -215,7 +234,7 @@ ddbs_write_dataset(
 unlink(file.path(out_dir, c(
   "output.geojson", "output.gpkg", "output.parquet",
   "mydata.dat", "output_3857.geojson", "layers.gpkg",
-  "output_zstd.parquet", "output.csv", "output_lco.gpkg"
+  "output_zstd.parquet", "output_v2.parquet", "output.csv", "output_lco.gpkg"
 )))
 }
 }
