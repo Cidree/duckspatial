@@ -517,3 +517,61 @@ describe("ddbs_write_dataset() GeoParquet CRS", {
     }
   })
 })
+
+describe("ddbs_write_dataset() options argument", {
+  it("passes Parquet options such as COMPRESSION_LEVEL and PARQUET_VERSION", {
+    f <- tempfile(fileext = ".parquet")
+    on.exit(unlink(f), add = TRUE)
+    expect_no_error(ddbs_write_dataset(
+      nc_ddbs, f,
+      parquet_compression = "zstd",
+      options = list(COMPRESSION_LEVEL = 22, PARQUET_VERSION = "v2"),
+      quiet = TRUE
+    ))
+    conn <- ddbs_temp_conn()
+    meta <- DBI::dbGetQuery(conn, paste0(
+      "SELECT DISTINCT compression FROM parquet_metadata(",
+      DBI::dbQuoteString(conn, f), ")"
+    ))
+    expect_equal(meta$compression, "ZSTD")
+    expect_equal(nrow(ddbs_collect(ddbs_open_dataset(f))), nrow(nc_sf))
+  })
+
+  it("passes CSV options such as DELIMITER", {
+    f <- tempfile(fileext = ".csv")
+    on.exit(unlink(f), add = TRUE)
+    ddbs_write_dataset(nc_ddbs, f, options = list(DELIMITER = ";"), quiet = TRUE)
+    expect_match(readLines(f, n = 1), ";")
+  })
+
+  it("accepts several layer creation options", {
+    f <- tempfile(fileext = ".gpkg")
+    on.exit(unlink(f), add = TRUE)
+    expect_no_error(ddbs_write_dataset(
+      nc_ddbs, f,
+      layer_creation_options = c("WRITE_BBOX=YES", "SPATIAL_INDEX=NO"),
+      quiet = TRUE
+    ))
+    expect_equal(nrow(sf::st_read(f, quiet = TRUE)), nrow(nc_sf))
+  })
+
+  it("accepts character vectors in options", {
+    f <- tempfile(fileext = ".gpkg")
+    on.exit(unlink(f), add = TRUE)
+    expect_no_error(ddbs_write_dataset(
+      nc_ddbs, f,
+      options = list(DATASET_CREATION_OPTIONS = c("VERSION=1.4", "ADD_GPKG_OGR_CONTENTS=YES")),
+      quiet = TRUE
+    ))
+    expect_equal(nrow(sf::st_read(f, quiet = TRUE)), nrow(nc_sf))
+  })
+
+  it("warns that options are ignored for DuckDB database output", {
+    f <- tempfile(fileext = ".duckdb")
+    on.exit(unlink(f), add = TRUE)
+    expect_warning(
+      ddbs_write_dataset(nc_ddbs, f, options = list(COMPRESSION_LEVEL = 22), quiet = TRUE),
+      "ignored"
+    )
+  })
+})
