@@ -575,3 +575,100 @@ describe("ddbs_write_dataset() options argument", {
     )
   })
 })
+
+describe("ddbs_write_dataset() geoparquet_version argument", {
+  conn <- ddbs_temp_conn()
+
+  parquet_geo_info <- function(path) {
+    path_sql <- as.character(DBI::dbQuoteString(conn, path))
+    geo <- parquet_geo_crs_metadata(conn, path)
+    lt <- DBI::dbGetQuery(conn, paste0(
+      "SELECT logical_type::VARCHAR AS lt FROM parquet_schema(", path_sql, ")"
+    ))$lt
+    list(
+      version = if (is.na(geo)) NA_character_ else jsonlite::fromJSON(geo)$version,
+      native = any(grepl("^GeometryType", lt))
+    )
+  }
+
+  expected <- list(
+    v1   = list(version = "1.0.0", native = FALSE),
+    v2   = list(version = "2.0.0", native = TRUE),
+    both = list(version = "1.0.0", native = TRUE),
+    none = list(version = NA_character_, native = TRUE)
+  )
+
+  for (v in names(expected)) {
+    local({
+      v <- v
+      it(paste0("writes GeoParquet '", v, "' and keeps the CRS"), {
+        f <- tempfile(fileext = ".parquet")
+        on.exit(unlink(f), add = TRUE)
+        ddbs_write_dataset(nc_ddbs, f, geoparquet_version = v, quiet = TRUE)
+
+        expect_equal(parquet_geo_info(f), expected[[v]])
+
+        back <- ddbs_open_dataset(f, conn = conn)
+        expect_equal(nrow(ddbs_collect(back)), nrow(nc_sf))
+        expect_true(ddbs_crs(back) == sf::st_crs(nc_sf))
+      })
+    })
+  }
+
+  it("is case-insensitive and works with sf input", {
+    f <- tempfile(fileext = ".parquet")
+    on.exit(unlink(f), add = TRUE)
+    ddbs_write_dataset(nc_sf, f, geoparquet_version = "V2", quiet = TRUE)
+    expect_equal(parquet_geo_info(f), expected$v2)
+    expect_true(ddbs_crs(ddbs_open_dataset(f, conn = conn)) == sf::st_crs(nc_sf))
+  })
+
+  it("keeps a custom (non-EPSG) CRS with GeoParquet v2", {
+    f <- tempfile(fileext = ".parquet")
+    on.exit(unlink(f), add = TRUE)
+    custom <- sf::st_crs("+proj=laea +lat_0=40 +lon_0=-3 +datum=WGS84 +units=m")
+    x <- sf::st_transform(nc_sf[1:5, ], custom)
+    ddbs_write_dataset(x, f, geoparquet_version = "v2", quiet = TRUE)
+    back <- ddbs_collect(ddbs_open_dataset(f, conn = conn))
+    expect_true(sf::st_crs(back) == custom)
+  })
+
+  it("accepts a matching options$GEOPARQUET_VERSION", {
+    f <- tempfile(fileext = ".parquet")
+    on.exit(unlink(f), add = TRUE)
+    expect_no_error(ddbs_write_dataset(
+      nc_ddbs, f, geoparquet_version = "v2",
+      options = list(GEOPARQUET_VERSION = "V2"), quiet = TRUE
+    ))
+  })
+
+  it("errors when geoparquet_version and options$GEOPARQUET_VERSION conflict", {
+    f <- tempfile(fileext = ".parquet")
+    on.exit(unlink(f), add = TRUE)
+    expect_error(
+      ddbs_write_dataset(
+        nc_ddbs, f, geoparquet_version = "v2",
+        options = list(GEOPARQUET_VERSION = "V1"), quiet = TRUE
+      ),
+      "Conflicting GeoParquet versions"
+    )
+    expect_false(file.exists(f))
+  })
+
+  it("errors with an invalid geoparquet_version", {
+    f <- tempfile(fileext = ".parquet")
+    expect_error(ddbs_write_dataset(nc_ddbs, f, geoparquet_version = "v1.1", quiet = TRUE), "geoparquet_version")
+    expect_error(ddbs_write_dataset(nc_ddbs, f, geoparquet_version = 2, quiet = TRUE), "geoparquet_version")
+    expect_error(ddbs_write_dataset(nc_ddbs, f, geoparquet_version = c("v1", "v2"), quiet = TRUE), "geoparquet_version")
+  })
+
+  it("warns that geoparquet_version is ignored for other formats", {
+    f <- tempfile(fileext = ".gpkg")
+    on.exit(unlink(f), add = TRUE)
+    expect_warning(
+      ddbs_write_dataset(nc_ddbs, f, geoparquet_version = "v2", quiet = TRUE),
+      "ignored"
+    )
+    expect_true(file.exists(f))
+  })
+})
