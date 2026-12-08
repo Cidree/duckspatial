@@ -324,19 +324,6 @@ test_that("ddbs_open_dataset handles missing file gracefully", {
   )
 })
 
-test_that("ddbs_open_dataset fails gracefully on non-compliant GeoArrow structs", {
-  skip_if_not_installed("arrow")
-  skip_if_not_installed("geoarrow")
-  
-  # Create a file with Arrow native encoding (NOT WKB) using direct write_parquet
-  # This triggers the GeoArrow native struct encoding
-  tmp_bad <- tempfile(fileext = ".parquet")
-  on.exit(unlink(tmp_bad))
-  arrow::write_parquet(countries_sf, tmp_bad)
-  
-  expect_error(ddbs_open_dataset(tmp_bad), "uses a native Arrow/GeoArrow struct encoding")
-})
-
 # =============================================================================
 # DuckDB Native Format Support
 # =============================================================================
@@ -602,5 +589,190 @@ describe("ddbs_open_dataset() GeoParquet metadata", {
     ds <- ddbs_open_dataset(f, conn = conn)
     expect_equal(ddbs_crs(ds)$epsg, 25830L)
     expect_equal(nrow(ddbs_collect(ds)), 0L)
+  })
+})
+describe("ddbs_open_dataset() GeoArrow-native Parquet", {
+  skip_if_not_installed("arrow")
+  skip_if_not_installed("geoarrow")
+  loadNamespace("geoarrow")
+
+  sq <- matrix(c(0, 0, 10, 0, 10, 10, 0, 10, 0, 0), ncol = 2, byrow = TRUE)
+  hole <- matrix(c(2, 2, 4, 2, 4, 4, 2, 4, 2, 2), ncol = 2, byrow = TRUE)
+
+  # Write with arrow + geoarrow (native encoding), open and compare with input
+  expect_native_roundtrip <- function(x, type, ...) {
+    f <- tempfile(fileext = ".parquet")
+    on.exit(unlink(f), add = TRUE)
+    arrow::write_parquet(x, f)
+
+    ds <- ddbs_open_dataset(f, ...)
+    expect_s3_class(ds, "duckspatial_df")
+    back <- ddbs_collect(ds)
+
+    expect_equal(nrow(back), nrow(x))
+    expect_true(sf::st_crs(back) == sf::st_crs(x))
+    expect_equal(unique(as.character(sf::st_geometry_type(back))), type)
+    same <- sf::st_equals_exact(sf::st_geometry(back), sf::st_geometry(x), par = 0, sparse = FALSE)
+    empty <- sf::st_is_empty(back) & sf::st_is_empty(x)
+    expect_true(all(diag(same) | empty))
+  }
+
+  sfc_df <- function(..., crs = 3857) {
+    geom <- sf::st_sfc(..., crs = crs)
+    sf::st_sf(id = seq_along(geom), geometry = geom)
+  }
+
+  it("opens multipolygons (nc) lazily, with CRS", {
+    expect_native_roundtrip(nc_sf, "MULTIPOLYGON")
+  })
+
+  it("opens points, linestrings and polygons with holes", {
+    expect_native_roundtrip(sfc_df(sf::st_point(c(1, 2)), sf::st_point(c(3, 4)), crs = 4326), "POINT")
+    expect_native_roundtrip(sfc_df(sf::st_linestring(sq), sf::st_linestring(hole)), "LINESTRING")
+    expect_native_roundtrip(
+      sfc_df(sf::st_polygon(list(sq, hole)), sf::st_polygon(list(sq)), crs = 25830),
+      "POLYGON"
+    )
+  })
+
+  it("opens multipoints and multilinestrings", {
+    expect_native_roundtrip(sfc_df(sf::st_multipoint(sq), sf::st_multipoint(hole[1, , drop = FALSE])), "MULTIPOINT")
+    expect_native_roundtrip(
+      sfc_df(sf::st_multilinestring(list(sq, hole)), sf::st_multilinestring(list(sq))),
+      "MULTILINESTRING"
+    )
+  })
+
+  it("opens Z geometries", {
+    expect_native_roundtrip(sfc_df(sf::st_point(c(1, 2, 3)), sf::st_point(c(3, 4, 5))), "POINT")
+    expect_native_roundtrip(sfc_df(sf::st_linestring(cbind(sq, 1)), sf::st_linestring(cbind(hole, 0.1))), "LINESTRING")
+    expect_native_roundtrip(
+      sfc_df(sf::st_polygon(list(cbind(sq, 1), cbind(hole, 2))), sf::st_polygon(list(cbind(sq, 1 / 3)))),
+      "POLYGON"
+    )
+    expect_native_roundtrip(
+      sfc_df(sf::st_multipolygon(list(list(cbind(sq, 1)), list(cbind(hole, pi))))),
+      "MULTIPOLYGON"
+    )
+  })
+
+  it("keeps empty geometries", {
+    expect_native_roundtrip(sfc_df(sf::st_polygon(), sf::st_polygon(list(sq)), crs = 25830), "POLYGON")
+  })
+
+  it("keeps a custom (non-EPSG) CRS", {
+    custom <- sf::st_crs("+proj=laea +lat_0=40 +lon_0=-3 +datum=WGS84 +units=m")
+    expect_native_roundtrip(sf::st_transform(nc_sf[1:5, ], custom), "MULTIPOLYGON")
+  })
+
+  it("opens interleaved coordinates", {
+    x <- sfc_df(sf::st_point(c(1, 2)), sf::st_point(c(3, 4)), crs = 4326)
+    native <- x
+    native$geometry <- geoarrow::as_geoarrow_vctr(
+      x$geometry,
+      schema = geoarrow::geoarrow_point(coord_type = "INTERLEAVED", crs = wk::wk_crs(x$geometry))
+    )
+    f <- tempfile(fileext = ".parquet")
+    on.exit(unlink(f), add = TRUE)
+    arrow::write_parquet(native, f)
+
+    back <- ddbs_collect(ddbs_open_dataset(f))
+    expect_true(sf::st_crs(back) == sf::st_crs(x))
+    expect_true(all(diag(sf::st_equals_exact(sf::st_geometry(back), sf::st_geometry(x), par = 0, sparse = FALSE))))
+  })
+
+  it("uses the crs argument over the file CRS", {
+    f <- tempfile(fileext = ".parquet")
+    on.exit(unlink(f), add = TRUE)
+    arrow::write_parquet(nc_sf[1:3, ], f)
+    expect_equal(ddbs_crs(ddbs_open_dataset(f, crs = "EPSG:4326"))$epsg, 4326L)
+  })
+
+  it("works with other functions and can be rewritten as WKB GeoParquet", {
+    x <- sf::st_transform(nc_sf, 32119)
+    f <- tempfile(fileext = ".parquet")
+    out <- tempfile(fileext = ".parquet")
+    on.exit(unlink(c(f, out)), add = TRUE)
+    arrow::write_parquet(x, f)
+
+    ds <- ddbs_open_dataset(f)
+    expect_equal(
+      as.numeric(ddbs_area(ds, mode = "sf")),
+      as.numeric(sf::st_area(x)),
+      tolerance = 1e-6
+    )
+
+    ddbs_write_dataset(ds, out, quiet = TRUE)
+    back <- ddbs_open_dataset(out)
+    expect_true(ddbs_crs(back) == sf::st_crs(x))
+    expect_equal(nrow(ddbs_collect(back)), nrow(x))
+  })
+
+  it("infers multipolygons from the nesting when there is no metadata", {
+    conn <- ddbs_temp_conn()
+    f <- tempfile(fileext = ".parquet")
+    on.exit(unlink(f), add = TRUE)
+    DBI::dbExecute(conn, glue::glue(
+      "COPY (SELECT [[[{{'x': 0.0::DOUBLE, 'y': 0.0::DOUBLE}}, {{'x': 1.0::DOUBLE, 'y': 0.0::DOUBLE}}, {{'x': 1.0::DOUBLE, 'y': 1.0::DOUBLE}}, {{'x': 0.0::DOUBLE, 'y': 0.0::DOUBLE}}]]] AS geometry) ",
+      "TO '{f}' (FORMAT parquet)"
+    ))
+    back <- suppressWarnings(ddbs_collect(ddbs_open_dataset(f, conn = conn)))
+    expect_equal(as.character(sf::st_geometry_type(back)), "MULTIPOLYGON")
+  })
+
+  it("errors when the nesting is ambiguous and there is no metadata", {
+    conn <- ddbs_temp_conn()
+    f <- tempfile(fileext = ".parquet")
+    on.exit(unlink(f), add = TRUE)
+    DBI::dbExecute(conn, glue::glue(
+      "COPY (SELECT [[{{'x': 0.0::DOUBLE, 'y': 0.0::DOUBLE}}, {{'x': 1.0::DOUBLE, 'y': 1.0::DOUBLE}}]] AS geometry) ",
+      "TO '{f}' (FORMAT parquet)"
+    ))
+    expect_error(ddbs_open_dataset(f, conn = conn), "Cannot tell the geometry type")
+  })
+
+  it("errors on nested geometry columns that are not GeoArrow", {
+    conn <- ddbs_temp_conn()
+    f <- tempfile(fileext = ".parquet")
+    on.exit(unlink(f), add = TRUE)
+    DBI::dbExecute(conn, glue::glue(
+      "COPY (SELECT {{'a': 1, 'b': 2}} AS geometry) TO '{f}' (FORMAT parquet)"
+    ))
+    expect_error(ddbs_open_dataset(f, conn = conn), "nested encoding")
+  })
+
+  it("errors on M coordinates", {
+    f <- tempfile(fileext = ".parquet")
+    on.exit(unlink(f), add = TRUE)
+    arrow::write_parquet(sfc_df(sf::st_point(c(1, 2, 3, 4), dim = "XYZM")), f)
+    expect_error(ddbs_open_dataset(f), "M coordinates")
+  })
+})
+
+describe("ddbs_open_dataset() GeoParquet with several geometry columns", {
+  conn <- ddbs_temp_conn()
+  f <- tempfile(fileext = ".parquet")
+  DBI::dbExecute(conn, glue::glue(
+    "COPY (SELECT 1 AS id, ",
+    "ST_Point(-3.7, 40.4)::GEOMETRY('EPSG:4326') AS a, ",
+    "ST_Point(440000, 4474000)::GEOMETRY('EPSG:25830') AS b) ",
+    "TO '{f}' (FORMAT parquet)"
+  ))
+  withr::defer(unlink(f))
+
+  it("uses the declared primary column and its CRS by default", {
+    ds <- ddbs_open_dataset(f, conn = conn)
+    expect_equal(attr(ds, "sf_column"), "a")
+    expect_equal(ddbs_crs(ds)$epsg, 4326L)
+    expect_equal(sf::st_crs(ddbs_collect(ds))$epsg, 4326L)
+  })
+
+  it("uses the CRS of the column selected with geom_col", {
+    ds <- ddbs_open_dataset(f, conn = conn, geom_col = "b")
+    expect_equal(attr(ds, "sf_column"), "b")
+    expect_equal(ddbs_crs(ds)$epsg, 25830L)
+    back <- ddbs_collect(ds)
+    expect_equal(sf::st_crs(back)$epsg, 25830L)
+    expect_equal(as.numeric(sf::st_coordinates(back)[1, 1:2]), c(440000, 4474000))
   })
 })
