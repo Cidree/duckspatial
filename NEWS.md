@@ -9,6 +9,10 @@
 
 ## BUG FIXES
 
+* `ddbs_crs()` and `ddbs_open_dataset()` now read the CRS from the declared `GEOMETRY('<crs>')` column type, so tables, views and files with no rows or only `NULL` geometries keep their CRS; previously it was read from the first non-`NULL` geometry and was lost.
+
+* `ddbs_open_dataset()` now uses the primary geometry column declared in GeoParquet metadata, which need not be the first geometry column, and reads an explicit `crs: null` as an unknown CRS without warning. Thanks to @e-kotov for the original fix.
+
 * `mode` is now validated against `"duckspatial"` and `"sf"` in all functions, in `ddbs_options()` and for the `duckspatial.mode` option, with an error listing the valid values; previously any other string silently behaved as `"duckspatial"` (#197).
 * Functions that take a table name in `x` or `y` now accept schema-qualified tables, either as `"schema.table"` or as `c(schema, table)`; previously the first was reported as missing and the second failed with "the condition has length > 1". `as_duckspatial_df()` also accepts `c(schema, table)` (#195).
 

@@ -186,22 +186,48 @@ duckdb_geometry_type <- function(conn, x) {
   paste0("GEOMETRY(", ddbs_quote_sql_string(conn, lit$literal), ")")
 }
 
+#' Parse the CRS of a declared DuckDB geometry type
+#'
+#' @param type DuckDB column type, e.g. `GEOMETRY('EPSG:4326')`.
+#' @return An `sf` crs object, `NA` when the type declares no CRS.
+#' @noRd
+ddbs_crs_from_geometry_type <- function(type) {
+  if (!is.character(type) || length(type) != 1L || is.na(type)) {
+    return(sf::st_crs(NA))
+  }
+  match <- regmatches(
+    type,
+    regexec("^GEOMETRY\\('((?:''|[^'])*)'\\)$", type, perl = TRUE, ignore.case = TRUE)
+  )[[1]]
+  if (length(match) != 2L) {
+    return(sf::st_crs(NA))
+  }
+  literal <- gsub("''", "'", match[[2]], fixed = TRUE)
+  tryCatch(sf::st_crs(literal), error = function(e) sf::st_crs(NA))
+}
+
 read_native_crs <- function(conn, table, geom_col) {
   q_geom <- as.character(DBI::dbQuoteIdentifier(conn, geom_col))
   q_table <- ddbs_quote_table(conn, table)
-  query <- paste0(
-    "SELECT ST_CRS(",
-    q_geom,
-    ") AS crs ",
-    "FROM ",
-    q_table,
-    " ",
-    "WHERE ",
-    q_geom,
-    " IS NOT NULL ",
-    "LIMIT 1"
-  )
 
+  # A declared GEOMETRY('<crs>') type holds the CRS even with no rows or
+  # only NULLs, and reading it does not scan the data
+  desc <- tryCatch(
+    DBI::dbGetQuery(conn, paste0("DESCRIBE SELECT ", q_geom, " FROM ", q_table)),
+    error = function(e) NULL
+  )
+  if (!is.null(desc) && nrow(desc) == 1L) {
+    declared <- ddbs_crs_from_geometry_type(desc$column_type[[1]])
+    if (!is.na(declared)) {
+      return(declared)
+    }
+  }
+
+  # An untyped GEOMETRY column can still carry a CRS per feature
+  query <- paste0(
+    "SELECT ST_CRS(", q_geom, ") AS crs FROM ", q_table,
+    " WHERE ", q_geom, " IS NOT NULL LIMIT 1"
+  )
   res <- tryCatch(DBI::dbGetQuery(conn, query), error = function(e) NULL)
   if (
     is.null(res) ||
