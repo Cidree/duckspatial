@@ -665,3 +665,31 @@ describe("ddbs_open_dataset() GeoArrow-native Parquet", {
     expect_error(ddbs_open_dataset(f), "M coordinates")
   })
 })
+
+describe("ddbs_open_dataset() GeoParquet with several geometry columns", {
+  conn <- ddbs_temp_conn()
+  f <- tempfile(fileext = ".parquet")
+  DBI::dbExecute(conn, glue::glue(
+    "COPY (SELECT 1 AS id, ",
+    "ST_Point(-3.7, 40.4)::GEOMETRY('EPSG:4326') AS a, ",
+    "ST_Point(440000, 4474000)::GEOMETRY('EPSG:25830') AS b) ",
+    "TO '{f}' (FORMAT parquet)"
+  ))
+  withr::defer(unlink(f))
+
+  it("uses the declared primary column and its CRS by default", {
+    ds <- ddbs_open_dataset(f, conn = conn)
+    expect_equal(attr(ds, "sf_column"), "a")
+    expect_equal(ddbs_crs(ds)$epsg, 4326L)
+    expect_equal(sf::st_crs(ddbs_collect(ds))$epsg, 4326L)
+  })
+
+  it("uses the CRS of the column selected with geom_col", {
+    ds <- ddbs_open_dataset(f, conn = conn, geom_col = "b")
+    expect_equal(attr(ds, "sf_column"), "b")
+    expect_equal(ddbs_crs(ds)$epsg, 25830L)
+    back <- ddbs_collect(ds)
+    expect_equal(sf::st_crs(back)$epsg, 25830L)
+    expect_equal(as.numeric(sf::st_coordinates(back)[1, 1:2]), c(440000, 4474000))
+  })
+})
