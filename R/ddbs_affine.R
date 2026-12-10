@@ -71,16 +71,16 @@ ddbs_rotate <- function(
     quiet = FALSE) {
 
     ## 0. Handle errors
-    assert_xy(x, "x")
-    assert_numeric(angle, "angle")
+    .ddbs_assert_xy(x, "x")
+    .ddbs_assert_numeric(angle, "angle")
     units <- match.arg(units)
-    assert_logic(by_feature, "by_feature")
-    assert_name(name)
-    assert_conn_character(conn, x)
-    assert_conn_x_name(conn, x, name)
-    assert_mode(mode)
-    assert_logic(overwrite, "overwrite")
-    assert_logic(quiet, "quiet")
+    .ddbs_assert_logic(by_feature, "by_feature")
+    .ddbs_assert_name(name)
+    .ddbs_assert_conn_character(conn, x)
+    .ddbs_assert_conn_x_name(conn, x, name)
+    .ddbs_assert_mode(mode)
+    .ddbs_assert_logic(overwrite, "overwrite")
+    .ddbs_assert_logic(quiet, "quiet")
 
     ## validate center coordinates
     if (!is.null(center_x) && !is.numeric(center_x)) {
@@ -102,37 +102,37 @@ ddbs_rotate <- function(
     # 1. Manage connection to DB
 
     ## 1.1. Pre-extract attributes (CRS and geometry column name)
-    ## this step should be before normalize_spatial_input()
+    ## this step should be before .ddbs_normalize_input()
     crs_x    <- ddbs_crs(x, conn)
     sf_col_x <- attr(x, "sf_column")
 
     ## 1.2. Normalize inputs: coerce tbl_duckdb_connection to duckspatial_df, 
     ## validate character table names
-    x <- normalize_spatial_input(x, conn)
+    x <- .ddbs_normalize_input(x, conn)
 
     ## 1.3. Get mode - If it's NULL, it will use the duckspatial.mode option
-    mode <- get_mode(mode, name)
+    mode <- .ddbs_get_mode(mode, name)
 
 
     # 2. Manage connection to DB
 
     ## 2.1. Resolve connections and handle imports
-    resolve_conn <- resolve_spatial_connections(x, y = NULL, conn = conn, quiet = quiet)
+    resolve_conn <- .ddbs_resolve_conn(x, y = NULL, conn = conn, quiet = quiet)
     target_conn  <- resolve_conn$conn
     x            <- resolve_conn$x
     ## register cleanup of the connection
     on.exit(resolve_conn$cleanup(), add = TRUE)
 
     ## 2.2. Get query list of table names
-    x_list <- get_query_list(x, target_conn)
+    x_list <- .ddbs_get_query_list(x, target_conn)
     on.exit(x_list$cleanup(), add = TRUE)
 
 
     # 3. Prepare parameters for the query
 
     ## 3.1. Get names of geometry columns (use saved sf_col_x from before transformation)
-    x_geom <- sf_col_x %||% get_geom_name(target_conn, x_list$query_name)
-    assert_geometry_column(x_geom, x_list)
+    x_geom <- sf_col_x %||% .ddbs_get_geom_name(target_conn, x_list$query_name)
+    .ddbs_assert_geometry_column(x_geom, x_list)
 
 
     ## 3.2. Convert angle to radians if needed
@@ -153,16 +153,16 @@ ddbs_rotate <- function(
             # Rotate around each geometry's centroid
             rotation_expr <- glue::glue(
                 "ST_Affine(
-                    ST_Translate({sql_ident(x_geom)}, -ST_X(ST_Centroid({sql_ident(x_geom)})), -ST_Y(ST_Centroid({sql_ident(x_geom)}))),
+                    ST_Translate({.ddbs_sql_ident(x_geom)}, -ST_X(ST_Centroid({.ddbs_sql_ident(x_geom)})), -ST_Y(ST_Centroid({.ddbs_sql_ident(x_geom)}))),
                     {cos_angle}, {-sin_angle}, {sin_angle}, {cos_angle},
-                    ST_X(ST_Centroid({sql_ident(x_geom)})), ST_Y(ST_Centroid({sql_ident(x_geom)}))
+                    ST_X(ST_Centroid({.ddbs_sql_ident(x_geom)})), ST_Y(ST_Centroid({.ddbs_sql_ident(x_geom)}))
                 )"
             )
         } else {
             # Rotate around specified center point
             rotation_expr <- glue::glue(
                 "ST_Affine(
-                    ST_Translate({sql_ident(x_geom)}, {-center_x}, {-center_y}),
+                    ST_Translate({.ddbs_sql_ident(x_geom)}, {-center_x}, {-center_y}),
                     {cos_angle}, {-sin_angle}, {sin_angle}, {cos_angle},
                     {center_x}, {center_y}
                 )"
@@ -172,12 +172,12 @@ ddbs_rotate <- function(
         # Rotate all features together around the dataset's overall centroid
         rotation_expr <- glue::glue(
             "ST_Affine(
-                ST_Translate({sql_ident(x_geom)},
-                    -(SELECT ST_X(ST_Centroid(ST_Union_Agg({sql_ident(x_geom)}))) FROM {x_list$query_name}),
-                    -(SELECT ST_Y(ST_Centroid(ST_Union_Agg({sql_ident(x_geom)}))) FROM {x_list$query_name})),
+                ST_Translate({.ddbs_sql_ident(x_geom)},
+                    -(SELECT ST_X(ST_Centroid(ST_Union_Agg({.ddbs_sql_ident(x_geom)}))) FROM {x_list$query_name}),
+                    -(SELECT ST_Y(ST_Centroid(ST_Union_Agg({.ddbs_sql_ident(x_geom)}))) FROM {x_list$query_name})),
                 {cos_angle}, {-sin_angle}, {sin_angle}, {cos_angle},
-                (SELECT ST_X(ST_Centroid(ST_Union_Agg({sql_ident(x_geom)}))) FROM {x_list$query_name}),
-                (SELECT ST_Y(ST_Centroid(ST_Union_Agg({sql_ident(x_geom)}))) FROM {x_list$query_name})
+                (SELECT ST_X(ST_Centroid(ST_Union_Agg({.ddbs_sql_ident(x_geom)}))) FROM {x_list$query_name}),
+                (SELECT ST_Y(ST_Centroid(ST_Union_Agg({.ddbs_sql_ident(x_geom)}))) FROM {x_list$query_name})
             )"
         )
     }
@@ -185,7 +185,7 @@ ddbs_rotate <- function(
     ## 3.4. Build base query
     base.query <- glue::glue("
       SELECT *
-      REPLACE ({build_geom_query(rotation_expr, name, crs_x, mode)} AS {sql_ident(x_geom)})
+      REPLACE ({.ddbs_sql_geom(rotation_expr, name, crs_x, mode)} AS {.ddbs_sql_ident(x_geom)})
       FROM {x_list$query_name};
     ")
 
@@ -194,10 +194,10 @@ ddbs_rotate <- function(
     if (!is.null(name)) {
 
         ## convenient names of table and/or schema.table
-        name_list <- get_query_name(name)
+        name_list <- .ddbs_get_query_name(name)
 
         ## handle overwrite
-        overwrite_table(name_list$query_name, target_conn, quiet, overwrite)
+        .ddbs_overwrite_table(name_list$query_name, target_conn, quiet, overwrite)
 
         ## create query
         tmp.query <- glue::glue("
@@ -206,7 +206,7 @@ ddbs_rotate <- function(
         ")
         ## execute rotation query
         DBI::dbExecute(target_conn, tmp.query)
-        feedback_query(quiet)
+        .ddbs_feedback(quiet)
         return(invisible(TRUE))
     }
 
@@ -215,7 +215,7 @@ ddbs_rotate <- function(
     
   
     ## 5.1. Create the query based on output
-    result <- ddbs_handle_query(
+    result <- .ddbs_handle_query(
         query      = base.query,
         conn       = target_conn,
         mode       = mode,
@@ -293,10 +293,10 @@ ddbs_rotate_3d <- function(
 
   
     # 0. Handle function-specific errors
-    assert_numeric(angle, "angle")
+    .ddbs_assert_numeric(angle, "angle")
     units <- match.arg(units)
-    assert_name(units, "units")
-    assert_name(axis, "axis")
+    .ddbs_assert_name(units, "units")
+    .ddbs_assert_name(axis, "axis")
   
   
     # 1. Build ST_Rotate parameters string
@@ -379,8 +379,8 @@ ddbs_shift <- function(
     
 
     # 0. Handle function-specific errors
-    assert_numeric(dx, "dx")
-    assert_numeric(dy, "dy")
+    .ddbs_assert_numeric(dx, "dx")
+    .ddbs_assert_numeric(dy, "dy")
   
   
     # 1. Build shift expression using ST_Affine
@@ -464,52 +464,52 @@ ddbs_flip <- function(
     quiet = FALSE) {
 
     ## 0. Handle errors
-    assert_xy(x, "x")
+    .ddbs_assert_xy(x, "x")
     direction <- match.arg(direction)
-    assert_name(direction, "direction")
-    assert_logic(by_feature, "by_feature")
-    assert_conn_x_name(conn, x, name)
-    assert_conn_character(conn, x)
-    assert_name(name)
-    assert_mode(mode)
-    assert_logic(overwrite, "overwrite")
-    assert_logic(quiet, "quiet")
+    .ddbs_assert_name(direction, "direction")
+    .ddbs_assert_logic(by_feature, "by_feature")
+    .ddbs_assert_conn_x_name(conn, x, name)
+    .ddbs_assert_conn_character(conn, x)
+    .ddbs_assert_name(name)
+    .ddbs_assert_mode(mode)
+    .ddbs_assert_logic(overwrite, "overwrite")
+    .ddbs_assert_logic(quiet, "quiet")
 
   
     # 1. Manage connection to DB
 
     ## 1.1. Pre-extract attributes (CRS and geometry column name)
-    ## this step should be before normalize_spatial_input()
+    ## this step should be before .ddbs_normalize_input()
     crs_x    <- ddbs_crs(x, conn)
     sf_col_x <- attr(x, "sf_column")
 
     ## 1.2. Normalize inputs: coerce tbl_duckdb_connection to duckspatial_df, 
     ## validate character table names
-    x <- normalize_spatial_input(x, conn)
+    x <- .ddbs_normalize_input(x, conn)
 
     ## 1.3. Get mode - If it's NULL, it will use the duckspatial.mode option
-    mode <- get_mode(mode, name)
+    mode <- .ddbs_get_mode(mode, name)
 
 
     # 2. Manage connection to DB
 
     ## 2.1. Resolve connections and handle imports
-    resolve_conn <- resolve_spatial_connections(x, y = NULL, conn = conn, quiet = quiet)
+    resolve_conn <- .ddbs_resolve_conn(x, y = NULL, conn = conn, quiet = quiet)
     target_conn  <- resolve_conn$conn
     x            <- resolve_conn$x
     ## register cleanup of the connection
     on.exit(resolve_conn$cleanup(), add = TRUE)
 
     ## 2.2. Get query list of table names
-    x_list <- get_query_list(x, target_conn)
+    x_list <- .ddbs_get_query_list(x, target_conn)
     on.exit(x_list$cleanup(), add = TRUE)
 
 
     # 3. Prepare parameters for the query
 
     ## 3.1. Get names of geometry columns (use saved sf_col_x from before transformation)
-    x_geom <- sf_col_x %||% get_geom_name(target_conn, x_list$query_name)
-    assert_geometry_column(x_geom, x_list)
+    x_geom <- sf_col_x %||% .ddbs_get_geom_name(target_conn, x_list$query_name)
+    .ddbs_assert_geometry_column(x_geom, x_list)
 
     ## 3.2. Build flip expression using ST_Affine
     if (by_feature) {
@@ -518,18 +518,18 @@ ddbs_flip <- function(
             # Flip left-right around each feature's centroid X
             flip_expr <- glue::glue(
                 "ST_Affine(
-                    ST_Translate({sql_ident(x_geom)}, -ST_X(ST_Centroid({sql_ident(x_geom)})), 0),
+                    ST_Translate({.ddbs_sql_ident(x_geom)}, -ST_X(ST_Centroid({.ddbs_sql_ident(x_geom)})), 0),
                     -1, 0, 0, 1,
-                    ST_X(ST_Centroid({sql_ident(x_geom)})), 0
+                    ST_X(ST_Centroid({.ddbs_sql_ident(x_geom)})), 0
                 )"
             )
         } else {
             # Flip top-bottom around each feature's centroid Y
             flip_expr <- glue::glue(
                 "ST_Affine(
-                    ST_Translate({sql_ident(x_geom)}, 0, -ST_Y(ST_Centroid({sql_ident(x_geom)}))),
+                    ST_Translate({.ddbs_sql_ident(x_geom)}, 0, -ST_Y(ST_Centroid({.ddbs_sql_ident(x_geom)}))),
                     1, 0, 0, -1,
-                    0, ST_Y(ST_Centroid({sql_ident(x_geom)}))
+                    0, ST_Y(ST_Centroid({.ddbs_sql_ident(x_geom)}))
                 )"
             )
         }
@@ -540,11 +540,11 @@ ddbs_flip <- function(
             # Flip left-right around overall centroid X
             flip_expr <- glue::glue(
                 "ST_Affine(
-                    ST_Translate({sql_ident(x_geom)},
-                        -(SELECT ST_X(ST_Centroid(ST_Union_Agg({sql_ident(x_geom)}))) FROM {x_list$query_name}),
+                    ST_Translate({.ddbs_sql_ident(x_geom)},
+                        -(SELECT ST_X(ST_Centroid(ST_Union_Agg({.ddbs_sql_ident(x_geom)}))) FROM {x_list$query_name}),
                         0),
                     -1, 0, 0, 1,
-                    (SELECT ST_X(ST_Centroid(ST_Union_Agg({sql_ident(x_geom)}))) FROM {x_list$query_name}),
+                    (SELECT ST_X(ST_Centroid(ST_Union_Agg({.ddbs_sql_ident(x_geom)}))) FROM {x_list$query_name}),
                     0
                 )"
             )
@@ -552,12 +552,12 @@ ddbs_flip <- function(
             # Flip top-bottom around overall centroid Y
             flip_expr <- glue::glue(
                 "ST_Affine(
-                    ST_Translate({sql_ident(x_geom)},
+                    ST_Translate({.ddbs_sql_ident(x_geom)},
                         0,
-                        -(SELECT ST_Y(ST_Centroid(ST_Union_Agg({sql_ident(x_geom)}))) FROM {x_list$query_name})),
+                        -(SELECT ST_Y(ST_Centroid(ST_Union_Agg({.ddbs_sql_ident(x_geom)}))) FROM {x_list$query_name})),
                     1, 0, 0, -1,
                     0,
-                    (SELECT ST_Y(ST_Centroid(ST_Union_Agg({sql_ident(x_geom)}))) FROM {x_list$query_name})
+                    (SELECT ST_Y(ST_Centroid(ST_Union_Agg({.ddbs_sql_ident(x_geom)}))) FROM {x_list$query_name})
                 )"
             )
         }
@@ -566,7 +566,7 @@ ddbs_flip <- function(
     ## 3.3. Build base query
     base.query <- glue::glue("
       SELECT *
-      REPLACE ({build_geom_query(flip_expr, name, crs_x, mode)} AS {sql_ident(x_geom)})
+      REPLACE ({.ddbs_sql_geom(flip_expr, name, crs_x, mode)} AS {.ddbs_sql_ident(x_geom)})
       FROM {x_list$query_name};
     ")
   
@@ -575,10 +575,10 @@ ddbs_flip <- function(
     if (!is.null(name)) {
 
         ## convenient names of table and/or schema.table
-        name_list <- get_query_name(name)
+        name_list <- .ddbs_get_query_name(name)
 
         ## handle overwrite
-        overwrite_table(name_list$query_name, target_conn, quiet, overwrite)
+        .ddbs_overwrite_table(name_list$query_name, target_conn, quiet, overwrite)
 
         ## create query 
         tmp.query <- glue::glue("
@@ -587,13 +587,13 @@ ddbs_flip <- function(
         ")
         ## execute flip query
         DBI::dbExecute(target_conn, tmp.query)
-        feedback_query(quiet)
+        .ddbs_feedback(quiet)
         return(invisible(TRUE))
     }
 
 
     # 5. Apply geospatial operation
-    result <- ddbs_handle_query(
+    result <- .ddbs_handle_query(
         query      = base.query,
         conn       = target_conn,
         mode       = mode,
@@ -671,52 +671,52 @@ ddbs_scale <- function(
     quiet = FALSE) {
 
     ## 0. Handle errors
-    assert_xy(x, "x")
-    assert_numeric(x_scale, "x_scale")
-    assert_numeric(y_scale, "y_scale")
-    assert_logic(by_feature, "by_feature")
-    assert_conn_x_name(conn, x, name)
-    assert_conn_character(conn, x)
-    assert_name(name)
-    assert_mode(mode)
-    assert_logic(overwrite, "overwrite")
-    assert_logic(quiet, "quiet")
+    .ddbs_assert_xy(x, "x")
+    .ddbs_assert_numeric(x_scale, "x_scale")
+    .ddbs_assert_numeric(y_scale, "y_scale")
+    .ddbs_assert_logic(by_feature, "by_feature")
+    .ddbs_assert_conn_x_name(conn, x, name)
+    .ddbs_assert_conn_character(conn, x)
+    .ddbs_assert_name(name)
+    .ddbs_assert_mode(mode)
+    .ddbs_assert_logic(overwrite, "overwrite")
+    .ddbs_assert_logic(quiet, "quiet")
 
   
     # 1. Manage connection to DB
   
     ## 1.1. Pre-extract attributes (CRS and geometry column name)
-    ## this step should be before normalize_spatial_input()
+    ## this step should be before .ddbs_normalize_input()
     crs_x    <- ddbs_crs(x, conn)
     sf_col_x <- attr(x, "sf_column")
 
     ## 1.2. Normalize inputs: coerce tbl_duckdb_connection to duckspatial_df, 
     ## validate character table names
-    x <- normalize_spatial_input(x, conn)
+    x <- .ddbs_normalize_input(x, conn)
 
     ## 1.3. Get mode - If it's NULL, it will use the duckspatial.mode option
-    mode <- get_mode(mode, name)
+    mode <- .ddbs_get_mode(mode, name)
 
 
     # 2. Manage connection to DB
 
     ## 2.1. Resolve connections and handle imports
-    resolve_conn <- resolve_spatial_connections(x, y = NULL, conn = conn, quiet = quiet)
+    resolve_conn <- .ddbs_resolve_conn(x, y = NULL, conn = conn, quiet = quiet)
     target_conn  <- resolve_conn$conn
     x            <- resolve_conn$x
     ## register cleanup of the connection
     on.exit(resolve_conn$cleanup(), add = TRUE)
 
     ## 2.2. Get query list of table names
-    x_list <- get_query_list(x, target_conn)
+    x_list <- .ddbs_get_query_list(x, target_conn)
     on.exit(x_list$cleanup(), add = TRUE)
 
 
     # 3. Prepare parameters for the query
 
     ## 3.1. Get names of geometry columns (use saved sf_col_x from before transformation)
-    x_geom <- sf_col_x %||% get_geom_name(target_conn, x_list$query_name)
-    assert_geometry_column(x_geom, x_list)
+    x_geom <- sf_col_x %||% .ddbs_get_geom_name(target_conn, x_list$query_name)
+    .ddbs_assert_geometry_column(x_geom, x_list)
 
     ## 3.2. Build scale expression using ST_Scale
     if (by_feature) {
@@ -725,10 +725,10 @@ ddbs_scale <- function(
         scale_expr <- glue::glue(
             "ST_Translate(
                 ST_Scale(
-                    ST_Translate({sql_ident(x_geom)}, -ST_X(ST_Centroid({sql_ident(x_geom)})), -ST_Y(ST_Centroid({sql_ident(x_geom)}))),
+                    ST_Translate({.ddbs_sql_ident(x_geom)}, -ST_X(ST_Centroid({.ddbs_sql_ident(x_geom)})), -ST_Y(ST_Centroid({.ddbs_sql_ident(x_geom)}))),
                     {x_scale}, {y_scale}
                 ),
-                ST_X(ST_Centroid({sql_ident(x_geom)})), ST_Y(ST_Centroid({sql_ident(x_geom)}))
+                ST_X(ST_Centroid({.ddbs_sql_ident(x_geom)})), ST_Y(ST_Centroid({.ddbs_sql_ident(x_geom)}))
             )"
         )
     } else {
@@ -736,13 +736,13 @@ ddbs_scale <- function(
         scale_expr <- glue::glue(
             "ST_Translate(
                 ST_Scale(
-                    ST_Translate({sql_ident(x_geom)},
-                        -(SELECT ST_X(ST_Centroid(ST_Union_Agg({sql_ident(x_geom)}))) FROM {x_list$query_name}),
-                        -(SELECT ST_Y(ST_Centroid(ST_Union_Agg({sql_ident(x_geom)}))) FROM {x_list$query_name})),
+                    ST_Translate({.ddbs_sql_ident(x_geom)},
+                        -(SELECT ST_X(ST_Centroid(ST_Union_Agg({.ddbs_sql_ident(x_geom)}))) FROM {x_list$query_name}),
+                        -(SELECT ST_Y(ST_Centroid(ST_Union_Agg({.ddbs_sql_ident(x_geom)}))) FROM {x_list$query_name})),
                     {x_scale}, {y_scale}
                 ),
-                (SELECT ST_X(ST_Centroid(ST_Union_Agg({sql_ident(x_geom)}))) FROM {x_list$query_name}),
-                (SELECT ST_Y(ST_Centroid(ST_Union_Agg({sql_ident(x_geom)}))) FROM {x_list$query_name})
+                (SELECT ST_X(ST_Centroid(ST_Union_Agg({.ddbs_sql_ident(x_geom)}))) FROM {x_list$query_name}),
+                (SELECT ST_Y(ST_Centroid(ST_Union_Agg({.ddbs_sql_ident(x_geom)}))) FROM {x_list$query_name})
             )"
         )
     }
@@ -750,7 +750,7 @@ ddbs_scale <- function(
     ## 3.3. Build base query
     base.query <- glue::glue("
       SELECT *
-      REPLACE ({build_geom_query(scale_expr, name, crs_x, mode)} AS {sql_ident(x_geom)})
+      REPLACE ({.ddbs_sql_geom(scale_expr, name, crs_x, mode)} AS {.ddbs_sql_ident(x_geom)})
       FROM {x_list$query_name};
     ")
 
@@ -759,10 +759,10 @@ ddbs_scale <- function(
     if (!is.null(name)) {
 
         ## convenient names of table and/or schema.table
-        name_list <- get_query_name(name)
+        name_list <- .ddbs_get_query_name(name)
 
         ## handle overwrite
-        overwrite_table(name_list$query_name, target_conn, quiet, overwrite)
+        .ddbs_overwrite_table(name_list$query_name, target_conn, quiet, overwrite)
 
         ## create query 
         tmp.query <- glue::glue("
@@ -771,12 +771,12 @@ ddbs_scale <- function(
         ")
         ## execute scale query
         DBI::dbExecute(target_conn, tmp.query)
-        feedback_query(quiet)
+        .ddbs_feedback(quiet)
         return(invisible(TRUE))
     }
 
     # 5. Apply geospatial operation
-    result <- ddbs_handle_query(
+    result <- .ddbs_handle_query(
         query      = base.query,
         conn       = target_conn,
         mode       = mode,
@@ -856,52 +856,52 @@ ddbs_shear <- function(
     quiet = FALSE) {
 
     # 0. Handle errors
-    assert_xy(x, "x")
-    assert_numeric(x_shear, "x_shear")
-    assert_numeric(y_shear, "y_shear")
-    assert_logic(by_feature, "by_feature")
-    assert_conn_x_name(conn, x, name)
-    assert_conn_character(conn, x)
-    assert_name(name)
-    assert_mode(mode)
-    assert_logic(overwrite, "overwrite")
-    assert_logic(quiet, "quiet")
+    .ddbs_assert_xy(x, "x")
+    .ddbs_assert_numeric(x_shear, "x_shear")
+    .ddbs_assert_numeric(y_shear, "y_shear")
+    .ddbs_assert_logic(by_feature, "by_feature")
+    .ddbs_assert_conn_x_name(conn, x, name)
+    .ddbs_assert_conn_character(conn, x)
+    .ddbs_assert_name(name)
+    .ddbs_assert_mode(mode)
+    .ddbs_assert_logic(overwrite, "overwrite")
+    .ddbs_assert_logic(quiet, "quiet")
 
   
     # 1. Manage connection to DB
 
     ## 1.1. Pre-extract attributes (CRS and geometry column name)
-    ## this step should be before normalize_spatial_input()
+    ## this step should be before .ddbs_normalize_input()
     crs_x    <- ddbs_crs(x, conn)
     sf_col_x <- attr(x, "sf_column")
 
     ## 1.2. Normalize inputs: coerce tbl_duckdb_connection to duckspatial_df, 
     ## validate character table names
-    x <- normalize_spatial_input(x, conn)
+    x <- .ddbs_normalize_input(x, conn)
 
     ## 1.3. Get mode - If it's NULL, it will use the duckspatial.mode option
-    mode <- get_mode(mode, name)
+    mode <- .ddbs_get_mode(mode, name)
 
 
     # 2. Manage connection to DB
 
     ## 2.1. Resolve connections and handle imports
-    resolve_conn <- resolve_spatial_connections(x, y = NULL, conn = conn, quiet = quiet)
+    resolve_conn <- .ddbs_resolve_conn(x, y = NULL, conn = conn, quiet = quiet)
     target_conn  <- resolve_conn$conn
     x            <- resolve_conn$x
     ## register cleanup of the connection
     on.exit(resolve_conn$cleanup(), add = TRUE)
 
     ## 2.2. Get query list of table names
-    x_list <- get_query_list(x, target_conn)
+    x_list <- .ddbs_get_query_list(x, target_conn)
     on.exit(x_list$cleanup(), add = TRUE)
 
 
     # 3. Prepare parameters for the query
 
     ## 3.1. Get names of geometry columns (use saved sf_col_x from before transformation)
-    x_geom <- sf_col_x %||% get_geom_name(target_conn, x_list$query_name)
-    assert_geometry_column(x_geom, x_list)
+    x_geom <- sf_col_x %||% .ddbs_get_geom_name(target_conn, x_list$query_name)
+    .ddbs_assert_geometry_column(x_geom, x_list)
 
     ## 3.2. Build shear expression using ST_Affine
     # Shear matrix: a=1, b=x_shear, d=y_shear, e=1
@@ -909,21 +909,21 @@ ddbs_shear <- function(
         # Shear each feature around its own centroid
         shear_expr <- glue::glue(
             "ST_Affine(
-                ST_Translate({sql_ident(x_geom)}, -ST_X(ST_Centroid({sql_ident(x_geom)})), -ST_Y(ST_Centroid({sql_ident(x_geom)}))),
+                ST_Translate({.ddbs_sql_ident(x_geom)}, -ST_X(ST_Centroid({.ddbs_sql_ident(x_geom)})), -ST_Y(ST_Centroid({.ddbs_sql_ident(x_geom)}))),
                 1, {x_shear}, {y_shear}, 1,
-                ST_X(ST_Centroid({sql_ident(x_geom)})), ST_Y(ST_Centroid({sql_ident(x_geom)}))
+                ST_X(ST_Centroid({.ddbs_sql_ident(x_geom)})), ST_Y(ST_Centroid({.ddbs_sql_ident(x_geom)}))
             )"
         )
     } else {
         # Shear all features together around the dataset's overall centroid
         shear_expr <- glue::glue(
             "ST_Affine(
-                ST_Translate({sql_ident(x_geom)},
-                    -(SELECT ST_X(ST_Centroid(ST_Union_Agg({sql_ident(x_geom)}))) FROM {x_list$query_name}),
-                    -(SELECT ST_Y(ST_Centroid(ST_Union_Agg({sql_ident(x_geom)}))) FROM {x_list$query_name})),
+                ST_Translate({.ddbs_sql_ident(x_geom)},
+                    -(SELECT ST_X(ST_Centroid(ST_Union_Agg({.ddbs_sql_ident(x_geom)}))) FROM {x_list$query_name}),
+                    -(SELECT ST_Y(ST_Centroid(ST_Union_Agg({.ddbs_sql_ident(x_geom)}))) FROM {x_list$query_name})),
                 1, {x_shear}, {y_shear}, 1,
-                (SELECT ST_X(ST_Centroid(ST_Union_Agg({sql_ident(x_geom)}))) FROM {x_list$query_name}),
-                (SELECT ST_Y(ST_Centroid(ST_Union_Agg({sql_ident(x_geom)}))) FROM {x_list$query_name})
+                (SELECT ST_X(ST_Centroid(ST_Union_Agg({.ddbs_sql_ident(x_geom)}))) FROM {x_list$query_name}),
+                (SELECT ST_Y(ST_Centroid(ST_Union_Agg({.ddbs_sql_ident(x_geom)}))) FROM {x_list$query_name})
             )"
         )
     }
@@ -931,7 +931,7 @@ ddbs_shear <- function(
     ## 3.3. Build base query
     base.query <- glue::glue("
       SELECT *
-      REPLACE ({build_geom_query(shear_expr, name, crs_x, mode)} AS {sql_ident(x_geom)})
+      REPLACE ({.ddbs_sql_geom(shear_expr, name, crs_x, mode)} AS {.ddbs_sql_ident(x_geom)})
       FROM {x_list$query_name};
     ")
 
@@ -940,10 +940,10 @@ ddbs_shear <- function(
     if (!is.null(name)) {
 
         ## convenient names of table and/or schema.table
-        name_list <- get_query_name(name)
+        name_list <- .ddbs_get_query_name(name)
 
         ## handle overwrite
-        overwrite_table(name_list$query_name, target_conn, quiet, overwrite)
+        .ddbs_overwrite_table(name_list$query_name, target_conn, quiet, overwrite)
 
         ## create query 
         tmp.query <- glue::glue("
@@ -952,13 +952,13 @@ ddbs_shear <- function(
         ")
         ## execute shear query
         DBI::dbExecute(target_conn, tmp.query)
-        feedback_query(quiet)
+        .ddbs_feedback(quiet)
         return(invisible(TRUE))
     }
 
     
     # 5. Apply geospatial operation
-    result <- ddbs_handle_query(
+    result <- .ddbs_handle_query(
         query      = base.query,
         conn       = target_conn,
         mode       = mode,

@@ -103,8 +103,8 @@ ddbs_cluster_dbscan <- function(
   quiet = FALSE
 ) {
 
-  assert_positive_numeric(eps, "eps")
-  assert_integer_scalar(min_points, "min_points")
+  .ddbs_assert_positive_numeric(eps, "eps")
+  .ddbs_assert_integer_scalar(min_points, "min_points")
   if (min_points < 1) cli::cli_abort("{.arg min_points} must be >= 1.")
 
   template_cluster(
@@ -140,7 +140,7 @@ ddbs_cluster_kmeans <- function(
   quiet = FALSE
 ) {
 
-  assert_integer_scalar(k, "k")
+  .ddbs_assert_integer_scalar(k, "k")
   if (k < 1) cli::cli_abort("{.arg k} must be >= 1.")
 
   template_cluster(

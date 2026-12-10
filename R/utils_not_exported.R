@@ -1,13 +1,95 @@
 
-## dbConnCheck
-
-#' Check if a supported DuckDB connection
+#' Input helpers for packages extending duckspatial
 #'
-#' @template conn
+#' For developers of packages extending duckspatial. These helpers take the
+#' `x` (and `y`) argument of a `ddbs_*()`-style function and turn it into a
+#' table name that can be used in SQL on a single DuckDB connection. They are
+#' part of the developer API described in `vignette("extending-duckspatial")`
+#' and follow the same deprecation rules as user-facing functions.
 #'
+#' The usual sequence inside a function is:
+#'
+#' 1. `.ddbs_normalize_input()`: coerces a `tbl_duckdb_connection` to
+#'    `duckspatial_df` and checks that a table name exists in `conn`. `sf` and
+#'    `duckspatial_df` inputs are returned unchanged.
+#' 2. `.ddbs_resolve_conn()`: picks the target connection (explicit `conn`,
+#'    then the connection of `x`, of `y`, and finally [ddbs_default_conn()])
+#'    and imports `x`/`y` into it when they live in another connection.
+#' 3. `.ddbs_get_query_list()`: registers `x` in the target connection
+#'    (writing `sf` objects, rendering modified lazy tables to a temporary
+#'    view, etc.) and returns its names. Use `sql_name` (quoted) in SQL and
+#'    `query_name` (unquoted) as the `x` of other helpers.
+#' 4. `.ddbs_get_geom_name()`: finds the geometry column (or the other
+#'    columns) of that table.
+#'
+#' **Cleanup**: `.ddbs_resolve_conn()` and `.ddbs_get_query_list()` may create
+#' temporary views. Both return a `cleanup` function that you must register
+#' in your own function, right after the call:
+#' `on.exit(res$cleanup(), add = TRUE)`. Don't call it before your query has
+#' run.
+#'
+#' Other helpers:
+#'
+#' * `.ddbs_get_mode()`: resolves the output mode. Returns `"duckspatial"`
+#'   when `name` is given (a table is written), otherwise `mode` or the
+#'   `duckspatial.mode` option (see [ddbs_options()]).
+#' * `.ddbs_get_query_name()`: splits a table name (`"table"`,
+#'   `"schema.table"` or `c(schema, table)`) into its parts.
+#' * `.ddbs_conn_check()`: `TRUE` (invisibly) for a DuckDB connection, `FALSE`
+#'   for `NULL`, and an error otherwise.
+#' * `.ddbs_crs_equal()`: whether two CRSs are equal (`FALSE` if any is
+#'   `NULL`), comparing them with [sf::st_crs()].
+#' * `.ddbs_check_extension()`: loads a DuckDB extension if it is installed
+#'   and not yet loaded. Returns `FALSE` when it is not installed.
+#'
+#' @param x Spatial input: `sf`, `duckspatial_df`, `tbl_duckdb_connection`,
+#'   `tbl_lazy`, `data.frame` or a table name. For `.ddbs_get_geom_name()`,
+#'   a table name (e.g. `query_name` from `.ddbs_get_query_list()`).
+#' @param y Second spatial input, or `NULL`.
+#' @param conn A DuckDB connection. For `.ddbs_normalize_input()`, required
+#'   when `x` is a table name. For `.ddbs_resolve_conn()`, the target
+#'   connection, or `NULL` to resolve it from the inputs.
+#' @param geom_col Name of the geometry column, used when coercing a
+#'   `tbl_duckdb_connection`. `NULL` detects it.
+#' @param conn_x,conn_y Source connections of `x` and `y`. `NULL` resolves
+#'   them from the inputs.
+#' @param rest Logical. If `TRUE`, return the non-geometry columns instead.
+#' @param collapse Logical. If `TRUE`, return the columns as a single quoted,
+#'   comma-separated string with a trailing comma, ready for
+#'   `SELECT {cols} geometry`.
+#' @param table_id Table alias to prefix the columns with when
+#'   `collapse = TRUE` (e.g. `"v1"`).
+#' @param mode Output mode: `"duckspatial"`, `"sf"` or `NULL`.
+#' @param name Table name to write the output to, or `NULL`.
+#' @param crs1,crs2 CRS objects (or anything accepted by [sf::st_crs()]).
+#' @param extension Character. Name of the DuckDB extension.
+#' @template quiet
+#'
+#' @returns
+#' * `.ddbs_normalize_input()`: the normalized input.
+#' * `.ddbs_resolve_conn()`: a list with `conn` (target connection), `x` and
+#'   `y` (possibly replaced by the name of an imported view) and `cleanup`.
+#' * `.ddbs_get_query_list()`, `.ddbs_get_query_name()`: a list with
+#'   `sql_name` (quoted, schema-qualified name: use this in SQL),
+#'   `query_name` (unquoted name, e.g. for `.ddbs_get_geom_name()`),
+#'   `table_name`, `schema_name` and, for `.ddbs_get_query_list()`,
+#'   `cleanup` (and `owned`, for internal use).
+#' * `.ddbs_get_geom_name()`: a character vector of column names, or a single
+#'   string when `collapse = TRUE`.
+#' * `.ddbs_get_mode()`: `"duckspatial"` or `"sf"`.
+#' * `.ddbs_conn_check()`, `.ddbs_crs_equal()`, `.ddbs_check_extension()`:
+#'   a logical value.
+#'
+#' @seealso [duckspatial-dev-output] to build and return the result,
+#'   [duckspatial-dev-assert] to validate arguments.
+#' @name duckspatial-dev-input
 #' @keywords internal
-#' @returns TRUE (invisibly) for successful import
-dbConnCheck <- function(conn) {  # nocov start
+NULL
+
+
+#' @rdname duckspatial-dev-input
+#' @export
+.ddbs_conn_check <- function(conn) {  # nocov start
     if (inherits(conn, "duckdb_connection")) {
         return(invisible(TRUE))
 
@@ -18,23 +100,14 @@ dbConnCheck <- function(conn) {  # nocov start
     }
 }  # nocov end
 
-#' Normalize spatial input for processing
-#'
-#' Standardizes all input types before spatial operations:
-#' - sf objects: passed through unchanged
-#' - duckspatial_df: passed through unchanged
-#' - tbl_duckdb_connection: coerced to duckspatial_df (with CRS/source_table attributes)
-#' - character: verified to exist in connection
-#'
-#' This normalization enables downstream functions to work with a consistent set of types
-#' (sf, duckspatial_df, or character) rather than handling all possible input variations.
-#'
-#' @param x Spatial input (sf, duckspatial_df, tbl_duckdb_connection, or character)
-#' @param conn DuckDB connection (required for character table names)
-#' @return Normalized input ready for get_query_list()
-#' @keywords internal
-#' @noRd
-normalize_spatial_input <- function(x, conn = NULL, geom_col = NULL) {
+## Standardizes all input types before spatial operations, so downstream
+## code only handles sf, duckspatial_df or character:
+## - sf objects / duckspatial_df: passed through unchanged
+## - tbl_duckdb_connection: coerced to duckspatial_df (with CRS/source_table attributes)
+## - character: verified to exist in connection
+#' @rdname duckspatial-dev-input
+#' @export
+.ddbs_normalize_input <- function(x, conn = NULL, geom_col = NULL) {
   # 1. sf: pass through
   if (inherits(x, "sf")) return(x)
   
@@ -67,7 +140,7 @@ normalize_spatial_input <- function(x, conn = NULL, geom_col = NULL) {
 table_exists <- function(conn, name, schema = NULL) {
   ## split a schema-qualified name ("schema.table" or c(schema, table))
   if (is.null(schema)) {
-    name_list <- get_query_name(name)
+    name_list <- .ddbs_get_query_name(name)
     name      <- name_list$table_name
     schema    <- name_list$schema_name
   }
@@ -108,15 +181,9 @@ get_conn_from_input <- function(x) {  # nocov start
   NULL
 }  # nocov end
 
-#' Compare two CRS objects for equality
-#'
-#' Properly compares CRS objects, handling different representations of the same CRS.
-#'
-#' @param crs1 First CRS object
-#' @param crs2 Second CRS object
-#' @return Logical indicating if CRS are equal
-#' @keywords internal
-crs_equal <- function(crs1, crs2) {  # nocov start
+#' @rdname duckspatial-dev-input
+#' @export
+.ddbs_crs_equal <- function(crs1, crs2) {  # nocov start
   if (is.null(crs1) || is.null(crs2)) return(FALSE)
   isTRUE(sf::st_crs(crs1) == sf::st_crs(crs2))
 }  # nocov end
@@ -256,7 +323,7 @@ import_view_to_connection <- function(target_conn, source_conn, source_object, t
       source_table_clean <- gsub('^"|"$', "", as.character(source_table))
       
       tryCatch({
-        DBI::dbExecute(target_conn, glue::glue("ATTACH {ddbs_quote_sql_string(NULL, source_dbdir)} AS {attach_alias} (READ_ONLY)"))
+        DBI::dbExecute(target_conn, glue::glue("ATTACH {.ddbs_sql_string(NULL, source_dbdir)} AS {attach_alias} (READ_ONLY)"))
         
         view_query <- glue::glue("
           CREATE OR REPLACE TEMPORARY VIEW {target_name} AS
@@ -333,18 +400,12 @@ import_view_to_connection <- function(target_conn, source_conn, source_object, t
 
 
 
-#' Get column names in a DuckDB database
-#'
-#' @template conn
-#' @param x name of the table
-#' @param rest whether to return geometry column name, of the rest of the columns
-#'
-#' @keywords internal
-#' @returns name of the geometry column of a table
-get_geom_name <- function(conn, x, rest = FALSE, collapse = FALSE, table_id = NULL) {  # nocov start
+#' @rdname duckspatial-dev-input
+#' @export
+.ddbs_get_geom_name <- function(conn, x, rest = FALSE, collapse = FALSE, table_id = NULL) {  # nocov start
 
     # check if the table exists (via DESCRIBE which works for temp views too)
-    info_tbl <- try(DBI::dbGetQuery(conn, glue::glue("DESCRIBE {sql_table(x)};")), silent = TRUE)
+    info_tbl <- try(DBI::dbGetQuery(conn, glue::glue("DESCRIBE {.ddbs_sql_table(x)};")), silent = TRUE)
     
     if (inherits(info_tbl, "try-error")) {
         cli::cli_abort("The table <{x}> does not exist.")
@@ -386,14 +447,10 @@ assert_dwithin_points <- function(conn, x_query, y_query) { # nocov start
 
 
 
-#' Get names for the query
-#'
-#' @param name table name
-#'
-#' @keywords internal
-#' @returns list with fixed names
-get_query_name <- function(name) {  # nocov start
-    ## split an unquoted "schema.table" string, as `sql_table()` does
+#' @rdname duckspatial-dev-input
+#' @export
+.ddbs_get_query_name <- function(name) {  # nocov start
+    ## split an unquoted "schema.table" string, as `.ddbs_sql_table()` does
     if (is.character(name) && length(name) == 1 && !startsWith(name, '"')) {
         parts <- strsplit(name, ".", fixed = TRUE)[[1]]
         if (length(parts) == 2) name <- parts
@@ -411,38 +468,32 @@ get_query_name <- function(name) {  # nocov start
         table_name = table_name,
         schema_name = schema_name,
         query_name = query_name,
-        sql_name = sql_table(name)
+        sql_name = .ddbs_sql_table(name)
     )
 } # nocov end
 
 
 
-#' Get names for the query
-#'
-#' @param x sf, duckspatial_df, tbl_lazy, or character
-#' @template conn_null
-#'
-#' @keywords internal
-#' @noRd
-#' @returns list with fixed names
 # IMPORTANT: This function returns a cleanup function instead of using on.exit() internally.
 # 
 # Why? R's on.exit() runs when the function containing it exits, NOT when the caller exits.
-# If we used on.exit() here, the temporary views would be dropped as soon as get_query_list()
+# If we used on.exit() here, the temporary views would be dropped as soon as .ddbs_get_query_list()
 # returns, BEFORE the caller can execute their SQL query that references the view.
 #
 # The caller MUST register the cleanup function with on.exit() in their own scope:
-#   result <- get_query_list(x, conn)
+#   result <- .ddbs_get_query_list(x, conn)
 #   on.exit(result$cleanup(), add = TRUE)
 #   # ... use result$query_name ...
 #   # ... use result$query_name ...
-get_query_list <- function(x, conn) {
+#' @rdname duckspatial-dev-input
+#' @export
+.ddbs_get_query_list <- function(x, conn) {
 
   if (inherits(x, "sf")) {
-    temp_view_name <- ddbs_temp_view_name()
+    temp_view_name <- .ddbs_temp_view_name()
     duckspatial::ddbs_write_table(conn = conn, data = x, name = temp_view_name,
                                     quiet = TRUE, temp_view = TRUE)
-    x_list <- get_query_name(temp_view_name)
+    x_list <- .ddbs_get_query_name(temp_view_name)
     x_list$cleanup <- function() {
       tryCatch(DBI::dbExecute(conn, glue::glue("DROP VIEW IF EXISTS {temp_view_name};")), error = function(e) NULL)
       tryCatch(duckdb::duckdb_unregister_arrow(conn, paste0("__raw_", temp_view_name)), error = function(e) NULL)
@@ -457,19 +508,19 @@ get_query_list <- function(x, conn) {
       if (!is.null(remote_name_result) &&
           !inherits(remote_name_result, "sql") &&
           as.character(remote_name_result) == source_table) {
-        result <- get_query_name(source_table)
+        result <- .ddbs_get_query_name(source_table)
         result$cleanup <- function() NULL
         result$owned <- TRUE
         return(result)
       }
     }
     ## Modified by dplyr verbs: render to a new temp view
-    temp_view_name <- ddbs_temp_view_name()
+    temp_view_name <- .ddbs_temp_view_name()
     query_sql <- dbplyr::sql_render(x, con = conn)
     DBI::dbExecute(conn, glue::glue(
       "CREATE OR REPLACE TEMPORARY VIEW {temp_view_name} AS {query_sql}"
     ))
-    x_list <- get_query_name(temp_view_name)
+    x_list <- .ddbs_get_query_name(temp_view_name)
     x_list$cleanup <- function() {
       tryCatch(DBI::dbExecute(conn, glue::glue("DROP VIEW IF EXISTS {temp_view_name};")), error = function(e) NULL)
     }
@@ -478,12 +529,12 @@ get_query_list <- function(x, conn) {
     return(x_list)
 
   } else if (inherits(x, "tbl_lazy")) {
-    temp_view_name <- ddbs_temp_view_name()
+    temp_view_name <- .ddbs_temp_view_name()
     query_sql <- dbplyr::sql_render(x)
     DBI::dbExecute(conn, glue::glue(
       "CREATE OR REPLACE TEMPORARY VIEW {temp_view_name} AS {query_sql}"
     ))
-    x_list <- get_query_name(temp_view_name)
+    x_list <- .ddbs_get_query_name(temp_view_name)
     x_list$cleanup <- function() {
       tryCatch(DBI::dbExecute(conn, glue::glue("DROP VIEW IF EXISTS {temp_view_name};")), error = function(e) NULL)
     }
@@ -491,9 +542,9 @@ get_query_list <- function(x, conn) {
     return(x_list)
 
   } else if (inherits(x, "data.frame")) {
-    temp_view_name <- ddbs_temp_view_name()
+    temp_view_name <- .ddbs_temp_view_name()
     duckdb::duckdb_register(conn, temp_view_name, x)
-    x_list <- get_query_name(temp_view_name)
+    x_list <- .ddbs_get_query_name(temp_view_name)
     x_list$cleanup <- function() {
       tryCatch(DBI::dbExecute(conn, glue::glue("DROP VIEW IF EXISTS {temp_view_name};")), error = function(e) NULL)
       tryCatch(duckdb::duckdb_unregister(conn, temp_view_name), error = function(e) NULL)
@@ -504,11 +555,11 @@ get_query_list <- function(x, conn) {
   } else if (is.character(x) && length(x) %in% 1:2) {
     ## Character table name: pre-existing, never modified. Wrap it in a temp
     ## view so downstream SQL can use a plain identifier, whatever the name
-    temp_view_name <- ddbs_temp_view_name()
+    temp_view_name <- .ddbs_temp_view_name()
     DBI::dbExecute(conn, glue::glue(
-      "CREATE OR REPLACE TEMPORARY VIEW {temp_view_name} AS SELECT * FROM {sql_table(x)}"
+      "CREATE OR REPLACE TEMPORARY VIEW {temp_view_name} AS SELECT * FROM {.ddbs_sql_table(x)}"
     ))
-    x_list <- get_query_name(temp_view_name)
+    x_list <- .ddbs_get_query_name(temp_view_name)
     x_list$cleanup <- function() {
       tryCatch(DBI::dbExecute(conn, glue::glue("DROP VIEW IF EXISTS {temp_view_name};")), error = function(e) NULL)
     }
@@ -517,7 +568,7 @@ get_query_list <- function(x, conn) {
 
   } else {
     ## Anything else (e.g. a CRS passed as `y`): names only, nothing to clean up
-    x_list <- get_query_name(x)
+    x_list <- .ddbs_get_query_name(x)
     x_list$cleanup <- function() NULL
     x_list$owned <- TRUE
     return(x_list)
@@ -638,25 +689,18 @@ convert_to_sf_wkb <- function(data, crs, x_geom) { # nocov start
 
 
 
-#' Feedback for overwrite argument
-#'
-#' @param x table name
-#' @template conn
-#' @template quiet
-#' @template overwrite
-#'
-#' @keywords internal
-#' @returns cli message
-overwrite_table <- function(x, conn, quiet, overwrite) { # nocov start
+#' @rdname duckspatial-dev-output
+#' @export
+.ddbs_overwrite_table <- function(x, conn, quiet, overwrite) { # nocov start
   if (overwrite) {
-    name_list <- get_query_name(x)
+    name_list <- .ddbs_get_query_name(x)
     is_view <- DBI::dbGetQuery(conn, glue::glue(
       "SELECT COUNT(*) AS n FROM duckdb_views() WHERE NOT internal ",
       "AND schema_name = {DBI::dbQuoteString(conn, name_list$schema_name)} ",
       "AND view_name = {DBI::dbQuoteString(conn, name_list$table_name)}"
     ))$n > 0
     DBI::dbExecute(conn, glue::glue(
-      "DROP {if (is_view) 'VIEW' else 'TABLE'} IF EXISTS {sql_table(x)};"
+      "DROP {if (is_view) 'VIEW' else 'TABLE'} IF EXISTS {.ddbs_sql_table(x)};"
     ))
     ddbs_debug("Table <{x}> dropped", quiet = quiet)
   }
@@ -666,13 +710,9 @@ overwrite_table <- function(x, conn, quiet, overwrite) { # nocov start
 
 
 
-#' Feedback for query success
-#'
-#' @template quiet
-#'
-#' @keywords internal
-#' @returns cli message
-feedback_query <- function(quiet) { # nocov start
+#' @rdname duckspatial-dev-output
+#' @export
+.ddbs_feedback <- function(quiet) { # nocov start
   ddbs_success("Query successful", quiet = quiet)
 } # nocov end
 
@@ -686,7 +726,7 @@ feedback_query <- function(quiet) { # nocov start
 #' @keywords internal
 #' @returns number of rows in the table
 get_nrow <- function(conn, table) { # nocov start
-  DBI::dbGetQuery(conn, glue::glue("SELECT COUNT(*) as n FROM {sql_table(table)}"))$n
+  DBI::dbGetQuery(conn, glue::glue("SELECT COUNT(*) as n FROM {.ddbs_sql_table(table)}"))$n
 } # nocov end
 
 
@@ -728,13 +768,13 @@ reframe_predicate_data <- function(
 
   ## rename list if id is provided
   if (!is.null(id_x)) {
-    idx_names <- DBI::dbGetQuery(conn, glue::glue("SELECT {sql_ident(id_x)} as id FROM {x_list$query_name}"))$id
+    idx_names <- DBI::dbGetQuery(conn, glue::glue("SELECT {.ddbs_sql_ident(id_x)} as id FROM {x_list$query_name}"))$id
     names(pred_list) <- idx_names
   }
 
   ## rename list if id is provided
   if (!is.null(id_y)) {
-    idy_names <- DBI::dbGetQuery(conn, glue::glue("SELECT {sql_ident(id_y)} as id FROM {y_list$query_name}"))$id
+    idy_names <- DBI::dbGetQuery(conn, glue::glue("SELECT {.ddbs_sql_ident(id_y)} as id FROM {y_list$query_name}"))$id
     pred_list <- lapply(pred_list, function(ind) {
       if (length(ind) == 0) return(ind)
       idy_names[ind]
@@ -787,21 +827,9 @@ crs_to_sql <- function(x) {  # nocov start
 
 
 
-#' Handle output type for duckspatial functions
-#'
-#' Returns a `sf` or a `duckspatial_df` from a query, depending
-#' on the `mode` parameter or global options.
-#'
-#' @param query A query
-#' @param conn DuckDB connection
-#' @template mode
-#' @template crs
-#' @param x_geom Name of the geometry column
-#'
-#' @keywords internal
-#' @noRd
-#' @returns Object of the specified mode type
-ddbs_handle_query <- function(
+#' @rdname duckspatial-dev-output
+#' @export
+.ddbs_handle_query <- function(
   query, 
   conn, 
   mode = NULL, 
@@ -816,7 +844,7 @@ ddbs_handle_query <- function(
   if (crs_is_na && length(x_geom) == 0) {
 
     ## Create the table
-    view_name <- ddbs_temp_table_name()
+    view_name <- .ddbs_temp_table_name()
     DBI::dbExecute(
       conn, 
       glue::glue("CREATE TEMP TABLE {view_name} AS {query};")
@@ -833,7 +861,7 @@ ddbs_handle_query <- function(
   }
   
   # Validate mode type
-  assert_mode(mode)
+  .ddbs_assert_mode(mode)
   
   # Handle based on mode type
   if (mode == "sf") {
@@ -868,7 +896,7 @@ ddbs_handle_query <- function(
   } else {
     # mode == "duckspatial"
     # Create a view name and the query
-    view_name <- ddbs_temp_table_name()
+    view_name <- .ddbs_temp_table_name()
     query <- glue::glue("
       CREATE TEMP TABLE {view_name} AS
       {query};
@@ -909,7 +937,7 @@ get_file_crs <- function(path, conn) {
         SELECT 
           layers[1].geometry_fields[1].crs.auth_name as auth_name,
           layers[1].geometry_fields[1].crs.auth_code as auth_code
-        FROM st_read_meta({ddbs_quote_sql_string(NULL, path)})
+        FROM st_read_meta({.ddbs_sql_string(NULL, path)})
       ")
       meta <- DBI::dbGetQuery(conn, meta_query)
       ## ST_Read_Meta returns 0 rows for files GDAL can't open (e.g. GeoParquet)
@@ -930,23 +958,15 @@ get_file_crs <- function(path, conn) {
 
 
 
-#' Generate unique temporary view name
-#'
-#' Creates a unique name for temporary views to avoid collisions.
-#'
-#' @returns Character string with unique view name
-#' @keywords internal
-ddbs_temp_view_name <- function() { # nocov start
+#' @rdname duckspatial-dev-output
+#' @export
+.ddbs_temp_view_name <- function() { # nocov start
   paste0("temp_view_", gsub("-", "_", uuid::UUIDgenerate()))
 } # nocov end
 
-#' Generate unique temporary table name
-#'
-#' Creates a unique name for temporary tables to avoid collisions.
-#'
-#' @returns Character string with unique table name
-#' @keywords internal
-ddbs_temp_table_name <- function() { # nocov start
+#' @rdname duckspatial-dev-output
+#' @export
+.ddbs_temp_table_name <- function() { # nocov start
   paste0("temp_table_", gsub("-", "_", uuid::UUIDgenerate()))
 } # nocov end
 
@@ -1077,25 +1097,11 @@ ddbs_temp_conn <- function(file = FALSE, read_only = FALSE, cleanup = TRUE,
   conn
 }
 
-#' Resolve connections and handle cross-connection imports
-#'
-#' @param x Input x (sf, duckspatial_df, tbl, character, etc.)
-#' @param y Input y
-#' @param conn Explicit target connection (optional)
-#' @param conn_x Connection for x (optional, resolved if NULL)
-#' @param conn_y Connection for y (optional, resolved if NULL)
-#' @template quiet
-#' 
-#' @return List containing:
-#'   - conn: The target connection to use
-#'   - x: Updated x (may be new view name if imported)
-#'   - y: Updated y (may be new view name if imported)
-#'   - cleanup: A function to call on exit to drop temporary views
-#' @keywords internal
-#' @noRd
-resolve_spatial_connections <- function(
+#' @rdname duckspatial-dev-input
+#' @export
+.ddbs_resolve_conn <- function(
   x, 
-  y, 
+  y = NULL,
   conn = NULL, 
   conn_x = NULL, 
   conn_y = NULL, 
@@ -1216,16 +1222,11 @@ resolve_spatial_connections <- function(
 
 
 
-#' Builds query in geometries
-#' 
-#' @param fun Duckdb spatial function
-#' @template mode
-#'
-#' @keywords internal
-#' @noRd
-build_geom_query <- function(fun, name, crs, mode) { # nocov start
+#' @rdname duckspatial-dev-output
+#' @export
+.ddbs_sql_geom <- function(fun, name, crs, mode) { # nocov start
   ## Get mode
-  if (is.null(name) && mode == "sf") {
+  if (is.null(name) && identical(mode, "sf")) {
     ## If not creating a table, fallback to BLOB
     glue::glue("ST_AsWKB({fun})")
   } else {
@@ -1237,16 +1238,12 @@ build_geom_query <- function(fun, name, crs, mode) { # nocov start
 } # nocov end
 
 
-#' Gets the current mode
-#' 
-#' @param mode duckspatial, sf or NULL
-#'
-#' @keywords internal
-#' @noRd
-get_mode <- function(mode, name) { # nocov start
+#' @rdname duckspatial-dev-input
+#' @export
+.ddbs_get_mode <- function(mode, name) { # nocov start
 
   ## Validate the argument before anything else, so it errors even with name
-  assert_mode(mode)
+  .ddbs_assert_mode(mode)
 
   ## If name is not NULL, the geospatial operations will create a new table,
   ## so we are interested in the duckspatial version (i.e. not add ST_AsWKB())
@@ -1258,7 +1255,7 @@ get_mode <- function(mode, name) { # nocov start
   ## Get the current option
   if (is.null(mode)) {
     mode <- getOption("duckspatial.mode", "duckspatial")
-    assert_mode(mode, ref = "duckspatial.mode option")
+    .ddbs_assert_mode(mode, ref = "duckspatial.mode option")
   }
 
   return(mode)
@@ -1280,7 +1277,7 @@ build_union_sql <- function(
   if (!is.null(y_query)) {
     if (by_feature) {
       list(
-        geom_call = glue::glue("ST_Union(v1.{sql_ident(x_geom)}, v2.{sql_ident(y_geom)})"),
+        geom_call = glue::glue("ST_Union(v1.{.ddbs_sql_ident(x_geom)}, v2.{.ddbs_sql_ident(y_geom)})"),
         geom_alias = x_geom,
         from      = glue::glue(
           "(SELECT ROW_NUMBER() OVER () as rn, * FROM {x_query}) v1
@@ -1293,15 +1290,15 @@ build_union_sql <- function(
         geom_call  = glue::glue("ST_Union_Agg(geom)"),
         geom_alias = x_geom,
         from       = glue::glue(
-          "(SELECT {sql_ident(x_geom)} as geom FROM {x_query}
+          "(SELECT {.ddbs_sql_ident(x_geom)} as geom FROM {x_query}
             UNION ALL
-            SELECT {sql_ident(y_geom)} as geom FROM {y_query}) v1"
+            SELECT {.ddbs_sql_ident(y_geom)} as geom FROM {y_query}) v1"
         )
       )
     }
   } else {
     list(
-      geom_call  = glue::glue("ST_Union_Agg({sql_ident(x_geom)})"),
+      geom_call  = glue::glue("ST_Union_Agg({.ddbs_sql_ident(x_geom)})"),
       geom_alias = x_geom,
       from       = x_query
     )
@@ -1328,7 +1325,7 @@ build_union_query <- function(
   y_query = NULL) { # nocov start
 
   parts     <- build_union_sql(by_feature, x_geom, y_geom, x_query, y_query)
-  geom_expr <- glue::glue("{build_geom_query(parts$geom_call, name, crs, mode)} as {sql_ident(parts$geom_alias)}")
+  geom_expr <- glue::glue("{.ddbs_sql_geom(parts$geom_call, name, crs, mode)} as {.ddbs_sql_ident(parts$geom_alias)}")
 
   if (!is.null(y_query)) {
     row_id  <- if (by_feature) "ROW_NUMBER() OVER () as row_id," else "1 as row_id,"
@@ -1366,9 +1363,9 @@ get_table_crs <- function(conn, geom_name, table_name) { # nocov start
     conn,
     glue::glue("
         SELECT 
-            ST_CRS({sql_ident(geom_name)}) AS crs 
+            ST_CRS({.ddbs_sql_ident(geom_name)}) AS crs 
         FROM 
-            {sql_table(table_name)}
+            {.ddbs_sql_table(table_name)}
         LIMIT 1;")
     )$crs
 
@@ -1390,24 +1387,20 @@ get_geometry_type_duckdb <- function(x, conn = NULL) { # nocov start
 
 
 
-#' Helper to create a table during a geospatial operation
-#' 
-#' @returns TRUE invisibly after creating the table
-#'
-#' @keywords internal
-#' @noRd
-create_duckdb_table <- function(
+#' @rdname duckspatial-dev-output
+#' @export
+.ddbs_create_table <- function(
   conn,
   name,
   query,
-  overwrite,
-  quiet
+  overwrite = FALSE,
+  quiet = FALSE
 ) { # nocov start
   ## Convenient names of table and/or schema.table
-  name_list <- get_query_name(name)
+  name_list <- .ddbs_get_query_name(name)
 
   ## Overwrite handling
-  overwrite_table(name_list$query_name, conn, quiet, overwrite)
+  .ddbs_overwrite_table(name_list$query_name, conn, quiet, overwrite)
 
   ## Create and execute the query
   tmp.query <- glue::glue("
@@ -1415,7 +1408,7 @@ create_duckdb_table <- function(
       {query}
   ")
   DBI::dbExecute(conn, tmp.query)
-  feedback_query(quiet)
+  .ddbs_feedback(quiet)
   return(invisible(TRUE))
 } # nocov end
 
@@ -1425,7 +1418,7 @@ create_duckdb_table <- function(
 #'
 #' Used by functions that return a plain lazy table (e.g. predicates,
 #' distances). When `name` is provided the result is written with
-#' `create_duckdb_table()` and `TRUE` is returned invisibly; otherwise a
+#' `.ddbs_create_table()` and `TRUE` is returned invisibly; otherwise a
 #' temporary table is created and a lazy `tbl` pointing to it is returned.
 #'
 #' @param conn DuckDB connection
@@ -1437,7 +1430,7 @@ create_duckdb_table <- function(
 #' @noRd
 write_or_temp_table <- function(conn, query, name, overwrite, quiet) { # nocov start
   if (!is.null(name)) {
-    return(create_duckdb_table(
+    return(.ddbs_create_table(
       conn      = conn,
       name      = name,
       query     = query,
@@ -1445,7 +1438,7 @@ write_or_temp_table <- function(conn, query, name, overwrite, quiet) { # nocov s
       quiet     = quiet
     ))
   }
-  view_name <- ddbs_temp_table_name()
+  view_name <- .ddbs_temp_table_name()
   DBI::dbExecute(conn, glue::glue("CREATE TEMP TABLE {view_name} AS {query}"))
   dplyr::tbl(conn, view_name)
 } # nocov end
@@ -1487,14 +1480,14 @@ generate_predicate_clause <- function(
           ## When using Spheroid version, only point geometry is allowed
           assert_dwithin_points(conn, x_list$query_name, y_list$query_name)
 
-          # st_predicate <- glue::glue("ST_DWithin_Spheroid(v1.{sql_ident(x_geom)}, v2.{sql_ident(y_geom)}, {distance})")
+          # st_predicate <- glue::glue("ST_DWithin_Spheroid(v1.{.ddbs_sql_ident(x_geom)}, v2.{.ddbs_sql_ident(y_geom)}, {distance})")
           st_predicate <- glue::glue("
               ST_DWithin_Spheroid(
-                  ST_Point(ST_X(v1.{sql_ident(x_geom)}), ST_Y(v1.{sql_ident(x_geom)})), 
-                  ST_Point(ST_X(v2.{sql_ident(y_geom)}), ST_Y(v2.{sql_ident(y_geom)})), 
+                  ST_Point(ST_X(v1.{.ddbs_sql_ident(x_geom)}), ST_Y(v1.{.ddbs_sql_ident(x_geom)})), 
+                  ST_Point(ST_X(v2.{.ddbs_sql_ident(y_geom)}), ST_Y(v2.{.ddbs_sql_ident(y_geom)})), 
                   {distance})
               ")
-          if (!crs_equal(crs_x, 4326)) {
+          if (!.ddbs_crs_equal(crs_x, 4326)) {
               cli::cli_warn(c(
                 "Inputs are in {.val {crs_x$input}}, not {.val EPSG:4326}.",
                 "i" = "Distance calculations may be less accurate.",
@@ -1502,12 +1495,12 @@ generate_predicate_clause <- function(
               ))
           }
       } else {
-          st_predicate <- glue::glue("ST_DWithin(v1.{sql_ident(x_geom)}, v2.{sql_ident(y_geom)}, {distance})")
+          st_predicate <- glue::glue("ST_DWithin(v1.{.ddbs_sql_ident(x_geom)}, v2.{.ddbs_sql_ident(y_geom)}, {distance})")
       }
 
   } else {
       ## In every other case, it's a simple binary predicate with no extra arguments
-      st_predicate <- glue::glue("{predicate}(v1.{sql_ident(x_geom)}, v2.{sql_ident(y_geom)})")
+      st_predicate <- glue::glue("{predicate}(v1.{.ddbs_sql_ident(x_geom)}, v2.{.ddbs_sql_ident(y_geom)})")
   }
 
   return(st_predicate)
@@ -1527,7 +1520,7 @@ validate_xy_crs <- function(
   y_list
 ) { # nocov start
   if (!is.null(crs_x) && !is.null(crs_y)) {
-       if (!crs_equal(crs_x, crs_y)) {
+       if (!.ddbs_crs_equal(crs_x, crs_y)) {
          cli::cli_abort("The Coordinates Reference System of {.arg x} and {.arg y} is different.")
        }
     } else {
@@ -1645,8 +1638,8 @@ check_installed_extension <- function(conn = NULL, extension) {
 
   ## Resolve connection
   conn <- conn %||% ddbs_default_conn()
-  dbConnCheck(conn)
-  assert_character_scalar(extension, "extension")
+  .ddbs_conn_check(conn)
+  .ddbs_assert_character_scalar(extension, "extension")
 
   ## Get connection information
   ext_info <- DBI::dbGetQuery(
@@ -1666,21 +1659,14 @@ check_installed_extension <- function(conn = NULL, extension) {
 
 
 
-#' Ensure a DuckDB extension is loaded
-#'
-#' Checks that an extension is installed (via `check_installed_extension`) and,
-#' if it is not already loaded, loads it. Returns `TRUE` when the extension is
-#' available and loaded, `FALSE` when it is not installed (and therefore cannot
-#' be loaded).
-#'
-#' @keywords internal
-#' @noRd
-check_loaded_extension <- function(conn = NULL, extension) {
+#' @rdname duckspatial-dev-input
+#' @export
+.ddbs_check_extension <- function(conn = NULL, extension) {
 
   ## Resolve connection
   conn <- conn %||% ddbs_default_conn()
-  dbConnCheck(conn)
-  assert_character_scalar(extension, "extension")
+  .ddbs_conn_check(conn)
+  .ddbs_assert_character_scalar(extension, "extension")
 
   ## Must be installed before it can be loaded
   if (isFALSE(check_installed_extension(conn, extension))) {
@@ -1718,26 +1704,91 @@ ddbs_sfc_to_wkb <- function(x) { # nocov start
   wkb
 } # nocov end
 
-#' Quote SQL identifiers (column, table or schema names) for DuckDB
-#'
-#' @param x character vector of identifiers (unquoted)
-#' @keywords internal
-#' @noRd
-sql_ident <- function(x) { # nocov start
+#' @rdname duckspatial-dev-output
+#' @export
+.ddbs_sql_ident <- function(x) { # nocov start
   paste0('"', gsub('"', '""', x, fixed = TRUE), '"')
 } # nocov end
 
-#' Quote a (possibly schema-qualified) table name for SQL
-#'
-#' A dotted name ("schema.table") or a length-2 vector c(schema, table) is
-#' split and each part quoted. Names that are already quoted are returned as is.
-#'
-#' @param x table name
-#' @keywords internal
-#' @noRd
-sql_table <- function(x) { # nocov start
+#' @rdname duckspatial-dev-output
+#' @export
+.ddbs_sql_table <- function(x) { # nocov start
   x <- as.character(x)
   if (length(x) == 1 && startsWith(x, '"')) return(x)
   parts <- if (length(x) == 2) x else strsplit(x, ".", fixed = TRUE)[[1]]
-  paste(sql_ident(parts), collapse = ".")
+  paste(.ddbs_sql_ident(parts), collapse = ".")
 } # nocov end
+
+
+
+#' SQL and output helpers for packages extending duckspatial
+#'
+#' For developers of packages extending duckspatial. These helpers build the
+#' SQL of a spatial operation and return its result the same way `ddbs_*()`
+#' functions do. They are part of the developer API described in
+#' `vignette("extending-duckspatial")` and follow the same deprecation rules
+#' as user-facing functions.
+#'
+#' Building SQL:
+#'
+#' * `.ddbs_sql_ident()`: quotes identifiers (column, table or schema names).
+#' * `.ddbs_sql_table()`: quotes a table name, splitting `"schema.table"` or
+#'   `c(schema, table)`. Quoted names are returned as they are.
+#' * `.ddbs_sql_string()`: quotes a string literal, with
+#'   [DBI::dbQuoteString()] when `conn` is given.
+#' * `.ddbs_sql_geom()`: wraps the geometry expression `fun` for output. For
+#'   `mode = "sf"` without `name` it returns WKB (`ST_AsWKB()`); otherwise it
+#'   casts to `GEOMETRY` carrying `crs`, so the CRS is stored in the column.
+#' * `.ddbs_temp_view_name()`, `.ddbs_temp_table_name()`: unique names for
+#'   temporary views and tables.
+#'
+#' Returning the result:
+#'
+#' * `.ddbs_create_table()`: writes `query` to the table `name`, dropping it
+#'   first if `overwrite = TRUE`. Use it when the user gives `name`.
+#' * `.ddbs_handle_query()`: otherwise, returns `query` as a `duckspatial_df`
+#'   (backed by a temporary table) or as `sf`, depending on `mode`. Without
+#'   `crs` and geometry column (`x_geom = character(0)`) it returns a lazy
+#'   table.
+#' * `.ddbs_overwrite_table()`: drops the table or view `x` if
+#'   `overwrite = TRUE`.
+#' * `.ddbs_feedback()`: prints the "Query successful" message, shown only
+#'   with `ddbs_options(verbosity = "debug")`.
+#'
+#' @param x For `.ddbs_sql_ident()`, a character vector of unquoted
+#'   identifiers. For `.ddbs_sql_table()` and `.ddbs_overwrite_table()`, a
+#'   table name.
+#' @param conn A DuckDB connection. For `.ddbs_sql_string()`, can be `NULL`.
+#' @param fun Character. SQL expression returning a geometry, e.g.
+#'   `"ST_Centroid(geom)"`.
+#' @param name Table name to write the output to, or `NULL`.
+#' @param crs CRS of the output: a `crs` object, anything accepted by
+#'   [sf::st_crs()], or `NULL`.
+#' @param mode Output mode, as returned by [.ddbs_get_mode()].
+#' @param query Character. A `SELECT` query (without `CREATE` or trailing
+#'   `;`).
+#' @param x_geom Name of the geometry column of the output.
+#' @param fun_group Integer. `1` (default) returns a spatial object; `2`
+#'   returns the first column of the result as a vector, for `mode = "sf"`.
+#' @param units Units to give the vector when `fun_group = 2`, or `NULL`.
+#' @template overwrite
+#' @template quiet
+#'
+#' @returns
+#' * `.ddbs_sql_*()`, `.ddbs_temp_*_name()`: a character vector.
+#' * `.ddbs_create_table()`: `TRUE`, invisibly.
+#' * `.ddbs_handle_query()`: a `duckspatial_df`, an `sf` object, a vector or a
+#'   lazy table (see above).
+#' * `.ddbs_overwrite_table()`, `.ddbs_feedback()`: called for their side
+#'   effects.
+#'
+#' @seealso [duckspatial-dev-input] to prepare the inputs,
+#'   [duckspatial-dev-assert] to validate arguments.
+#' @name duckspatial-dev-output
+#' @keywords internal
+#' @examples
+#' duckspatial::.ddbs_sql_ident("my column")
+#' duckspatial::.ddbs_sql_table("main.my_table")
+#' duckspatial::.ddbs_sql_geom("ST_Centroid(geom)", name = NULL,
+#'                             crs = "EPSG:4326", mode = "duckspatial")
+NULL

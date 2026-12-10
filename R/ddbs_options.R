@@ -63,7 +63,7 @@ ddbs_options <- function(output_type = NULL, mode = NULL, duckdb_storage_version
   }
 
   if (!is.null(mode)) {
-    assert_mode(mode)
+    .ddbs_assert_mode(mode)
     options(duckspatial.mode = mode)
   }
 

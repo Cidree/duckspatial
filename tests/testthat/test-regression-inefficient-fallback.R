@@ -23,13 +23,13 @@ test_that("duckspatial_df uses efficient SQL render fallback when source_table i
   # Manually ensure source_table is NULL to force the fallback path logic
   attr(ds, "source_table") <- NULL
   
-  # Call get_query_list (internal function)
+  # Call .ddbs_get_query_list (internal function)
   # We need to access it via triple colon or having it exported (it's not exported)
   # Since we are in the package tests, we can access internal functions if using devtools::test() 
   # but distinct test files run in separate environments. 
   # Usually testthat runs with access to internal functions.
   
-  x_list <- get_query_list(ds, conn)
+  x_list <- .ddbs_get_query_list(ds, conn)
   
   # Verify we got a temp view name
   temp_view_name <- x_list$query_name

@@ -60,7 +60,7 @@ ddbs_write_table <- function(
 ) {
     # 1. Checks
     ## Check if connection is correct
-    dbConnCheck(conn)
+    .ddbs_conn_check(conn)
     input_crs <- ddbs_input_crs_for_write(data, conn)
 
     ## Handle temp_view
@@ -87,7 +87,7 @@ ddbs_write_table <- function(
             if (!is.null(import_result)) {
                 # Successful import - convert temp view to permanent table
                 ## convenient names of table and/or schema.table
-                name_list <- get_query_name(name)
+                name_list <- .ddbs_get_query_name(name)
                 ## get schema.table available in the database
                 tables_df <- ddbs_list_tables(conn)
                 db_tables <- paste0(tables_df$table_schema, ".", tables_df$table_name) |>
@@ -97,7 +97,7 @@ ddbs_write_table <- function(
                     cli::cli_abort("The provided name is already present in the database. Please, use `overwrite = TRUE` or choose a different name.")
                 
                 # Handle overwrite
-                overwrite_table(name_list$query_name, conn, quiet, overwrite)
+                .ddbs_overwrite_table(name_list$query_name, conn, quiet, overwrite)
                 
                 # Create permanent table from the imported view
                 DBI::dbExecute(conn, glue::glue(
@@ -112,7 +112,7 @@ ddbs_write_table <- function(
                 import_result$cleanup()
                 
                 ddbs_success("Table {name_list$query_name} imported via {import_result$method}", quiet = quiet)
-                geom_col <- tryCatch(get_geom_name(conn, name_list$query_name), error = function(e) NULL)
+                geom_col <- tryCatch(.ddbs_get_geom_name(conn, name_list$query_name), error = function(e) NULL)
                 ddbs_write_legacy_crs_comment_if_needed(
                     conn,
                     name_list$query_name,
@@ -125,7 +125,7 @@ ddbs_write_table <- function(
         
         # Same connection: materialize the lazy query in-database (no R round trip)
         if (same_conn) {
-            name_list <- get_query_name(name)
+            name_list <- .ddbs_get_query_name(name)
             tables_df <- ddbs_list_tables(conn)
             db_tables <- paste0(tables_df$table_schema, ".", tables_df$table_name) |>
                 sub(pattern = "^main\\.", replacement = "")
@@ -159,7 +159,7 @@ ddbs_write_table <- function(
     }
 
     ## convenient names of table and/or schema.table
-    name_list <- get_query_name(name)
+    name_list <- .ddbs_get_query_name(name)
     ## get schema.table available in the database
     tables_df <- ddbs_list_tables(conn)
     db_tables <- paste0(tables_df$table_schema, ".", tables_df$table_name) |>
@@ -169,7 +169,7 @@ ddbs_write_table <- function(
         cli::cli_abort("The provided name is already present in the database. Please, use `overwrite = TRUE` or choose a different name.")
 
     # 2. Handle overwrite
-    overwrite_table(name_list$query_name, conn, quiet, overwrite)
+    .ddbs_overwrite_table(name_list$query_name, conn, quiet, overwrite)
 
     ## 3. insert data
     if (inherits(data, "sf")) {
@@ -197,10 +197,10 @@ ddbs_write_table <- function(
         }
 
         ## Register the data frame and create the spatial table in a single pass
-        reg_name <- ddbs_temp_view_name()
+        reg_name <- .ddbs_temp_view_name()
         duckdb::duckdb_register(conn, reg_name, data_df)
         on.exit(try(duckdb::duckdb_unregister(conn, reg_name), silent = TRUE), add = TRUE)
-        q_geom <- sql_ident(geom_name)
+        q_geom <- .ddbs_sql_ident(geom_name)
         DBI::dbExecute(conn, glue::glue(
             "CREATE TABLE {name_list$sql_name} AS ",
             "SELECT * REPLACE (ST_GeomFromWKB({q_geom})::{geom_field} AS {q_geom}) FROM {reg_name}"
@@ -236,14 +236,14 @@ ddbs_write_table <- function(
             # geom_name <- metadata_df$column_name[grepl("STRUCT", metadata_df$column_type)]
             # DBI::dbExecute(conn, glue::glue("
             #     ALTER TABLE {name_list$query_name}
-            #     ALTER COLUMN {sql_ident(geom_name)} SET DATA TYPE GEOMETRY USING ST_GeomFromWKB({sql_ident(geom_name)});
+            #     ALTER COLUMN {.ddbs_sql_ident(geom_name)} SET DATA TYPE GEOMETRY USING ST_GeomFromWKB({.ddbs_sql_ident(geom_name)});
             # "))
         
         } else {
             ## insert files (in duckdb v1.5, ST_Read() already manages CRS)
             DBI::dbExecute(
                 conn,
-                glue::glue("CREATE TABLE {name_list$sql_name} AS SELECT * FROM ST_Read({ddbs_quote_sql_string(NULL, data)})")
+                glue::glue("CREATE TABLE {name_list$sql_name} AS SELECT * FROM ST_Read({.ddbs_sql_string(NULL, data)})")
             )
             ddbs_write_legacy_crs_comment_if_needed(
                 conn,

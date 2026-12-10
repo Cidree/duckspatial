@@ -29,9 +29,9 @@ ddbs_create_schema <- function(conn, name, quiet = FALSE) {
 
     # 1. Checks
     ## Check if connection is correct
-    dbConnCheck(conn)
-    assert_name(name, allow_schema = FALSE)
-    assert_logic(quiet, "quiet")
+    .ddbs_conn_check(conn)
+    .ddbs_assert_name(name, allow_schema = FALSE)
+    .ddbs_assert_logic(quiet, "quiet")
     ## Check if schema already exists
     namechar  <- DBI::dbQuoteString(conn,name)
     tmp.query <- paste0("SELECT EXISTS(SELECT 1 FROM pg_namespace WHERE nspname = ",
@@ -43,7 +43,7 @@ ddbs_create_schema <- function(conn, name, quiet = FALSE) {
     } else {
         DBI::dbExecute(
             conn,
-            glue::glue("CREATE SCHEMA {sql_ident(name)};")
+            glue::glue("CREATE SCHEMA {.ddbs_sql_ident(name)};")
         )
 
         ddbs_success("Schema {name} created", quiet = quiet)
@@ -135,19 +135,19 @@ ddbs_glimpse <- function(
 
   
   ## 1. Handle errors
-  dbConnCheck(conn)
-  assert_name(name)
-  assert_logic(quiet, "quiet")
+  .ddbs_conn_check(conn)
+  .ddbs_assert_name(name)
+  .ddbs_assert_logic(quiet, "quiet")
 
 
   # 2. Prepare parameters for the query
 
   ## 2.1. Convenient names of table and/or schema.table
-  name_list <- get_query_name(name)
+  name_list <- .ddbs_get_query_name(name)
 
   ## 2.2. Get column names
-  x_geom    <- get_geom_name(conn, name_list$query_name)
-  no_geom_cols <- get_geom_name(conn, name_list$query_name, rest = TRUE, collapse = TRUE)
+  x_geom    <- .ddbs_get_geom_name(conn, name_list$query_name)
+  no_geom_cols <- .ddbs_get_geom_name(conn, name_list$query_name, rest = TRUE, collapse = TRUE)
 
   ## 2.3. Get the CRS
   crs <- ddbs_crs(name, conn)
@@ -158,7 +158,7 @@ ddbs_glimpse <- function(
   data_tbl <- DBI::dbGetQuery(conn, glue::glue("
     SELECT
     {no_geom_cols}
-    ST_AsWKB({sql_ident(x_geom)}) AS {sql_ident(x_geom)}
+    ST_AsWKB({.ddbs_sql_ident(x_geom)}) AS {.ddbs_sql_ident(x_geom)}
     FROM {name_list$sql_name}
     LIMIT 10;
   "))
@@ -330,7 +330,7 @@ ddbs_drivers <- function(conn = NULL) {
 #' }
 ddbs_stop_conn <- function(conn) {
     # Check if connection is correct
-    dbConnCheck(conn)
+    .ddbs_conn_check(conn)
 
     # Disconnect from database and shutdown driver
     # Explicit driver shutdown is required on Windows to release file locks

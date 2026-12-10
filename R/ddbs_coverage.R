@@ -75,44 +75,44 @@ ddbs_coverage_union <- function(
 ) {
 
   # 0. Validate inputs
-  assert_xy(x, "x")
-  assert_conn_x_name(conn, x, name)
-  assert_conn_character(conn, x)
-  assert_name(name)
-  assert_mode(mode)
-  assert_logic(overwrite, "overwrite")
-  assert_logic(quiet, "quiet")
-  assert_geom_type(x = x, conn = conn, geom = "POLYGON", multi = TRUE)
+  .ddbs_assert_xy(x, "x")
+  .ddbs_assert_conn_x_name(conn, x, name)
+  .ddbs_assert_conn_character(conn, x)
+  .ddbs_assert_name(name)
+  .ddbs_assert_mode(mode)
+  .ddbs_assert_logic(overwrite, "overwrite")
+  .ddbs_assert_logic(quiet, "quiet")
+  .ddbs_assert_geom_type(x = x, conn = conn, geom = "POLYGON", multi = TRUE)
 
   # 1. Prepare inputs
-  x <- normalize_spatial_input(x, conn)
+  x <- .ddbs_normalize_input(x, conn)
 
   crs_x    <- ddbs_crs(x, conn)
   sf_col_x <- attr(x, "sf_column")
-  mode     <- get_mode(mode, name)
+  mode     <- .ddbs_get_mode(mode, name)
 
-  resolve_conn <- resolve_spatial_connections(x, y = NULL, conn = conn, quiet = quiet)
+  resolve_conn <- .ddbs_resolve_conn(x, y = NULL, conn = conn, quiet = quiet)
   target_conn  <- resolve_conn$conn
   x            <- resolve_conn$x
   on.exit(resolve_conn$cleanup(), add = TRUE)
 
-  x_list <- get_query_list(x, target_conn)
+  x_list <- .ddbs_get_query_list(x, target_conn)
   on.exit(x_list$cleanup(), add = TRUE)
 
   # 2. Prepare the query
-  x_geom <- sf_col_x %||% get_geom_name(target_conn, x_list$query_name)
-  assert_geometry_column(x_geom, x_list)
+  x_geom <- sf_col_x %||% .ddbs_get_geom_name(target_conn, x_list$query_name)
+  .ddbs_assert_geometry_column(x_geom, x_list)
 
-  st_function <- glue::glue("ST_CoverageUnion(array_agg({sql_ident(x_geom)}))")
+  st_function <- glue::glue("ST_CoverageUnion(array_agg({.ddbs_sql_ident(x_geom)}))")
   base.query <- glue::glue("
     SELECT 
-      {build_geom_query(st_function, name, crs_x, mode)} AS {sql_ident(x_geom)}
+      {.ddbs_sql_geom(st_function, name, crs_x, mode)} AS {.ddbs_sql_ident(x_geom)}
     FROM {x_list$query_name};
   ")
 
   # 3. Output
   if (!is.null(name)) {
-    create_duckdb_table(
+    .ddbs_create_table(
       conn      = target_conn,
       name      = name,
       query     = base.query,
@@ -120,7 +120,7 @@ ddbs_coverage_union <- function(
       quiet     = quiet
     )
   } else {
-    ddbs_handle_query(
+    .ddbs_handle_query(
       query  = base.query,
       conn   = target_conn,
       mode   = mode,
@@ -147,44 +147,44 @@ ddbs_coverage_invalid_edges <- function(
 ) {
 
   # 0. Validate inputs
-  assert_xy(x, "x")
-  assert_numeric(tolerance, "tolerance")
-  assert_conn_x_name(conn, x, name)
-  assert_conn_character(conn, x)
-  assert_name(name)
-  assert_mode(mode)
-  assert_logic(overwrite, "overwrite")
-  assert_logic(quiet, "quiet")
-  assert_geom_type(x = x, conn = conn, geom = "POLYGON", multi = TRUE)
+  .ddbs_assert_xy(x, "x")
+  .ddbs_assert_numeric(tolerance, "tolerance")
+  .ddbs_assert_conn_x_name(conn, x, name)
+  .ddbs_assert_conn_character(conn, x)
+  .ddbs_assert_name(name)
+  .ddbs_assert_mode(mode)
+  .ddbs_assert_logic(overwrite, "overwrite")
+  .ddbs_assert_logic(quiet, "quiet")
+  .ddbs_assert_geom_type(x = x, conn = conn, geom = "POLYGON", multi = TRUE)
 
   # 1. Prepare inputs
-  x <- normalize_spatial_input(x, conn)
+  x <- .ddbs_normalize_input(x, conn)
 
   crs_x    <- ddbs_crs(x, conn)
   sf_col_x <- attr(x, "sf_column")
-  mode     <- get_mode(mode, name)
+  mode     <- .ddbs_get_mode(mode, name)
 
-  resolve_conn <- resolve_spatial_connections(x, y = NULL, conn = conn, quiet = quiet)
+  resolve_conn <- .ddbs_resolve_conn(x, y = NULL, conn = conn, quiet = quiet)
   target_conn  <- resolve_conn$conn
   x            <- resolve_conn$x
   on.exit(resolve_conn$cleanup(), add = TRUE)
 
-  x_list <- get_query_list(x, target_conn)
+  x_list <- .ddbs_get_query_list(x, target_conn)
   on.exit(x_list$cleanup(), add = TRUE)
 
   # 2. Prepare the query
-  x_geom <- sf_col_x %||% get_geom_name(target_conn, x_list$query_name)
-  assert_geometry_column(x_geom, x_list)
+  x_geom <- sf_col_x %||% .ddbs_get_geom_name(target_conn, x_list$query_name)
+  .ddbs_assert_geometry_column(x_geom, x_list)
 
-  st_function <- glue::glue("ST_CoverageInvalidEdges(array_agg({sql_ident(x_geom)}), {tolerance})")
+  st_function <- glue::glue("ST_CoverageInvalidEdges(array_agg({.ddbs_sql_ident(x_geom)}), {tolerance})")
   base.query <- glue::glue("
-    SELECT {build_geom_query(st_function, name, crs_x, mode)} AS {sql_ident(x_geom)}
+    SELECT {.ddbs_sql_geom(st_function, name, crs_x, mode)} AS {.ddbs_sql_ident(x_geom)}
     FROM {x_list$query_name};
   ")
 
   # 3. Output
   if (!is.null(name)) {
-    create_duckdb_table(
+    .ddbs_create_table(
       conn      = target_conn,
       name      = name,
       query     = base.query,
@@ -192,7 +192,7 @@ ddbs_coverage_invalid_edges <- function(
       quiet     = quiet
     )
   } else {
-    ddbs_handle_query(
+    .ddbs_handle_query(
       query  = base.query,
       conn   = target_conn,
       mode   = mode,

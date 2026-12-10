@@ -198,7 +198,7 @@ ddbs_write_dataset <- function(
   # 0. Resolve layer name (defaults to the file name without extension)
   layer_given <- !is.null(layer)
   if (layer_given) {
-    assert_character_scalar(layer, "layer")
+    .ddbs_assert_character_scalar(layer, "layer")
   } else {
     layer <- tools::file_path_sans_ext(basename(path))
   }
@@ -224,7 +224,7 @@ ddbs_write_dataset <- function(
 
   # GeoParquet version (Parquet only)
   if (!is.null(geoparquet_version)) {
-    assert_character_scalar(geoparquet_version, "geoparquet_version")
+    .ddbs_assert_character_scalar(geoparquet_version, "geoparquet_version")
     geoparquet_version <- rlang::arg_match0(
       tolower(geoparquet_version),
       c("v1", "v2", "both", "none"),
@@ -462,7 +462,7 @@ ddbs_write_dataset <- function(
        cli::cli_abort("Input local data must be an 'sf' object. Plain data.frames are not supported.")
     }
     
-    view_name <- ddbs_temp_view_name()
+    view_name <- .ddbs_temp_view_name()
     
     tryCatch({
        # Ensure view doesn't exist (robust check)
@@ -604,7 +604,7 @@ ddbs_write_dataset <- function(
               # Already formatted as a column tuple: (col1, col2)
               val_str <- val
           } else {
-              val_str <- ddbs_quote_sql_string(NULL, as.character(val))
+              val_str <- .ddbs_sql_string(NULL, as.character(val))
               # Several values (e.g. GDAL creation options) become a tuple
               if (length(val_str) > 1) {
                   val_str <- paste0("(", paste(val_str, collapse = ", "), ")")
@@ -625,7 +625,7 @@ ddbs_write_dataset <- function(
   }
 
   opt_str <- fmt_opts(copy_ops)
-  query <- glue::glue("COPY {sql_source} TO {ddbs_quote_sql_string(NULL, copy_path)} ({opt_str})")
+  query <- glue::glue("COPY {sql_source} TO {.ddbs_sql_string(NULL, copy_path)} ({opt_str})")
   
   tryCatch({
       DBI::dbExecute(conn, query)
@@ -780,7 +780,7 @@ ddbs_write_dataset_set_crs <- function(sql_source, dtypes, geom_col, crs, conn) 
     }
 
     q_geom <- DBI::dbQuoteIdentifier(conn, geom_col)
-    q_crs <- ddbs_quote_sql_string(conn, lit$literal)
+    q_crs <- .ddbs_sql_string(conn, lit$literal)
     glue::glue(
         "(SELECT * REPLACE (ST_SetCRS({q_geom}, {q_crs}) AS {q_geom}) FROM {sql_source})"
     )

@@ -116,12 +116,12 @@ ddbs_intersection <- function(
     
 
     # 0. Validate inputs
-    assert_xy(x, "x")
-    assert_xy(y, "y")
-    assert_name(name)
-    assert_mode(mode)
-    assert_logic(overwrite, "overwrite")
-    assert_logic(quiet, "quiet")
+    .ddbs_assert_xy(x, "x")
+    .ddbs_assert_xy(y, "y")
+    .ddbs_assert_name(name)
+    .ddbs_assert_mode(mode)
+    .ddbs_assert_logic(overwrite, "overwrite")
+    .ddbs_assert_logic(quiet, "quiet")
 
 
     # 1. Prepare inputs
@@ -132,19 +132,19 @@ ddbs_intersection <- function(
 
     ## 1.2. Normalize inputs (coerce tbl_duckdb_connection to duckspatial_df, 
     ## validate character table names)
-    x <- normalize_spatial_input(x, conn_x)
-    y <- normalize_spatial_input(y, conn_y)
+    x <- .ddbs_normalize_input(x, conn_x)
+    y <- .ddbs_normalize_input(y, conn_y)
 
     ## 1.3. Pre-extract attributes
     crs_x    <- ddbs_crs(x, conn_x)
     crs_y    <- ddbs_crs(y, conn_y)
     sf_col_x <- attr(x, "sf_column")
     sf_col_y <- attr(y, "sf_column")
-    mode     <- get_mode(mode, name)
+    mode     <- .ddbs_get_mode(mode, name)
 
     ## 1.3. Resolve spatial connections and handle imports
-    resolve_res <- resolve_spatial_connections(x, y, conn, conn_x, conn_y, quiet = quiet)
-    # NOTE: Inline connection resolution logic was replaced by resolve_spatial_connections()
+    resolve_res <- .ddbs_resolve_conn(x, y, conn, conn_x, conn_y, quiet = quiet)
+    # NOTE: Inline connection resolution logic was replaced by .ddbs_resolve_conn()
     # helper (defined in db_utils_not_exported.R) to maintain consistency with ddbs_join
     # and other two-input spatial functions. See tests/testthat/test-resolve_connections.R
     # for regression tests covering cross-connection scenarios.
@@ -158,9 +158,9 @@ ddbs_intersection <- function(
     }
     
     ## 1.5. Get query list of table names
-    x_list <- get_query_list(x, target_conn)
+    x_list <- .ddbs_get_query_list(x, target_conn)
     on.exit(x_list$cleanup(), add = TRUE)
-    y_list <- get_query_list(y, target_conn)
+    y_list <- .ddbs_get_query_list(y, target_conn)
     on.exit(y_list$cleanup(), add = TRUE)
     
     ## 1.6. Validate the CRS of x and y
@@ -176,28 +176,28 @@ ddbs_intersection <- function(
     # 2. Prepare the query
 
     ## 2.1. Get names of geometry columns (use saved sf_col_x/y from before transformation)
-    x_geom <- sf_col_x %||% get_geom_name(target_conn, x_list$query_name)
-    y_geom <- sf_col_y %||% get_geom_name(target_conn, y_list$query_name)
-    assert_geometry_column(x_geom, x_list)
-    assert_geometry_column(y_geom, y_list)
+    x_geom <- sf_col_x %||% .ddbs_get_geom_name(target_conn, x_list$query_name)
+    y_geom <- sf_col_y %||% .ddbs_get_geom_name(target_conn, y_list$query_name)
+    .ddbs_assert_geometry_column(x_geom, x_list)
+    .ddbs_assert_geometry_column(y_geom, y_list)
 
     ## 2.2. Build the base query
-    st_function <- glue::glue("ST_Intersection(v1.{sql_ident(x_geom)}, v2.{sql_ident(y_geom)})")
+    st_function <- glue::glue("ST_Intersection(v1.{.ddbs_sql_ident(x_geom)}, v2.{.ddbs_sql_ident(y_geom)})")
     base.query <- glue::glue("
         SELECT 
-            v1.* REPLACE({build_geom_query(st_function, name, crs_x, mode)} AS {sql_ident(x_geom)})
+            v1.* REPLACE({.ddbs_sql_geom(st_function, name, crs_x, mode)} AS {.ddbs_sql_ident(x_geom)})
         FROM 
             {x_list$query_name} v1,
             {y_list$query_name} v2
         WHERE 
-            ST_Intersects(v2.{sql_ident(y_geom)}, v1.{sql_ident(x_geom)});
+            ST_Intersects(v2.{.ddbs_sql_ident(y_geom)}, v1.{.ddbs_sql_ident(x_geom)});
     ")
 
 
     # 3. Table creation if name is provided, or 
     # create duckspatial_df or sf object if name is NULL
     if (!is.null(name)) {
-        create_duckdb_table(
+        .ddbs_create_table(
             conn      = target_conn,
             name      = name,
             query     = base.query,
@@ -205,7 +205,7 @@ ddbs_intersection <- function(
             quiet     = quiet
         )
     } else {
-        ddbs_handle_query(
+        .ddbs_handle_query(
             query  = base.query,
             conn   = target_conn,
             mode   = mode,
@@ -235,12 +235,12 @@ ddbs_difference <- function(
     
 
     # 0. Validate inputs
-    assert_xy(x, "x")
-    assert_xy(y, "y")
-    assert_name(name)
-    assert_mode(mode)
-    assert_logic(overwrite, "overwrite")
-    assert_logic(quiet, "quiet")
+    .ddbs_assert_xy(x, "x")
+    .ddbs_assert_xy(y, "y")
+    .ddbs_assert_name(name)
+    .ddbs_assert_mode(mode)
+    .ddbs_assert_logic(overwrite, "overwrite")
+    .ddbs_assert_logic(quiet, "quiet")
 
 
     # 1. Prepare inputs
@@ -251,19 +251,19 @@ ddbs_difference <- function(
 
     ## 1.2. Normalize inputs (coerce tbl_duckdb_connection to duckspatial_df, 
     ## validate character table names)
-    x <- normalize_spatial_input(x, conn_x)
-    y <- normalize_spatial_input(y, conn_y)
+    x <- .ddbs_normalize_input(x, conn_x)
+    y <- .ddbs_normalize_input(y, conn_y)
 
     ## 1.3. Pre-extract attributes
     crs_x    <- ddbs_crs(x, conn_x)
     crs_y    <- ddbs_crs(y, conn_y)
     sf_col_x <- attr(x, "sf_column")
     sf_col_y <- attr(y, "sf_column")
-    mode     <- get_mode(mode, name)
+    mode     <- .ddbs_get_mode(mode, name)
 
     ## 1.3. Resolve spatial connections and handle imports
-    resolve_res <- resolve_spatial_connections(x, y, conn, conn_x, conn_y, quiet = quiet)
-    # NOTE: Inline connection resolution logic was replaced by resolve_spatial_connections()
+    resolve_res <- .ddbs_resolve_conn(x, y, conn, conn_x, conn_y, quiet = quiet)
+    # NOTE: Inline connection resolution logic was replaced by .ddbs_resolve_conn()
     # helper (defined in db_utils_not_exported.R) to maintain consistency with ddbs_join
     # and other two-input spatial functions. See tests/testthat/test-resolve_connections.R
     # for regression tests covering cross-connection scenarios.
@@ -277,9 +277,9 @@ ddbs_difference <- function(
     }
     
     ## 1.5. Get query list of table names
-    x_list <- get_query_list(x, target_conn)
+    x_list <- .ddbs_get_query_list(x, target_conn)
     on.exit(x_list$cleanup(), add = TRUE)
-    y_list <- get_query_list(y, target_conn)
+    y_list <- .ddbs_get_query_list(y, target_conn)
     on.exit(y_list$cleanup(), add = TRUE)
     
     ## 1.6. Validate the CRS of x and y
@@ -295,34 +295,34 @@ ddbs_difference <- function(
     # 2. Prepare the query
 
     ## 2.1. Get names of geometry columns (use saved sf_col_x/y from before transformation)
-    x_geom <- sf_col_x %||% get_geom_name(target_conn, x_list$query_name)
-    y_geom <- sf_col_y %||% get_geom_name(target_conn, y_list$query_name)
-    assert_geometry_column(x_geom, x_list)
-    assert_geometry_column(y_geom, y_list)
+    x_geom <- sf_col_x %||% .ddbs_get_geom_name(target_conn, x_list$query_name)
+    y_geom <- sf_col_y %||% .ddbs_get_geom_name(target_conn, y_list$query_name)
+    .ddbs_assert_geometry_column(x_geom, x_list)
+    .ddbs_assert_geometry_column(y_geom, y_list)
 
     ## 2.2. Build base query
-    st_function <- glue::glue("{sql_ident(x_geom)}")
+    st_function <- glue::glue("{.ddbs_sql_ident(x_geom)}")
     base.query <- glue::glue("
         WITH diff_geom AS (
             SELECT 
                 v1.* REPLACE (
                     ST_Difference(
-                        ST_MakeValid(v1.{sql_ident(x_geom)}),
-                        ST_MakeValid(v2.{sql_ident(y_geom)})
-                    ) AS {sql_ident(x_geom)}
+                        ST_MakeValid(v1.{.ddbs_sql_ident(x_geom)}),
+                        ST_MakeValid(v2.{.ddbs_sql_ident(y_geom)})
+                    ) AS {.ddbs_sql_ident(x_geom)}
                 )
             FROM 
                 {x_list$query_name} v1, 
                 {y_list$query_name} v2
             WHERE NOT ST_IsEmpty(
                 ST_Difference(
-                    ST_MakeValid(v1.{sql_ident(x_geom)}),
-                    ST_MakeValid(v2.{sql_ident(y_geom)})
+                    ST_MakeValid(v1.{.ddbs_sql_ident(x_geom)}),
+                    ST_MakeValid(v2.{.ddbs_sql_ident(y_geom)})
                 )
             )
         )
         SELECT 
-            * REPLACE ({build_geom_query(st_function, name, crs_x, mode)} AS {sql_ident(x_geom)})
+            * REPLACE ({.ddbs_sql_geom(st_function, name, crs_x, mode)} AS {.ddbs_sql_ident(x_geom)})
         FROM diff_geom;
     ")
 
@@ -330,7 +330,7 @@ ddbs_difference <- function(
     # 3. Table creation if name is provided, or 
     # create duckspatial_df or sf object if name is NULL
     if (!is.null(name)) {
-        create_duckdb_table(
+        .ddbs_create_table(
             conn      = target_conn,
             name      = name,
             query     = base.query,
@@ -338,7 +338,7 @@ ddbs_difference <- function(
             quiet     = quiet
         )
     } else {
-        ddbs_handle_query(
+        .ddbs_handle_query(
             query  = base.query,
             conn   = target_conn,
             mode   = mode,
@@ -368,12 +368,12 @@ ddbs_sym_difference <- function(
     
 
     # 0. Handle errors
-    assert_xy(x, "x")
-    assert_xy(y, "y")
-    assert_name(name)
-    assert_mode(mode)
-    assert_logic(overwrite, "overwrite")
-    assert_logic(quiet, "quiet")
+    .ddbs_assert_xy(x, "x")
+    .ddbs_assert_xy(y, "y")
+    .ddbs_assert_name(name)
+    .ddbs_assert_mode(mode)
+    .ddbs_assert_logic(overwrite, "overwrite")
+    .ddbs_assert_logic(quiet, "quiet")
 
     # 1. Prepare inputs
 
@@ -383,19 +383,19 @@ ddbs_sym_difference <- function(
 
     ## 1.2. Normalize inputs (coerce tbl_duckdb_connection to duckspatial_df, 
     ## validate character table names)
-    x <- normalize_spatial_input(x, conn_x)
-    y <- normalize_spatial_input(y, conn_y)
+    x <- .ddbs_normalize_input(x, conn_x)
+    y <- .ddbs_normalize_input(y, conn_y)
 
     ## 1.3. Pre-extract attributes
     crs_x    <- ddbs_crs(x, conn_x)
     crs_y    <- ddbs_crs(y, conn_y)
     sf_col_x <- attr(x, "sf_column")
     sf_col_y <- attr(y, "sf_column")
-    mode     <- get_mode(mode, name)
+    mode     <- .ddbs_get_mode(mode, name)
 
     ## 1.3. Resolve spatial connections and handle imports
-    resolve_res <- resolve_spatial_connections(x, y, conn, conn_x, conn_y, quiet = quiet)
-    # NOTE: Inline connection resolution logic was replaced by resolve_spatial_connections()
+    resolve_res <- .ddbs_resolve_conn(x, y, conn, conn_x, conn_y, quiet = quiet)
+    # NOTE: Inline connection resolution logic was replaced by .ddbs_resolve_conn()
     # helper (defined in db_utils_not_exported.R) to maintain consistency with ddbs_join
     # and other two-input spatial functions. See tests/testthat/test-resolve_connections.R
     # for regression tests covering cross-connection scenarios.
@@ -409,9 +409,9 @@ ddbs_sym_difference <- function(
     }
     
     ## 1.5. Get query list of table names
-    x_list <- get_query_list(x, target_conn)
+    x_list <- .ddbs_get_query_list(x, target_conn)
     on.exit(x_list$cleanup(), add = TRUE)
-    y_list <- get_query_list(y, target_conn)
+    y_list <- .ddbs_get_query_list(y, target_conn)
     on.exit(y_list$cleanup(), add = TRUE)
     
     ## 1.6. Validate the CRS of x and y
@@ -427,47 +427,47 @@ ddbs_sym_difference <- function(
     # 2. Prepare the query
 
     ## 2.1. Get names of geometry columns (use saved sf_col_x/y from before transformation)
-    x_geom <- sf_col_x %||% get_geom_name(target_conn, x_list$query_name)
-    y_geom <- sf_col_y %||% get_geom_name(target_conn, y_list$query_name)
-    assert_geometry_column(x_geom, x_list)
-    assert_geometry_column(y_geom, y_list)
+    x_geom <- sf_col_x %||% .ddbs_get_geom_name(target_conn, x_list$query_name)
+    y_geom <- sf_col_y %||% .ddbs_get_geom_name(target_conn, y_list$query_name)
+    .ddbs_assert_geometry_column(x_geom, x_list)
+    .ddbs_assert_geometry_column(y_geom, y_list)
 
     ## 2.2. Build the base query
-    st_function <- glue::glue("{sql_ident(x_geom)}")
+    st_function <- glue::glue("{.ddbs_sql_ident(x_geom)}")
     base.query <- glue::glue("
         WITH symdiff_geom AS (
             SELECT 
                 v1.* REPLACE (
                     ST_Union(
                         ST_Difference(
-                            ST_MakeValid(v1.{sql_ident(x_geom)}),
-                            ST_MakeValid(v2.{sql_ident(y_geom)})
+                            ST_MakeValid(v1.{.ddbs_sql_ident(x_geom)}),
+                            ST_MakeValid(v2.{.ddbs_sql_ident(y_geom)})
                         ),
                         ST_Difference(
-                            ST_MakeValid(v2.{sql_ident(y_geom)}),
-                            ST_MakeValid(v1.{sql_ident(x_geom)})
+                            ST_MakeValid(v2.{.ddbs_sql_ident(y_geom)}),
+                            ST_MakeValid(v1.{.ddbs_sql_ident(x_geom)})
                         )
-                    ) AS {sql_ident(x_geom)}
+                    ) AS {.ddbs_sql_ident(x_geom)}
                 ),
-                v2.* EXCLUDE ({sql_ident(y_geom)})
+                v2.* EXCLUDE ({.ddbs_sql_ident(y_geom)})
             FROM 
                 {x_list$query_name} v1, 
                 {y_list$query_name} v2
             WHERE NOT ST_IsEmpty(
                 ST_Union(
                     ST_Difference(
-                        ST_MakeValid(v1.{sql_ident(x_geom)}),
-                        ST_MakeValid(v2.{sql_ident(y_geom)})
+                        ST_MakeValid(v1.{.ddbs_sql_ident(x_geom)}),
+                        ST_MakeValid(v2.{.ddbs_sql_ident(y_geom)})
                     ),
                     ST_Difference(
-                        ST_MakeValid(v2.{sql_ident(y_geom)}),
-                        ST_MakeValid(v1.{sql_ident(x_geom)})
+                        ST_MakeValid(v2.{.ddbs_sql_ident(y_geom)}),
+                        ST_MakeValid(v1.{.ddbs_sql_ident(x_geom)})
                     )
                 )
             )
         )
         SELECT 
-            * REPLACE ({build_geom_query(st_function, name, crs_x, mode)} AS {sql_ident(x_geom)})
+            * REPLACE ({.ddbs_sql_geom(st_function, name, crs_x, mode)} AS {.ddbs_sql_ident(x_geom)})
         FROM symdiff_geom;
     ")
 
@@ -475,7 +475,7 @@ ddbs_sym_difference <- function(
     # 3. Table creation if name is provided, or 
     # create duckspatial_df or sf object if name is NULL
     if (!is.null(name)) {
-        create_duckdb_table(
+        .ddbs_create_table(
             conn      = target_conn,
             name      = name,
             query     = base.query,
@@ -483,7 +483,7 @@ ddbs_sym_difference <- function(
             quiet     = quiet
         )
     } else {
-        ddbs_handle_query(
+        .ddbs_handle_query(
             query  = base.query,
             conn   = target_conn,
             mode   = mode,
@@ -568,12 +568,12 @@ ddbs_shortest_line <- function(
 
 
     # 0. Validate inputs
-    assert_xy(x, "x")
-    assert_xy(y, "y")
-    assert_name(name)
-    assert_mode(mode)
-    assert_logic(overwrite, "overwrite")
-    assert_logic(quiet, "quiet")
+    .ddbs_assert_xy(x, "x")
+    .ddbs_assert_xy(y, "y")
+    .ddbs_assert_name(name)
+    .ddbs_assert_mode(mode)
+    .ddbs_assert_logic(overwrite, "overwrite")
+    .ddbs_assert_logic(quiet, "quiet")
 
 
     # 1. Prepare inputs
@@ -583,18 +583,18 @@ ddbs_shortest_line <- function(
     if (is.null(conn_y) && !is.null(conn) && is.character(y)) conn_y <- conn
 
     ## 1.2. Normalize inputs
-    x <- normalize_spatial_input(x, conn_x)
-    y <- normalize_spatial_input(y, conn_y)
+    x <- .ddbs_normalize_input(x, conn_x)
+    y <- .ddbs_normalize_input(y, conn_y)
 
     ## 1.3. Pre-extract attributes
     crs_x    <- ddbs_crs(x, conn_x)
     crs_y    <- ddbs_crs(y, conn_y)
     sf_col_x <- attr(x, "sf_column")
     sf_col_y <- attr(y, "sf_column")
-    mode     <- get_mode(mode, name)
+    mode     <- .ddbs_get_mode(mode, name)
 
     ## 1.4. Resolve spatial connections and handle imports
-    resolve_res <- resolve_spatial_connections(x, y, conn, conn_x, conn_y, quiet = quiet)
+    resolve_res <- .ddbs_resolve_conn(x, y, conn, conn_x, conn_y, quiet = quiet)
     target_conn <- resolve_res$conn
     x           <- resolve_res$x
     y           <- resolve_res$y
@@ -604,9 +604,9 @@ ddbs_shortest_line <- function(
     }
 
     ## 1.5. Get query lists
-    x_list <- get_query_list(x, target_conn)
+    x_list <- .ddbs_get_query_list(x, target_conn)
     on.exit(x_list$cleanup(), add = TRUE)
-    y_list <- get_query_list(y, target_conn)
+    y_list <- .ddbs_get_query_list(y, target_conn)
     on.exit(y_list$cleanup(), add = TRUE)
 
     ## 1.6. Validate CRS
@@ -622,18 +622,18 @@ ddbs_shortest_line <- function(
     # 2. Prepare the query
 
     ## 2.1. Get geometry column names
-    x_geom <- sf_col_x %||% get_geom_name(target_conn, x_list$query_name)
-    y_geom <- sf_col_y %||% get_geom_name(target_conn, y_list$query_name)
-    assert_geometry_column(x_geom, x_list)
-    assert_geometry_column(y_geom, y_list)
+    x_geom <- sf_col_x %||% .ddbs_get_geom_name(target_conn, x_list$query_name)
+    y_geom <- sf_col_y %||% .ddbs_get_geom_name(target_conn, y_list$query_name)
+    .ddbs_assert_geometry_column(x_geom, x_list)
+    .ddbs_assert_geometry_column(y_geom, y_list)
 
     ## 2.2. Build the base query (cross join, no filter)
     ## y's non-geometry columns are included so the user knows which y each row was paired with.
-    st_function <- glue::glue("ST_ShortestLine(v1.{sql_ident(x_geom)}, v2.{sql_ident(y_geom)})")
+    st_function <- glue::glue("ST_ShortestLine(v1.{.ddbs_sql_ident(x_geom)}, v2.{.ddbs_sql_ident(y_geom)})")
     base.query <- glue::glue("
         SELECT
-            v1.* REPLACE({build_geom_query(st_function, name, crs_x, mode)} AS {sql_ident(x_geom)}),
-            v2.* EXCLUDE ({sql_ident(y_geom)})
+            v1.* REPLACE({.ddbs_sql_geom(st_function, name, crs_x, mode)} AS {.ddbs_sql_ident(x_geom)}),
+            v2.* EXCLUDE ({.ddbs_sql_ident(y_geom)})
         FROM
             {x_list$query_name} v1,
             {y_list$query_name} v2
@@ -642,7 +642,7 @@ ddbs_shortest_line <- function(
 
     # 3. Return result
     if (!is.null(name)) {
-        create_duckdb_table(
+        .ddbs_create_table(
             conn      = target_conn,
             name      = name,
             query     = base.query,
@@ -650,7 +650,7 @@ ddbs_shortest_line <- function(
             quiet     = quiet
         )
     } else {
-        ddbs_handle_query(
+        .ddbs_handle_query(
             query  = base.query,
             conn   = target_conn,
             mode   = mode,

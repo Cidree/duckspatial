@@ -397,24 +397,24 @@ describe("ddbs_write_table()", {
 # Schema-qualified `name` (#196) ----
 describe("schema-qualified `name`", {
 
-  it("assert_name() accepts table, schema.table and c(schema, table)", {
-    expect_no_error(duckspatial:::assert_name(NULL))
-    expect_no_error(duckspatial:::assert_name("tbl"))
-    expect_no_error(duckspatial:::assert_name("main.tbl"))
-    expect_no_error(duckspatial:::assert_name(c("main", "tbl")))
+  it(".ddbs_assert_name() accepts table, schema.table and c(schema, table)", {
+    expect_no_error(.ddbs_assert_name(NULL))
+    expect_no_error(.ddbs_assert_name("tbl"))
+    expect_no_error(.ddbs_assert_name("main.tbl"))
+    expect_no_error(.ddbs_assert_name(c("main", "tbl")))
   })
 
-  it("assert_name() rejects invalid values", {
-    expect_error(duckspatial:::assert_name(c("a", "b", "c")), "length-two")
-    expect_error(duckspatial:::assert_name(1))
-    expect_error(duckspatial:::assert_name(NA_character_))
-    expect_error(duckspatial:::assert_name(c("main", NA)))
-    expect_error(duckspatial:::assert_name(character(0)))
+  it(".ddbs_assert_name() rejects invalid values", {
+    expect_error(.ddbs_assert_name(c("a", "b", "c")), "length-two")
+    expect_error(.ddbs_assert_name(1))
+    expect_error(.ddbs_assert_name(NA_character_))
+    expect_error(.ddbs_assert_name(c("main", NA)))
+    expect_error(.ddbs_assert_name(character(0)))
   })
 
-  it("assert_name() keeps other arguments scalar", {
-    expect_error(duckspatial:::assert_name(c("a", "b"), "mode"), "single character")
-    expect_error(duckspatial:::assert_name(c("a", "b"), allow_schema = FALSE))
+  it(".ddbs_assert_name() keeps other arguments scalar", {
+    expect_error(.ddbs_assert_name(c("a", "b"), "mode"), "single character")
+    expect_error(.ddbs_assert_name(c("a", "b"), allow_schema = FALSE))
   })
 
   it("ddbs_create_schema() rejects a length-two name", {

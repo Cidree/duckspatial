@@ -31,6 +31,18 @@ Otherwise it generates a temporary table.}
 A duckspatial_df object
 }
 \description{
-Extends tbl_duckdb_connection with spatial metadata (CRS, geometry column).
+Low-level constructor for developers of packages extending duckspatial.
+It extends a \code{tbl_duckdb_connection} with spatial metadata (CRS, geometry
+column). Users should call \code{\link[=as_duckspatial_df]{as_duckspatial_df()}} instead, which also
+detects the geometry column and CRS.
+}
+\details{
+When \code{x} is a modified lazy table (no \code{source_table}) and \code{source_conn} is
+given, its query is first materialized to a temporary table (or view, if
+\code{create_view = TRUE}), so that the result has a source table.
+}
+\seealso{
+\link{duckspatial-dev-output} (\code{.ddbs_handle_query()} returns a
+\code{duckspatial_df} from a query).
 }
 \keyword{internal}

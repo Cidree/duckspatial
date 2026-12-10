@@ -22,15 +22,15 @@ names(spaced_sf)[names(spaced_sf) == "geometry"] <- "my geom"
 sf::st_geometry(spaced_sf) <- "my geom"
 
 
-# 1. sql_ident() -----------------------------------------------------------
+# 1. .ddbs_sql_ident() -----------------------------------------------------------
 
-describe("sql_ident()", {
+describe(".ddbs_sql_ident()", {
 
   it("wraps identifiers in double quotes and escapes embedded quotes", {
-    expect_equal(sql_ident("geometry"), '"geometry"')
-    expect_equal(sql_ident("my geom"), '"my geom"')
-    expect_equal(sql_ident('we"ird'), '"we""ird"')
-    expect_equal(sql_ident(c("a", "group")), c('"a"', '"group"'))
+    expect_equal(.ddbs_sql_ident("geometry"), '"geometry"')
+    expect_equal(.ddbs_sql_ident("my geom"), '"my geom"')
+    expect_equal(.ddbs_sql_ident('we"ird'), '"we""ird"')
+    expect_equal(.ddbs_sql_ident(c("a", "group")), c('"a"', '"group"'))
   })
 
 })
@@ -86,11 +86,11 @@ describe("column names with spaces or reserved words (#168)", {
     expect_true("my schema" %in% schemas$schema_name)
   })
 
-  it("quotes table names in sql_table()", {
-    expect_equal(sql_table("my table"), '"my table"')
-    expect_equal(sql_table("s1.out"), '"s1"."out"')
-    expect_equal(sql_table(c("my schema", "my table")), '"my schema"."my table"')
-    expect_equal(sql_table('"already quoted"'), '"already quoted"')
+  it("quotes table names in .ddbs_sql_table()", {
+    expect_equal(.ddbs_sql_table("my table"), '"my table"')
+    expect_equal(.ddbs_sql_table("s1.out"), '"s1"."out"')
+    expect_equal(.ddbs_sql_table(c("my schema", "my table")), '"my schema"."my table"')
+    expect_equal(.ddbs_sql_table('"already quoted"'), '"already quoted"')
   })
 
   it("keep dotted schema.table output names working", {
@@ -161,7 +161,7 @@ describe("table names with spaces or reserved words (#168)", {
 ## stop connection
 ddbs_stop_conn(conn_test)
 
-describe("resolve_spatial_connections()", {
+describe(".ddbs_resolve_conn()", {
   it("drops the imported views of both x and y", {
     conn_x <- ddbs_create_conn()
     conn_y <- ddbs_create_conn()
@@ -184,17 +184,17 @@ describe("resolve_spatial_connections()", {
   })
 })
 
-test_that("get_mode() validates mode and the duckspatial.mode option (#197)", {
+test_that(".ddbs_get_mode() validates mode and the duckspatial.mode option (#197)", {
   withr::local_options(duckspatial.mode = NULL)
-  expect_equal(duckspatial:::get_mode(NULL, NULL), "duckspatial")
-  expect_equal(duckspatial:::get_mode("sf", NULL), "sf")
-  expect_equal(duckspatial:::get_mode("sf", "tbl"), "duckspatial")
+  expect_equal(.ddbs_get_mode(NULL, NULL), "duckspatial")
+  expect_equal(.ddbs_get_mode("sf", NULL), "sf")
+  expect_equal(.ddbs_get_mode("sf", "tbl"), "duckspatial")
 
-  expect_error(duckspatial:::get_mode("foo", NULL), "must be one of")
-  expect_error(duckspatial:::get_mode("foo", "tbl"), "must be one of")
+  expect_error(.ddbs_get_mode("foo", NULL), "must be one of")
+  expect_error(.ddbs_get_mode("foo", "tbl"), "must be one of")
 
   withr::local_options(duckspatial.mode = "foo")
-  expect_error(duckspatial:::get_mode(NULL, NULL), "duckspatial.mode")
+  expect_error(.ddbs_get_mode(NULL, NULL), "duckspatial.mode")
 })
 
 test_that("exported functions reject invalid mode values (#197)", {
@@ -202,7 +202,7 @@ test_that("exported functions reject invalid mode values (#197)", {
   expect_error(ddbs_buffer(argentina_ddbs, 1, mode = "foo"), "must be one of")
 })
 
-describe("normalize_spatial_input() with schema-qualified names (#195)", {
+describe(".ddbs_normalize_input() with schema-qualified names (#195)", {
   conn <- ddbs_create_conn()
   on.exit(ddbs_stop_conn(conn), add = TRUE)
   DBI::dbExecute(conn, "CREATE SCHEMA s1")
@@ -213,16 +213,16 @@ describe("normalize_spatial_input() with schema-qualified names (#195)", {
   DBI::dbExecute(conn, "CREATE VIEW s1.v AS SELECT * FROM s1.pts")
 
   it("finds a table in a non-main schema", {
-    expect_equal(duckspatial:::normalize_spatial_input("s1.pts", conn), "s1.pts")
+    expect_equal(.ddbs_normalize_input("s1.pts", conn), "s1.pts")
   })
 
   it("finds a view in a non-main schema", {
-    expect_equal(duckspatial:::normalize_spatial_input("s1.v", conn), "s1.v")
+    expect_equal(.ddbs_normalize_input("s1.v", conn), "s1.v")
   })
 
   it("still errors for a missing table in a schema", {
     expect_error(
-      duckspatial:::normalize_spatial_input("s1.nope", conn),
+      .ddbs_normalize_input("s1.nope", conn),
       "does not exist"
     )
   })
@@ -235,11 +235,11 @@ describe("normalize_spatial_input() with schema-qualified names (#195)", {
 
   it("accepts a length-two c(schema, table) name", {
     expect_equal(
-      duckspatial:::normalize_spatial_input(c("s1", "pts"), conn),
+      .ddbs_normalize_input(c("s1", "pts"), conn),
       c("s1", "pts")
     )
     expect_error(
-      duckspatial:::normalize_spatial_input(c("s1", "nope"), conn),
+      .ddbs_normalize_input(c("s1", "nope"), conn),
       "s1.nope"
     )
   })

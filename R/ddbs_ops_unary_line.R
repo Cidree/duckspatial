@@ -152,7 +152,7 @@ ddbs_line_startpoint <- function(
     quiet = FALSE) {
 
     # 0. Handle function-specific error
-    assert_geom_type(x = x, conn = conn, geom = "LINESTRING", multi = FALSE)
+    .ddbs_assert_geom_type(x = x, conn = conn, geom = "LINESTRING", multi = FALSE)
 
     # 1. Run the template
     template_unary_ops(
@@ -179,7 +179,7 @@ ddbs_line_endpoint <- function(
     quiet = FALSE) {
 
     # 0. Handle function-specific error
-    assert_geom_type(x = x, conn = conn, geom = "LINESTRING", multi = FALSE)
+    .ddbs_assert_geom_type(x = x, conn = conn, geom = "LINESTRING", multi = FALSE)
 
     # 1. Run the template
     template_unary_ops(
@@ -258,9 +258,9 @@ ddbs_line_interpolate <- function(
     quiet = FALSE) {
   
     # 0. Handle function-specific errors
-    assert_numeric(fraction, "fraction")
-    assert_numeric_interval(fraction, 0, 1)
-    assert_logic(intervals, "intervals")
+    .ddbs_assert_numeric(fraction, "fraction")
+    .ddbs_assert_numeric_interval(fraction, 0, 1)
+    .ddbs_assert_logic(intervals, "intervals")
   
     # 1. Build ST_LineInterpolatePoints parameters string
     other_args <- glue::glue("{fraction}, {intervals}")
@@ -336,10 +336,10 @@ ddbs_line_substring <- function(
     quiet = FALSE) {
   
     # 0. Handle function-specific errors
-    assert_numeric(start, "start")
-    assert_numeric(end, "end")
-    assert_numeric_interval(start, 0, 1)
-    assert_numeric_interval(end, 0, 1)
+    .ddbs_assert_numeric(start, "start")
+    .ddbs_assert_numeric(end, "end")
+    .ddbs_assert_numeric_interval(start, 0, 1)
+    .ddbs_assert_numeric_interval(end, 0, 1)
     if (start > end) {
         cli::cli_abort("{.arg start} must be less than or equal to {.arg end}.")
     }
@@ -415,7 +415,7 @@ ddbs_line_merge <- function(
     quiet = FALSE) {
   
     # 0. Handle function-specific errors
-    assert_logic(preserve, "preserve")
+    .ddbs_assert_logic(preserve, "preserve")
   
     # 1. Build ST_Buffer parameters string
     other_args <- glue::glue("{preserve}")
@@ -542,7 +542,7 @@ ddbs_make_polygon <- function(
     quiet = FALSE) {
     
     # 0. Handle function-specific error
-    assert_geom_type(x = x, conn = conn, geom = "LINESTRING", multi = FALSE)
+    .ddbs_assert_geom_type(x = x, conn = conn, geom = "LINESTRING", multi = FALSE)
     
     template_unary_ops(
         x = x,
@@ -589,35 +589,35 @@ ddbs_polygonize <- function(
     quiet = FALSE) {
 
     # 0. Validate inputs
-    assert_xy(x, "x")
-    assert_conn_x_name(conn, x, name)
-    assert_conn_character(conn, x)
-    assert_name(name)
-    assert_mode(mode)
-    assert_logic(overwrite, "overwrite")
-    assert_logic(quiet, "quiet")
+    .ddbs_assert_xy(x, "x")
+    .ddbs_assert_conn_x_name(conn, x, name)
+    .ddbs_assert_conn_character(conn, x)
+    .ddbs_assert_name(name)
+    .ddbs_assert_mode(mode)
+    .ddbs_assert_logic(overwrite, "overwrite")
+    .ddbs_assert_logic(quiet, "quiet")
 
   
     # 1. Prepare inputs
   
     ## 1.1. Normalize inputs (coerce tbl_duckdb_connection to duckspatial_df, 
     ## validate character table names)
-    x <- normalize_spatial_input(x, conn)
+    x <- .ddbs_normalize_input(x, conn)
 
     ## 1.2. Pre-extract attributes
     crs_x    <- ddbs_crs(x, conn)
     sf_col_x <- attr(x, "sf_column")
-    mode     <- get_mode(mode, name)
+    mode     <- .ddbs_get_mode(mode, name)
 
     ## 1.3. Resolve spatial connections and handle imports
-    resolve_conn <- resolve_spatial_connections(x, y = NULL, conn = conn, quiet = quiet)
+    resolve_conn <- .ddbs_resolve_conn(x, y = NULL, conn = conn, quiet = quiet)
     target_conn  <- resolve_conn$conn
     x            <- resolve_conn$x
     ## register cleanup of the connection
     on.exit(resolve_conn$cleanup(), add = TRUE)
 
     ## 1.4. Get list with query names for the input data
-    x_list <- get_query_list(x, target_conn)
+    x_list <- .ddbs_get_query_list(x, target_conn)
     on.exit(x_list$cleanup(), add = TRUE)
 
 
@@ -625,14 +625,14 @@ ddbs_polygonize <- function(
 
     ## 2.1. Get the geometry column name (try to extract from attributes, if not 
     ## available get it from the database)
-    x_geom <- sf_col_x %||% get_geom_name(target_conn, x_list$query_name)
-    assert_geometry_column(x_geom, x_list)
+    x_geom <- sf_col_x %||% .ddbs_get_geom_name(target_conn, x_list$query_name)
+    .ddbs_assert_geometry_column(x_geom, x_list)
   
     ## 2.2.  Build the base query (depends on the output type - sf, duckspatial_df, table)
-    st_function <- glue::glue("ST_Polygonize(LIST({sql_ident(x_geom)}))")
+    st_function <- glue::glue("ST_Polygonize(LIST({.ddbs_sql_ident(x_geom)}))")
     base.query <- glue::glue("
       SELECT 
-        {build_geom_query(st_function, name, crs_x, mode)} as {sql_ident(x_geom)}
+        {.ddbs_sql_geom(st_function, name, crs_x, mode)} as {.ddbs_sql_ident(x_geom)}
       FROM 
         {x_list$query_name};
     ")
@@ -641,7 +641,7 @@ ddbs_polygonize <- function(
     # 3. Table creation if name is provided, or 
     # create duckspatial_df or sf object if name is NULL
     if (!is.null(name)) {
-        create_duckdb_table(
+        .ddbs_create_table(
         conn      = target_conn,
         name      = name,
         query     = base.query,
@@ -649,7 +649,7 @@ ddbs_polygonize <- function(
         quiet     = quiet
         )
     } else {
-        ddbs_handle_query(
+        .ddbs_handle_query(
         query      = base.query,
         conn       = target_conn,
         mode       = mode,
@@ -765,12 +765,12 @@ ddbs_line_locate_point <- function(
     # 0. Validate inputs
 
     ## common input checks
-    assert_xy(x, "x")
-    assert_name(name)
-    assert_mode(mode)
-    assert_logic(overwrite, "overwrite")
-    assert_logic(quiet, "quiet")
-    assert_character_scalar(new_column, "new_column")
+    .ddbs_assert_xy(x, "x")
+    .ddbs_assert_name(name)
+    .ddbs_assert_mode(mode)
+    .ddbs_assert_logic(overwrite, "overwrite")
+    .ddbs_assert_logic(quiet, "quiet")
+    .ddbs_assert_character_scalar(new_column, "new_column")
 
     ## y type check
     if (!inherits(y, c("sf", "duckspatial_df", "tbl_duckdb_connection")) && !is.character(y)) {
@@ -789,8 +789,8 @@ ddbs_line_locate_point <- function(
     }
 
     ## connection requirements
-    assert_conn_x_name(conn, x, name)
-    assert_conn_character(conn, x, y)
+    .ddbs_assert_conn_x_name(conn, x, name)
+    .ddbs_assert_conn_character(conn, x, y)
 
 
     # 1. Prepare inputs
@@ -800,14 +800,14 @@ ddbs_line_locate_point <- function(
     conn_y <- if (is.character(y)) conn else NULL
 
     ## 1.2. Normalize x
-    x        <- normalize_spatial_input(x, conn_x)
+    x        <- .ddbs_normalize_input(x, conn_x)
     crs_x    <- ddbs_crs(x, conn_x)
     sf_col_x <- attr(x, "sf_column")
-    mode     <- get_mode(mode, name)
+    mode     <- .ddbs_get_mode(mode, name)
 
     ## 1.3. x and y must share the same CRS
     crs_y <- suppressWarnings(ddbs_crs(y, conn_y))
-    if (!is.na(crs_x) && !is.na(crs_y) && !crs_equal(crs_x, crs_y)) {
+    if (!is.na(crs_x) && !is.na(crs_y) && !.ddbs_crs_equal(crs_x, crs_y)) {
         cli::cli_abort("The Coordinates Reference System of {.arg x} and {.arg y} is different.")
     }
 
@@ -818,39 +818,39 @@ ddbs_line_locate_point <- function(
         ## y is sf: use an inline WKT literal — no connection resolution for y
         y_wkt <- sf::st_as_text(sf::st_geometry(y)[[1]])
 
-        resolve_conn <- resolve_spatial_connections(x, y = NULL, conn = conn, quiet = quiet)
+        resolve_conn <- .ddbs_resolve_conn(x, y = NULL, conn = conn, quiet = quiet)
         target_conn  <- resolve_conn$conn
         x            <- resolve_conn$x
         on.exit(resolve_conn$cleanup(), add = TRUE)
 
-        x_list <- get_query_list(x, target_conn)
+        x_list <- .ddbs_get_query_list(x, target_conn)
         on.exit(x_list$cleanup(), add = TRUE)
 
-        x_geom <- (sf_col_x %||% get_geom_name(target_conn, x_list$query_name))[1]
-        assert_geometry_column(x_geom, x_list)
+        x_geom <- (sf_col_x %||% .ddbs_get_geom_name(target_conn, x_list$query_name))[1]
+        .ddbs_assert_geometry_column(x_geom, x_list)
 
         y_sql <- glue::glue("ST_GeomFromText('{y_wkt}')")
 
     } else {
         ## y is duckspatial_df or character table: normalize and resolve both
-        y        <- normalize_spatial_input(y, conn_y)
+        y        <- .ddbs_normalize_input(y, conn_y)
         sf_col_y <- attr(y, "sf_column")
 
-        resolve_res <- resolve_spatial_connections(x, y, conn, conn_x, conn_y, quiet = quiet)
+        resolve_res <- .ddbs_resolve_conn(x, y, conn, conn_x, conn_y, quiet = quiet)
         target_conn <- resolve_res$conn
         x           <- resolve_res$x
         y           <- resolve_res$y
         on.exit(resolve_res$cleanup(), add = TRUE)
 
-        x_list <- get_query_list(x, target_conn)
+        x_list <- .ddbs_get_query_list(x, target_conn)
         on.exit(x_list$cleanup(), add = TRUE)
 
-        y_list <- get_query_list(y, target_conn)
+        y_list <- .ddbs_get_query_list(y, target_conn)
         on.exit(y_list$cleanup(), add = TRUE)
 
-        x_geom <- (sf_col_x %||% get_geom_name(target_conn, x_list$query_name))[1]
-        y_geom <- (sf_col_y %||% get_geom_name(target_conn, y_list$query_name))[1]
-        assert_geometry_column(x_geom, x_list)
+        x_geom <- (sf_col_x %||% .ddbs_get_geom_name(target_conn, x_list$query_name))[1]
+        y_geom <- (sf_col_y %||% .ddbs_get_geom_name(target_conn, y_list$query_name))[1]
+        .ddbs_assert_geometry_column(x_geom, x_list)
 
         ## validate row count of y (after resolution so the table exists in target_conn)
         y_n <- DBI::dbGetQuery(
@@ -864,22 +864,22 @@ ddbs_line_locate_point <- function(
             )
         }
 
-        y_sql <- glue::glue("(SELECT {sql_ident(y_geom)}::GEOMETRY FROM {y_list$query_name})")
+        y_sql <- glue::glue("(SELECT {.ddbs_sql_ident(y_geom)}::GEOMETRY FROM {y_list$query_name})")
     }
 
 
     # 3. Build the base query
     if (mode == "sf") {
         base.query <- glue::glue("
-            SELECT ST_LineLocatePoint({sql_ident(x_geom)}, {y_sql}) AS {sql_ident(new_column)},
+            SELECT ST_LineLocatePoint({.ddbs_sql_ident(x_geom)}, {y_sql}) AS {.ddbs_sql_ident(new_column)},
             FROM {x_list$query_name};
         ")
     } else {
         base.query <- glue::glue("
             SELECT
-                * EXCLUDE {sql_ident(x_geom)},
-                ST_LineLocatePoint({sql_ident(x_geom)}, {y_sql}) AS {sql_ident(new_column)},
-                {build_geom_query(sql_ident(x_geom), name, crs_x, mode)} AS {sql_ident(x_geom)}
+                * EXCLUDE {.ddbs_sql_ident(x_geom)},
+                ST_LineLocatePoint({.ddbs_sql_ident(x_geom)}, {y_sql}) AS {.ddbs_sql_ident(new_column)},
+                {.ddbs_sql_geom(.ddbs_sql_ident(x_geom), name, crs_x, mode)} AS {.ddbs_sql_ident(x_geom)}
             FROM
                 {x_list$query_name};
         ")
@@ -889,7 +889,7 @@ ddbs_line_locate_point <- function(
     # 4. Table creation if name is provided, or
     # create duckspatial_df or sf object if name is NULL
     if (!is.null(name)) {
-        create_duckdb_table(
+        .ddbs_create_table(
             conn      = target_conn,
             name      = name,
             query     = base.query,
@@ -897,7 +897,7 @@ ddbs_line_locate_point <- function(
             quiet     = quiet
         )
     } else {
-        ddbs_handle_query(
+        .ddbs_handle_query(
             query     = base.query,
             conn      = target_conn,
             mode      = mode,

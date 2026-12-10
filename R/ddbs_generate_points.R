@@ -51,35 +51,35 @@ ddbs_generate_points <- function(
 ) {
 
   # 0. Validate inputs
-  assert_xy(x, "x")
-  assert_numeric(n, "n")
-  assert_conn_x_name(conn, x, name)
-  assert_conn_character(conn, x)
-  assert_name(name)
-  assert_mode(mode)
-  assert_logic(overwrite, "overwrite")
-  assert_logic(quiet, "quiet")
+  .ddbs_assert_xy(x, "x")
+  .ddbs_assert_numeric(n, "n")
+  .ddbs_assert_conn_x_name(conn, x, name)
+  .ddbs_assert_conn_character(conn, x)
+  .ddbs_assert_name(name)
+  .ddbs_assert_mode(mode)
+  .ddbs_assert_logic(overwrite, "overwrite")
+  .ddbs_assert_logic(quiet, "quiet")
 
 
  # 1. Prepare inputs
   
   ## 1.1. Normalize inputs (coerce tbl_duckdb_connection to duckspatial_df, 
   ## validate character table names)
-  x <- normalize_spatial_input(x, conn)
+  x <- .ddbs_normalize_input(x, conn)
 
   ## 1.2. Pre-extract attributes
   crs_x <- ddbs_crs(x, conn)
-  mode  <- get_mode(mode, name)
+  mode  <- .ddbs_get_mode(mode, name)
 
   ## 1.3. Resolve spatial connections and handle imports
-  resolve_conn <- resolve_spatial_connections(x, y = NULL, conn = conn, quiet = quiet)
+  resolve_conn <- .ddbs_resolve_conn(x, y = NULL, conn = conn, quiet = quiet)
   target_conn  <- resolve_conn$conn
   x            <- resolve_conn$x
   ## register cleanup of the connection
   on.exit(resolve_conn$cleanup(), add = TRUE)
 
   ## 1.4. Get list with query names for the input data
-  x_list <- get_query_list(x, target_conn)
+  x_list <- .ddbs_get_query_list(x, target_conn)
   on.exit(x_list$cleanup(), add = TRUE)
 
 
@@ -89,7 +89,7 @@ ddbs_generate_points <- function(
   bbox <- ddbs_bbox(x_list$query_name, by_feature = FALSE, conn = target_conn, quiet = TRUE)
 
   ## 2.2. Create the table and store it as a view
-  view_name_tbl <- ddbs_temp_view_name()
+  view_name_tbl <- .ddbs_temp_view_name()
   generate_points_query <- if (is.null(seed)) {
     glue::glue("ST_GeneratePoints({{min_x: {bbox$xmin}, min_y: {bbox$ymin}, max_x: {bbox$xmax}, max_y: {bbox$ymax}}}::BOX_2D, {n}) as geometry")
   } else {
@@ -108,7 +108,7 @@ ddbs_generate_points <- function(
   ## 2.3. Build base query  
   st_function <- "ST_Point(x, y)"
   base.query <- glue::glue("
-    SELECT {build_geom_query(st_function, name, crs_x, mode)} as geometry
+    SELECT {.ddbs_sql_geom(st_function, name, crs_x, mode)} as geometry
     FROM {view_name_tbl};
   ")  
 
@@ -116,7 +116,7 @@ ddbs_generate_points <- function(
   # 3. Table creation if name is provided, or 
   # create duckspatial_df or sf object if name is NULL
   if (!is.null(name)) {
-    create_duckdb_table(
+    .ddbs_create_table(
       conn      = target_conn,
       name      = name,
       query     = base.query,
@@ -124,7 +124,7 @@ ddbs_generate_points <- function(
       quiet     = quiet
     )
   } else {
-    ddbs_handle_query(
+    .ddbs_handle_query(
       query      = base.query,
       conn       = target_conn,
       mode       = mode,
@@ -222,7 +222,7 @@ ddbs_make_grid <- function(
 ) {
 
   # 0. Validate inputs
-  assert_xy(x, "x")
+  .ddbs_assert_xy(x, "x")
   if (!is.null(cellsize) && (!is.numeric(cellsize) || !length(cellsize) %in% 1:2 || anyNA(cellsize) || any(cellsize <= 0))) {
     cli::cli_abort("{.arg cellsize} must be one or two positive numeric values.")
   }
@@ -236,42 +236,42 @@ ddbs_make_grid <- function(
   if (!is.logical(all_touch) || length(all_touch) != 1 || is.na(all_touch)) {
     cli::cli_abort("{.arg all_touch} must be either TRUE or FALSE.")
   }
-  assert_conn_x_name(conn, x, name)
-  assert_conn_character(conn, x)
-  assert_name(name)
-  assert_name(mode, "mode")
-  assert_logic(overwrite, "overwrite")
-  assert_logic(quiet, "quiet")
+  .ddbs_assert_conn_x_name(conn, x, name)
+  .ddbs_assert_conn_character(conn, x)
+  .ddbs_assert_name(name)
+  .ddbs_assert_name(mode, "mode")
+  .ddbs_assert_logic(overwrite, "overwrite")
+  .ddbs_assert_logic(quiet, "quiet")
 
 
   # 1. Prepare inputs
 
   ## 1.1. Normalize inputs (coerce tbl_duckdb_connection to duckspatial_df,
   ## validate character table names)
-  x <- normalize_spatial_input(x, conn)
+  x <- .ddbs_normalize_input(x, conn)
 
   ## 1.2. Pre-extract attributes
   crs_x    <- ddbs_crs(x, conn)
   sf_col_x <- attr(x, "sf_column")
-  mode     <- get_mode(mode, name)
+  mode     <- .ddbs_get_mode(mode, name)
 
   ## 1.3. Resolve spatial connections and handle imports
-  resolve_conn <- resolve_spatial_connections(x, y = NULL, conn = conn, quiet = quiet)
+  resolve_conn <- .ddbs_resolve_conn(x, y = NULL, conn = conn, quiet = quiet)
   target_conn  <- resolve_conn$conn
   x            <- resolve_conn$x
   ## register cleanup of the connection
   on.exit(resolve_conn$cleanup(), add = TRUE)
 
   ## 1.4. Get list with query names for the input data
-  x_list <- get_query_list(x, target_conn)
+  x_list <- .ddbs_get_query_list(x, target_conn)
   on.exit(x_list$cleanup(), add = TRUE)
 
 
   # 2. Prepare the query
 
   ## 2.1. Get the geometry column name
-  x_geom <- sf_col_x %||% get_geom_name(target_conn, x_list$query_name)
-  assert_geometry_column(x_geom, x_list)
+  x_geom <- sf_col_x %||% .ddbs_get_geom_name(target_conn, x_list$query_name)
+  .ddbs_assert_geometry_column(x_geom, x_list)
 
   ## 2.2. Grid parameters: cell size (given, or from `n` over the bbox of
   ## the whole input) and origin (bottom-left corner of the whole input by
@@ -309,7 +309,7 @@ ddbs_make_grid <- function(
   }
 
   ## 2.4. Build the base query
-  geom_ident <- sql_ident(x_geom)
+  geom_ident <- .ddbs_sql_ident(x_geom)
   base.query <- glue::glue("
     WITH cells AS (
       SELECT
@@ -324,7 +324,7 @@ ddbs_make_grid <- function(
     )
     SELECT
       * EXCLUDE (cell),
-      {build_geom_query(st_function, name, crs_x, mode)} AS {geom_ident}
+      {.ddbs_sql_geom(st_function, name, crs_x, mode)} AS {geom_ident}
     FROM cells;
   ")
 
@@ -332,7 +332,7 @@ ddbs_make_grid <- function(
   # 3. Table creation if name is provided, or
   # create duckspatial_df or sf object if name is NULL
   if (!is.null(name)) {
-    create_duckdb_table(
+    .ddbs_create_table(
       conn      = target_conn,
       name      = name,
       query     = base.query,
@@ -340,7 +340,7 @@ ddbs_make_grid <- function(
       quiet     = quiet
     )
   } else {
-    ddbs_handle_query(
+    .ddbs_handle_query(
       query  = base.query,
       conn   = target_conn,
       mode   = mode,

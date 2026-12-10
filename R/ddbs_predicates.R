@@ -145,15 +145,15 @@ ddbs_predicate <- function(
 
   
   ## 0. Handle errors
-  assert_xy(x, "x")
-  assert_xy(y, "y")
-  assert_name(id_x, "id_x")
-  assert_name(id_y, "id_y")
-  assert_logic(sparse, "sparse")
-  assert_name(name)
-  assert_mode(mode)
-  assert_logic(overwrite, "overwrite")
-  assert_logic(quiet, "quiet")
+  .ddbs_assert_xy(x, "x")
+  .ddbs_assert_xy(y, "y")
+  .ddbs_assert_name(id_x, "id_x")
+  .ddbs_assert_name(id_y, "id_y")
+  .ddbs_assert_logic(sparse, "sparse")
+  .ddbs_assert_name(name)
+  .ddbs_assert_mode(mode)
+  .ddbs_assert_logic(overwrite, "overwrite")
+  .ddbs_assert_logic(quiet, "quiet")
 
   ## Validate predicate early (it aborts on invalid)
   st_predicate <- get_st_predicate(predicate)
@@ -162,7 +162,7 @@ ddbs_predicate <- function(
   # 1. Manage connection to DB
 
   ## 1.1. Pre-extract attributes (CRS and geometry column name)
-  ## this step should be before normalize_spatial_input()
+  ## this step should be before .ddbs_normalize_input()
   crs_x <- if (is.null(conn_x)) ddbs_crs(x, conn) else ddbs_crs(x, conn_x)
   crs_y <- if (is.null(conn_y)) ddbs_crs(y, conn) else ddbs_crs(y, conn_y)
   sf_col_x <- attr(x, "sf_column")
@@ -174,17 +174,17 @@ ddbs_predicate <- function(
 
   ## 1.3. Normalize inputs: coerce tbl_duckdb_connection to duckspatial_df, 
   ## validate character table names
-  x <- normalize_spatial_input(x, conn_x)
-  y <- normalize_spatial_input(y, conn_y)
+  x <- .ddbs_normalize_input(x, conn_x)
+  y <- .ddbs_normalize_input(y, conn_y)
 
   ## 1.4. Get mode - If it's NULL, it will use the duckspatial.mode option
-  mode <- get_mode(mode, name)
+  mode <- .ddbs_get_mode(mode, name)
 
 
   # 2. Manage connection to DB
 
   ## 2.1. Resolve connections and handle imports
-  resolve_conn <- resolve_spatial_connections(x, y, conn, conn_x, conn_y, quiet = quiet)
+  resolve_conn <- .ddbs_resolve_conn(x, y, conn, conn_x, conn_y, quiet = quiet)
   target_conn  <- resolve_conn$conn
   x            <- resolve_conn$x
   y            <- resolve_conn$y
@@ -194,9 +194,9 @@ ddbs_predicate <- function(
   }
 
   ## 2.2. Get query list of table names
-  x_list <- get_query_list(x, target_conn)
+  x_list <- .ddbs_get_query_list(x, target_conn)
   on.exit(x_list$cleanup(), add = TRUE)
-  y_list <- get_query_list(y, target_conn)
+  y_list <- .ddbs_get_query_list(y, target_conn)
   on.exit(y_list$cleanup(), add = TRUE)
 
   ## check if id column name exists in x or y
@@ -205,7 +205,7 @@ ddbs_predicate <- function(
 
   ## CRS already extracted at start of function
   if (!is.null(crs_x) && !is.null(crs_y)) {
-      if (!crs_equal(crs_x, crs_y)) {
+      if (!.ddbs_crs_equal(crs_x, crs_y)) {
         cli::cli_abort("The Coordinates Reference System of {.arg x} and {.arg y} is different.")
       }
   } else {
@@ -216,10 +216,10 @@ ddbs_predicate <- function(
   # 3. Prepare parameters for the query
 
   ## 3.1. Get names of geometry columns (use saved sf_col_x from before transformation)
-  x_geom <- sf_col_x %||% get_geom_name(target_conn, x_list$query_name)
-  y_geom <- sf_col_y %||% get_geom_name(target_conn, y_list$query_name)
-  assert_geometry_column(x_geom, x_list)
-  assert_geometry_column(y_geom, y_list)
+  x_geom <- sf_col_x %||% .ddbs_get_geom_name(target_conn, x_list$query_name)
+  y_geom <- sf_col_y %||% .ddbs_get_geom_name(target_conn, y_list$query_name)
+  .ddbs_assert_geometry_column(x_geom, x_list)
+  .ddbs_assert_geometry_column(y_geom, y_list)
   
   ## 3.2. Build predicate expression
   if (st_predicate == "ST_DWithin") {
@@ -234,27 +234,27 @@ ddbs_predicate <- function(
     ## projected CRS: planar (distance in CRS units)
     if (crs_measure_info(crs_x)$geographic) {
       assert_dwithin_points(target_conn, x_list$query_name, y_list$query_name)
-      # predicate_expr <- glue::glue("ST_DWithin_Spheroid(x.{sql_ident(x_geom)}, y.{sql_ident(y_geom)}, {distance})")
-      # predicate_expr <- glue::glue("ST_DWithin_Spheroid(ST_FlipCoordinates(x.{sql_ident(x_geom)}), ST_FlipCoordinates(y.{sql_ident(y_geom)}), {distance})")
+      # predicate_expr <- glue::glue("ST_DWithin_Spheroid(x.{.ddbs_sql_ident(x_geom)}, y.{.ddbs_sql_ident(y_geom)}, {distance})")
+      # predicate_expr <- glue::glue("ST_DWithin_Spheroid(ST_FlipCoordinates(x.{.ddbs_sql_ident(x_geom)}), ST_FlipCoordinates(y.{.ddbs_sql_ident(y_geom)}), {distance})")
         predicate_expr <- glue::glue(
         "ST_DWithin_Spheroid(
-          ST_Point(ST_X(x.{sql_ident(x_geom)}), ST_Y(x.{sql_ident(x_geom)})),
-          ST_Point(ST_X(y.{sql_ident(y_geom)}), ST_Y(y.{sql_ident(y_geom)})),
+          ST_Point(ST_X(x.{.ddbs_sql_ident(x_geom)}), ST_Y(x.{.ddbs_sql_ident(x_geom)})),
+          ST_Point(ST_X(y.{.ddbs_sql_ident(y_geom)}), ST_Y(y.{.ddbs_sql_ident(y_geom)})),
           {distance}
         )"
       )
-      if (!crs_equal(crs_x, 4326)) {
+      if (!.ddbs_crs_equal(crs_x, 4326)) {
         cli::cli_warn(
           "Inputs are in {.val {crs_x$input}}, not {.val EPSG:4326}. Distance calculations may be less accurate. Consider transforming to {.val EPSG:4326} or a projected CRS."
         )
       }
     } else {
-      predicate_expr <- glue::glue("ST_DWithin(x.{sql_ident(x_geom)}, y.{sql_ident(y_geom)}, {distance})")
+      predicate_expr <- glue::glue("ST_DWithin(x.{.ddbs_sql_ident(x_geom)}, y.{.ddbs_sql_ident(y_geom)}, {distance})")
     }
     
     
   } else {
-    predicate_expr <- glue::glue("{st_predicate}(x.{sql_ident(x_geom)}, y.{sql_ident(y_geom)})")
+    predicate_expr <- glue::glue("{st_predicate}(x.{.ddbs_sql_ident(x_geom)}, y.{.ddbs_sql_ident(y_geom)})")
   }
 
 
@@ -290,8 +290,8 @@ ddbs_predicate <- function(
   } else if (mode == "duckspatial") {
     
     ## Resolve identifiers
-    x_id_expr <- if (is.null(id_x)) "row_number() OVER () AS id_x" else glue::glue("{sql_ident(id_x)} AS id_x")
-    y_id_expr <- if (is.null(id_y)) "row_number() OVER () AS id_y" else glue::glue("{sql_ident(id_y)} AS id_y")
+    x_id_expr <- if (is.null(id_x)) "row_number() OVER () AS id_x" else glue::glue("{.ddbs_sql_ident(id_x)} AS id_x")
+    y_id_expr <- if (is.null(id_y)) "row_number() OVER () AS id_y" else glue::glue("{.ddbs_sql_ident(id_y)} AS id_y")
 
      if (sparse) {
     
@@ -318,7 +318,7 @@ ddbs_predicate <- function(
       )$id_y
       
       pivot_list <- paste(
-        glue::glue("SUM(CASE WHEN id_y = '{y_ids}' AND predicate THEN 1 ELSE 0 END)::BOOLEAN AS {sql_ident(y_ids)}"),
+        glue::glue("SUM(CASE WHEN id_y = '{y_ids}' AND predicate THEN 1 ELSE 0 END)::BOOLEAN AS {.ddbs_sql_ident(y_ids)}"),
         collapse = ",\n"
       )
       

@@ -1,15 +1,25 @@
 #' Create a duckspatial lazy spatial data frame
 #'
-#' Extends tbl_duckdb_connection with spatial metadata (CRS, geometry column).
+#' Low-level constructor for developers of packages extending duckspatial.
+#' It extends a `tbl_duckdb_connection` with spatial metadata (CRS, geometry
+#' column). Users should call [as_duckspatial_df()] instead, which also
+#' detects the geometry column and CRS.
+#'
+#' When `x` is a modified lazy table (no `source_table`) and `source_conn` is
+#' given, its query is first materialized to a temporary table (or view, if
+#' `create_view = TRUE`), so that the result has a source table.
 #'
 #' @param x Input: tbl_duckdb_connection, tbl_lazy, or similar dbplyr object
 #' @param crs CRS object or string
 #' @param geom_col Name of geometry column (default: "geom")
 #' @param source_table Name of the source table if applicable
 #' @param source_conn Name of the source connection if applicable
-#' @param create_view Logical. If TRUE, creates a temporary view for the input query. 
+#' @param create_view Logical. If TRUE, creates a temporary view for the input query.
 #' Otherwise it generates a temporary table.
 #' @return A duckspatial_df object
+#' @seealso [duckspatial-dev-output] (`.ddbs_handle_query()` returns a
+#'   `duckspatial_df` from a query).
+#' @export
 #' @keywords internal
 new_duckspatial_df <- function(
   x, 
@@ -29,10 +39,10 @@ new_duckspatial_df <- function(
     # Here we won't have a source table, so we will need to create it
     if (create_view) {
       which <- "VIEW"
-      source_table <- ddbs_temp_view_name()
+      source_table <- .ddbs_temp_view_name()
     } else {
       which <- "TABLE"
-      source_table <- ddbs_temp_table_name()
+      source_table <- .ddbs_temp_table_name()
     }
 
     # Use sql_render to extract the query
@@ -145,7 +155,7 @@ as_duckspatial_df.sf <- function(x, conn = NULL, crs = NULL, geom_col = NULL, ..
   }
   
   # Register sf as temp view
-  view_name <- ddbs_temp_view_name()
+  view_name <- .ddbs_temp_view_name()
   ddbs_write_table(
     conn = conn,
     data = x,
@@ -199,7 +209,7 @@ as_duckspatial_df.tbl_duckdb_connection <- function(
     }
   }
   
-  # Extract source table for efficient get_query_list path
+  # Extract source table for efficient .ddbs_get_query_list path
   source_table <- tryCatch({
     rem_name <- dbplyr::remote_name(x)
     if (is.null(rem_name)) NULL else as.character(rem_name)
@@ -245,10 +255,10 @@ as_duckspatial_df.tbl_lazy <- function(
   
   # Auto-detect geometry column
   if (is.null(geom_col)) {
-    geom_col <- get_geom_name(conn, x)
+    geom_col <- .ddbs_get_geom_name(conn, x)
   }
   
-  # Extract source table for efficient get_query_list path
+  # Extract source table for efficient .ddbs_get_query_list path
   source_table <- tryCatch(
     as.character(dbplyr::remote_name(x)),
     error = function(e) NULL
@@ -292,7 +302,7 @@ as_duckspatial_df.character <- function(
   
   # Auto-detect geometry column
   if (is.null(geom_col)) {
-    geom_col <- get_geom_name(conn, x)
+    geom_col <- .ddbs_get_geom_name(conn, x)
   }
 
   # Auto-detect CRS if not provided
@@ -373,7 +383,7 @@ as_duckspatial_df.data.frame <- function(
    # Upload to DuckDB
    if (is.null(conn)) conn <- ddbs_default_conn()
    
-   view_name <- ddbs_temp_table_name()
+   view_name <- .ddbs_temp_table_name()
    DBI::dbWriteTable(conn, view_name, x, temporary = TRUE)
    
    lazy_tbl <- dplyr::tbl(conn, view_name)
@@ -396,26 +406,26 @@ handle_heterogeneous_ingestion <- function(x, conn, crs, geom_col, ...) {
   na.fail <- dots$na.fail %||% TRUE
   
   # 1. Normalize/Resolve
-  # We avoid normalize_spatial_input here because it calls as_duckspatial_df,
+  # We avoid .ddbs_normalize_input here because it calls as_duckspatial_df,
   # which might call us back. We just need a connection and a query name.
   target_conn <- conn %||% get_conn_from_input(x) %||% ddbs_default_conn()
   
   if (inherits(x, "sf")) {
      # Already handled by as_duckspatial_df.sf before calling us
   } else if (is.data.frame(x)) {
-     view_name <- ddbs_temp_table_name()
+     view_name <- .ddbs_temp_table_name()
      DBI::dbWriteTable(target_conn, view_name, x, temporary = TRUE)
      x <- view_name
   }
   
-  resolve_conn <- resolve_spatial_connections(x, y = NULL, conn = target_conn, quiet = TRUE)
+  resolve_conn <- .ddbs_resolve_conn(x, y = NULL, conn = target_conn, quiet = TRUE)
   target_conn <- resolve_conn$conn
   on.exit(resolve_conn$cleanup(), add = TRUE)
   
-  x_list <- get_query_list(resolve_conn$x, target_conn)
+  x_list <- .ddbs_get_query_list(resolve_conn$x, target_conn)
   on.exit(x_list$cleanup(), add = TRUE)
   
-  # We use geom_col as intermediate name, ddbs_handle_query will use it
+  # We use geom_col as intermediate name, .ddbs_handle_query will use it
   target_geom <- geom_col %||% "geom"
   
   if (!is.null(coords)) {
@@ -447,11 +457,11 @@ handle_heterogeneous_ingestion <- function(x, conn, crs, geom_col, ...) {
     
     query <- glue::glue("
       {select_clause}
-      {build_geom_query(st_function, name = NULL, crs = crs, mode = 'duckspatial')} as {sql_ident(target_geom)}
+      {.ddbs_sql_geom(st_function, name = NULL, crs = crs, mode = 'duckspatial')} as {.ddbs_sql_ident(target_geom)}
       FROM {x_list$query_name}
     ")
     
-    return(ddbs_handle_query(
+    return(.ddbs_handle_query(
       query = query,
       conn = target_conn,
       mode = "duckspatial",
@@ -462,7 +472,7 @@ handle_heterogeneous_ingestion <- function(x, conn, crs, geom_col, ...) {
   
   if (!is.null(wkt)) {
     # WKT internal logic
-    assert_character_scalar(wkt, "wkt")
+    .ddbs_assert_character_scalar(wkt, "wkt")
     
     # 2. Validation
     wkt_quoted <- paste0('"', wkt, '"')
@@ -492,11 +502,11 @@ handle_heterogeneous_ingestion <- function(x, conn, crs, geom_col, ...) {
     
     query <- glue::glue("
       {select_clause}
-      {build_geom_query(st_function, name = NULL, crs = crs, mode = 'duckspatial')} as {sql_ident(target_geom)}
+      {.ddbs_sql_geom(st_function, name = NULL, crs = crs, mode = 'duckspatial')} as {.ddbs_sql_ident(target_geom)}
       FROM {x_list$query_name}
     ")
     
-    return(ddbs_handle_query(
+    return(.ddbs_handle_query(
       query = query,
       conn = target_conn,
       mode = "duckspatial",

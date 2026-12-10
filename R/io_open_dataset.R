@@ -139,7 +139,7 @@ ddbs_open_dataset <- function(path,
       )
 
       result <- tryCatch({
-        name_list <- get_query_name(layer)
+        name_list <- .ddbs_get_query_name(layer)
         if (!table_exists(local_conn, name_list$table_name, name_list$schema_name)) {
           cli::cli_abort("Table {.val {layer}} is not present in DuckDB database {.file {path}}.")
         }
@@ -163,7 +163,7 @@ ddbs_open_dataset <- function(path,
         ")
   }
   
-  view_name <- ddbs_temp_view_name()
+  view_name <- .ddbs_temp_view_name()
   
   # -- QUERY CONSTRUCTION --
   
@@ -195,7 +195,7 @@ ddbs_open_dataset <- function(path,
       # We check by trying to read the first row with read_parquet
       # We use tryCatch to detect failure (bad magic bytes)
       is_parquet_check <- tryCatch({
-          DBI::dbGetQuery(conn, glue::glue("SELECT 1 FROM read_parquet({ddbs_quote_sql_string(NULL, path)}) LIMIT 1"))
+          DBI::dbGetQuery(conn, glue::glue("SELECT 1 FROM read_parquet({.ddbs_sql_string(NULL, path)}) LIMIT 1"))
           TRUE
       }, error = function(e) FALSE)
       
@@ -229,7 +229,7 @@ ddbs_open_dataset <- function(path,
           p_args_str <- paste0(", ", paste(p_args, collapse = ", "))
       }
       
-      scan_query <- glue::glue("read_parquet({ddbs_quote_sql_string(NULL, path)}{p_args_str})")
+      scan_query <- glue::glue("read_parquet({.ddbs_sql_string(NULL, path)}{p_args_str})")
       
       # Resolve geometry column
       try_cols <- tryCatch({
@@ -285,15 +285,15 @@ ddbs_open_dataset <- function(path,
       geom_col <- "geom" # Standard for ST_ReadSHP
       # Dedicated ST_ReadSHP path
       if (!is.null(shp_encoding)) {
-        view_from <- glue::glue("ST_ReadSHP({ddbs_quote_sql_string(NULL, path)}, encoding := '{shp_encoding}')")
+        view_from <- glue::glue("ST_ReadSHP({.ddbs_sql_string(NULL, path)}, encoding := '{shp_encoding}')")
       } else {
-        view_from <- glue::glue("ST_ReadSHP({ddbs_quote_sql_string(NULL, path)})")
+        view_from <- glue::glue("ST_ReadSHP({.ddbs_sql_string(NULL, path)})")
       }
 
   } else if (is_dedicated_osm) {
        # Dedicated ST_ReadOSM path
         geom_col <- NA_character_ # Signal no geometry
-        view_from <- glue::glue("ST_ReadOSM({ddbs_quote_sql_string(NULL, path)})")
+        view_from <- glue::glue("ST_ReadOSM({.ddbs_sql_string(NULL, path)})")
 
   } else {
       # Standard ST_Read (GDAL)
@@ -344,7 +344,7 @@ ddbs_open_dataset <- function(path,
           args_str <- paste0(", ", paste(args_list, collapse = ", "))
       }
       
-      query_str <- glue::glue("ST_Read({ddbs_quote_sql_string(NULL, path)}{args_str})")
+      query_str <- glue::glue("ST_Read({.ddbs_sql_string(NULL, path)}{args_str})")
 
       # Tell the user which layer is opened when the file has several
       if (is.null(layer)) {
@@ -564,7 +564,7 @@ ddbs_set_view_geometry_crs <- function(conn, view_name, view_from, view_cols,
   }
 
   q_geom <- DBI::dbQuoteIdentifier(conn, geom_col)
-  q_crs <- ddbs_quote_sql_string(conn, lit$literal)
+  q_crs <- .ddbs_sql_string(conn, lit$literal)
   query <- glue::glue("
     CREATE OR REPLACE TEMPORARY VIEW {view_name} AS
     SELECT * REPLACE (ST_SetCRS({q_geom}, {q_crs}) AS {q_geom})
@@ -651,7 +651,7 @@ warn_default_layer <- function(conn, path) {
   layers <- tryCatch({
     meta <- DBI::dbGetQuery(
       conn,
-      glue::glue("SELECT layers FROM ST_Read_Meta({ddbs_quote_sql_string(NULL, path)})")
+      glue::glue("SELECT layers FROM ST_Read_Meta({.ddbs_sql_string(NULL, path)})")
     )
     meta$layers[[1]]$name
   }, error = function(e) NULL)
@@ -782,7 +782,7 @@ geoarrow_arrow_schema_info <- function(path) {
 geoarrow_geo_metadata_info <- function(path, conn) {
   meta <- tryCatch({
     res <- DBI::dbGetQuery(conn, glue::glue("
-      SELECT value FROM parquet_kv_metadata({ddbs_quote_sql_string(conn, path)})
+      SELECT value FROM parquet_kv_metadata({.ddbs_sql_string(conn, path)})
       WHERE decode(key) = 'geo' LIMIT 1
     "))
     if (nrow(res) == 0) NULL else jsonlite::fromJSON(rawToChar(res$value[[1]]), simplifyVector = FALSE)
@@ -835,7 +835,7 @@ geoarrow_native_info <- function(path, conn, cols, geom_col = NULL) {
   if (grepl("[*?\\[]", path)) {
     first_file <- tryCatch(
       DBI::dbGetQuery(conn, glue::glue(
-        "SELECT file FROM glob({ddbs_quote_sql_string(conn, path)}) ORDER BY file LIMIT 1"
+        "SELECT file FROM glob({.ddbs_sql_string(conn, path)}) ORDER BY file LIMIT 1"
       ))$file[1],
       error = function(e) NA_character_
     )

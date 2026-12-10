@@ -1,6 +1,6 @@
 testthat::skip_on_cran()
 
-test_that("get_query_list handles sf objects", {
+test_that(".ddbs_get_query_list handles sf objects", {
   skip_if_not_installed("sf")
   skip_if_not_installed("duckdb")
   
@@ -8,7 +8,7 @@ test_that("get_query_list handles sf objects", {
   nc_sf <- sf::st_read(system.file("shape/nc.shp", package = "sf"), quiet = TRUE)
   
   # Action
-  res <- get_query_list(nc_sf, conn)
+  res <- .ddbs_get_query_list(nc_sf, conn)
   
   # Verify
   expect_true(grepl("temp_view_", res$query_name))
@@ -23,7 +23,7 @@ test_that("get_query_list handles sf objects", {
   expect_false(DBI::dbExistsTable(conn, res$query_name))
 })
 
-test_that("get_query_list handles duckspatial_df with source_table", {
+test_that(".ddbs_get_query_list handles duckspatial_df with source_table", {
   skip_if_not_installed("sf")
   skip_if_not_installed("duckdb")
   
@@ -34,7 +34,7 @@ test_that("get_query_list handles duckspatial_df with source_table", {
   ds <- as_duckspatial_df("nc_source", conn = conn, crs = sf::st_crs(nc_sf))
   
   # Action
-  res <- get_query_list(ds, conn)
+  res <- .ddbs_get_query_list(ds, conn)
   
   # Verify - should return source name directly
   # expect_equal(res$query_name, "nc_source")
@@ -52,7 +52,7 @@ test_that("get_query_list handles duckspatial_df with source_table", {
   )
 })
 
-test_that("get_query_list handles duckspatial_df WITHOUT source_table (efficient fallback)", {
+test_that(".ddbs_get_query_list handles duckspatial_df WITHOUT source_table (efficient fallback)", {
   skip_if_not_installed("sf")
   skip_if_not_installed("duckdb")
   
@@ -67,7 +67,7 @@ test_that("get_query_list handles duckspatial_df WITHOUT source_table (efficient
   attr(ds, "source_table") <- NULL
   
   # Action
-  res <- get_query_list(ds, conn)
+  res <- .ddbs_get_query_list(ds, conn)
   
   # Verify
   expect_true(grepl("temp_view_", res$query_name))
@@ -82,7 +82,7 @@ test_that("get_query_list handles duckspatial_df WITHOUT source_table (efficient
   expect_false(DBI::dbExistsTable(conn, res$query_name))
 })
 
-test_that("get_query_list handles tbl_lazy objects", {
+test_that(".ddbs_get_query_list handles tbl_lazy objects", {
   skip_if_not_installed("sf")
   skip_if_not_installed("duckdb")
   
@@ -92,7 +92,7 @@ test_that("get_query_list handles tbl_lazy objects", {
   tbl_lazy <- dplyr::tbl(conn, "mtcars_test") |> dplyr::filter(mpg > 20)
   
   # Action
-  res <- get_query_list(tbl_lazy, conn)
+  res <- .ddbs_get_query_list(tbl_lazy, conn)
   
   # Verify
   expect_true(grepl("temp_view_", res$query_name))
@@ -107,12 +107,12 @@ test_that("get_query_list handles tbl_lazy objects", {
   expect_false(DBI::dbExistsTable(conn, res$query_name))
 })
 
-test_that("get_query_list handles character inputs", {
+test_that(".ddbs_get_query_list handles character inputs", {
   conn <- ddbs_temp_conn()
   DBI::dbWriteTable(conn, "plain_table", data.frame(id = 1))
   
   # Action
-  res <- get_query_list("plain_table", conn)
+  res <- .ddbs_get_query_list("plain_table", conn)
   
   # Verify: wrapped in a temp view, so any table name is safe to use in SQL (#168)
   expect_match(res$query_name, "^temp_view_")
@@ -124,10 +124,10 @@ test_that("get_query_list handles character inputs", {
   expect_true(DBI::dbExistsTable(conn, "plain_table"))
 })
 
-test_that("get_query_list uses source_table directly for unmodified duckspatial_df", {
+test_that(".ddbs_get_query_list uses source_table directly for unmodified duckspatial_df", {
   ds <- as_duckspatial_df(nc_sf)
 
-  res <- get_query_list(ds, dbplyr::remote_con(ds))
+  res <- .ddbs_get_query_list(ds, dbplyr::remote_con(ds))
   on.exit(res$cleanup(), add = TRUE)
 
   expect_equal(res$query_name, attr(ds, "source_table"))
@@ -149,7 +149,7 @@ test_that("ddbs_* functions respect dplyr verbs without a duckspatial_df method 
     v <- verbs[[verb]]
     expected <- nrow(dplyr::collect(v))
 
-    res <- get_query_list(v, conn)
+    res <- .ddbs_get_query_list(v, conn)
     n_query <- DBI::dbGetQuery(conn, glue::glue("SELECT COUNT(*) AS n FROM {res$query_name}"))$n
     res$cleanup()
 
@@ -160,7 +160,7 @@ test_that("ddbs_* functions respect dplyr verbs without a duckspatial_df method 
 })
 
 
-test_that("get_query_list cleanup unregisters the Arrow data for sf input", {
+test_that(".ddbs_get_query_list cleanup unregisters the Arrow data for sf input", {
   skip_if_not_installed("sf")
   skip_if_not_installed("duckdb")
 
@@ -168,7 +168,7 @@ test_that("get_query_list cleanup unregisters the Arrow data for sf input", {
   nc_sf <- sf::st_read(system.file("shape/nc.shp", package = "sf"), quiet = TRUE)
   before <- duckdb::duckdb_list_arrow(conn)
 
-  res <- get_query_list(nc_sf, conn)
+  res <- .ddbs_get_query_list(nc_sf, conn)
   expect_in(paste0("__raw_", res$query_name), duckdb::duckdb_list_arrow(conn))
 
   res$cleanup()
@@ -194,13 +194,13 @@ test_that("ddbs_* calls on sf input do not leak Arrow registrations", {
   expect_equal(nrow(ddbs_collect(out)), nrow(nc_sf))
 })
 
-test_that("get_query_list cleanup unregisters a plain data.frame", {
+test_that(".ddbs_get_query_list cleanup unregisters a plain data.frame", {
   skip_if_not_installed("duckdb")
 
   conn <- ddbs_temp_conn()
   df <- data.frame(a = 1:3)
 
-  res <- get_query_list(df, conn)
+  res <- .ddbs_get_query_list(df, conn)
   expect_equal(nrow(DBI::dbGetQuery(conn, paste("SELECT * FROM", res$query_name))), 3L)
 
   # duckdb_register() keeps the R data.frame alive until duckdb_unregister();

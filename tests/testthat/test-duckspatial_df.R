@@ -21,7 +21,7 @@ test_that("new_duckspatial_df creates valid duckspatial_df objects", {
   expect_s3_class(result, "duckspatial_df")
   expect_s3_class(result, "tbl_lazy")
   expect_equal(attr(result, "sf_column"), "geometry")
-  expect_true(duckspatial:::crs_equal(attr(result, "crs"), sf::st_crs(nc_sf)))
+  expect_true(.ddbs_crs_equal(attr(result, "crs"), sf::st_crs(nc_sf)))
   expect_equal(attr(result, "source_table"), "nc_test")
 })
 
@@ -56,7 +56,7 @@ test_that("as_duckspatial_df.sf works correctly", {
   
   expect_s3_class(result, "duckspatial_df")
   expect_s3_class(result, "tbl_lazy")
-  expect_true(duckspatial:::crs_equal(attr(result, "crs"), sf::st_crs(nc_sf)))
+  expect_true(.ddbs_crs_equal(attr(result, "crs"), sf::st_crs(nc_sf)))
   expect_equal(attr(result, "sf_column"), attr(nc_sf, "sf_column"))
 })
 
@@ -69,7 +69,7 @@ test_that("as_duckspatial_df.tbl_duckdb_connection works correctly", {
   result <- as_duckspatial_df(lazy_tbl)
   
   expect_s3_class(result, "duckspatial_df")
-  expect_true(duckspatial:::crs_equal(attr(result, "crs"), sf::st_crs(nc_sf)))
+  expect_true(.ddbs_crs_equal(attr(result, "crs"), sf::st_crs(nc_sf)))
 })
 
 test_that("as_duckspatial_df.tbl_lazy works correctly", {
@@ -80,7 +80,7 @@ test_that("as_duckspatial_df.tbl_lazy works correctly", {
   result <- as_duckspatial_df(lazy_tbl, crs = sf::st_crs(nc_sf))  
   
   expect_s3_class(result, "duckspatial_df")
-  expect_true(duckspatial:::crs_equal(attr(result, "crs"), sf::st_crs(nc_sf)))
+  expect_true(.ddbs_crs_equal(attr(result, "crs"), sf::st_crs(nc_sf)))
 })
 
 test_that("as_duckspatial_df.character works correctly", {

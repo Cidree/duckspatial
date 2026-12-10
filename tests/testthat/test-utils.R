@@ -36,7 +36,7 @@ test_that("crs_to_sql handles various inputs correctly", {
   expect_equal(crs_to_sql(NA), "NULL")
 })
 
-test_that("assert_col_exists validates database columns", {
+test_that(".ddbs_assert_col_exists validates database columns", {
   skip_if_not_installed("duckdb")
   
   # Setup dummy connection and table
@@ -46,19 +46,19 @@ test_that("assert_col_exists validates database columns", {
   DBI::dbExecute(conn, "CREATE TABLE test_utils (id INTEGER, val_a DOUBLE, val_b DOUBLE)")
 
   # Success cases
-  expect_no_error(assert_col_exists(conn, "test_utils", "id", "my_func"))
-  expect_no_error(assert_col_exists(conn, "test_utils", c("id", "val_a"), "my_func"))
+  expect_no_error(.ddbs_assert_col_exists(conn, "test_utils", "id", "my_func"))
+  expect_no_error(.ddbs_assert_col_exists(conn, "test_utils", c("id", "val_a"), "my_func"))
 
   # Failure cases
   # 1. Single missing column
   expect_error(
-    assert_col_exists(conn, "test_utils", "missing_col", "test_ref"),
+    .ddbs_assert_col_exists(conn, "test_utils", "missing_col", "test_ref"),
     "missing_col"
   )
   
   # 2. Partial missing columns
   expect_error(
-    assert_col_exists(conn, "test_utils", c("id", "missing_one"), "test_ref"),
+    .ddbs_assert_col_exists(conn, "test_utils", c("id", "missing_one"), "test_ref"),
     "missing_one"
   )
 })

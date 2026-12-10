@@ -251,7 +251,7 @@ ddbs_force_3d <- function(
       overwrite = overwrite,
       quiet = quiet,
       fun = st_fun,
-      other_args = if (is.numeric(var)) var else sql_ident(var)
+      other_args = if (is.numeric(var)) var else .ddbs_sql_ident(var)
   )
   
 }
@@ -274,7 +274,7 @@ ddbs_force_4d <- function(
   
 
   # 1. Build ST_Force4D parameters string
-  quote_var <- function(v) if (is.numeric(v)) v else sql_ident(v)
+  quote_var <- function(v) if (is.numeric(v)) v else .ddbs_sql_ident(v)
   force_args <- glue::glue("{quote_var(var_z)}, {quote_var(var_m)}")
 
   
