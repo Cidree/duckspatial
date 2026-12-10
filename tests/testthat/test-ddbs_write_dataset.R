@@ -17,6 +17,14 @@ parquet_geo_crs_metadata <- function(conn, path) {
   res$geo[[1]]
 }
 
+# Count the rows of a table in a DuckDB file, closing the connection that
+# ddbs_open_dataset() opens for it (Windows keeps the file locked otherwise)
+duckdb_layer_nrow <- function(path, layer) {
+  ds <- ddbs_open_dataset(path, layer = layer)
+  on.exit(ddbs_stop_conn(dbplyr::remote_con(ds)), add = TRUE)
+  nrow(ddbs_collect(ds))
+}
+
 sf_read_parquet_or_null <- function(path) {
   tryCatch(
     sf::st_read(path, quiet = TRUE),
@@ -352,16 +360,14 @@ describe("ddbs_write_dataset() layer argument", {
     f <- tempfile(fileext = ".duckdb")
     on.exit(unlink(f), add = TRUE)
     ddbs_write_dataset(nc_ddbs, f, quiet = TRUE)
-    ds <- ddbs_open_dataset(f, layer = tools::file_path_sans_ext(basename(f)))
-    expect_equal(nrow(ddbs_collect(ds)), nrow(nc_sf))
+    expect_equal(duckdb_layer_nrow(f, tools::file_path_sans_ext(basename(f))), nrow(nc_sf))
   })
 
   it("uses layer as the DuckDB table name", {
     f <- tempfile(fileext = ".duckdb")
     on.exit(unlink(f), add = TRUE)
     ddbs_write_dataset(nc_ddbs, f, layer = "counties", quiet = TRUE)
-    ds <- ddbs_open_dataset(f, layer = "counties")
-    expect_equal(nrow(ddbs_collect(ds)), nrow(nc_sf))
+    expect_equal(duckdb_layer_nrow(f, "counties"), nrow(nc_sf))
   })
 
   it("errors when layer and options$LAYER_NAME conflict", {
@@ -446,8 +452,8 @@ describe("ddbs_write_dataset() multi-layer output", {
     suppressWarnings(suppressMessages(
       ddbs_write_dataset(head(nc_ddbs, 5), f, layer = "nc_2", overwrite = TRUE, quiet = TRUE)
     ))
-    expect_equal(nrow(ddbs_collect(ddbs_open_dataset(f, layer = "nc_1"))), nrow(nc_sf))
-    expect_equal(nrow(ddbs_collect(ddbs_open_dataset(f, layer = "nc_2"))), 5)
+    expect_equal(duckdb_layer_nrow(f, "nc_1"), nrow(nc_sf))
+    expect_equal(duckdb_layer_nrow(f, "nc_2"), 5)
   })
 
   it("still errors for an existing single-layer file without overwrite", {

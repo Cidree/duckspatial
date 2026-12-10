@@ -62,7 +62,8 @@ duckdb_file_info <- function(path) {
     exists = FALSE,
     size = NA_real_,
     valid = FALSE,
-    empty = FALSE
+    empty = FALSE,
+    locked = FALSE
   )
 
   if (!is.character(path) || length(path) != 1 || grepl("^[[:alpha:]][[:alnum:].+-]*://", path)) {
@@ -82,7 +83,13 @@ duckdb_file_info <- function(path) {
     return(result)
   }
 
-  con <- file(path, "rb")
+  # On Windows a database file held open by a DuckDB connection is locked and
+  # cannot be read; let DuckDB, which shares the open instance, decide instead
+  con <- tryCatch(file(path, "rb"), error = function(e) NULL, warning = function(w) NULL)
+  if (is.null(con)) {
+    result$locked <- TRUE
+    return(result)
+  }
   on.exit(close(con), add = TRUE)
   bytes <- readBin(con, "raw", n = 12)
 
