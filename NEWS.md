@@ -9,6 +9,10 @@
 
 ## BUG FIXES
 
+* On Windows, `ddbs_write_dataset()` now writes GDAL formats (GeoPackage, GeoJSON, Shapefile, …) with a single DuckDB thread. With duckdb >= 2.0, GDAL writes on several threads made R hang when exiting (duckdb/duckdb-r#2978).
+
+* `ddbs_open_dataset()` can now open a DuckDB database file that is already open in the same session on Windows, where the open file is locked; previously it failed with "cannot open the connection".
+
 * `mode` is now validated against `"duckspatial"` and `"sf"` in all functions, in `ddbs_options()` and for the `duckspatial.mode` option, with an error listing the valid values; previously any other string silently behaved as `"duckspatial"` (#197).
 * Functions that take a table name in `x` or `y` now accept schema-qualified tables, either as `"schema.table"` or as `c(schema, table)`; previously the first was reported as missing and the second failed with "the condition has length > 1". `as_duckspatial_df()` also accepts `c(schema, table)` (#195).
 

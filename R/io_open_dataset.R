@@ -114,7 +114,7 @@ ddbs_open_dataset <- function(path,
       cli::cli_abort("File {.file {path}} does not exist.")
     }
 
-    if (!isTRUE(duckdb_info$valid)) {
+    if (!isTRUE(duckdb_info$valid) && !isTRUE(duckdb_info$locked)) {
       if (isTRUE(duckdb_info$empty) || tolower(tools::file_ext(path)) %in% c("duckdb", "ddb")) {
         cli::cli_abort(c(
           "File {.file {path}} is not a valid DuckDB database.",

@@ -12,6 +12,9 @@ name: check
 jobs:
   check:
     runs-on: ${{ matrix.config.os }}
+    # On Windows a hung R process otherwise holds the runner for GitHub's
+    # 6 h limit; other systems keep the default
+    timeout-minutes: ${{ matrix.config.os == 'windows-latest' && 60 || 360 }}
 
     name: ${{ matrix.config.os }} (${{ matrix.config.r }})
 
