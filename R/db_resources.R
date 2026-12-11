@@ -25,7 +25,7 @@
 #' }
 ddbs_set_resources <- function(conn, threads = NULL, memory_limit_gb = NULL) {
   # 1. Checks
-  dbConnCheck(conn)
+  .ddbs_conn_check(conn)
 
   assert_threads(threads)
   assert_memory_limit_gb(memory_limit_gb)
@@ -47,7 +47,7 @@ ddbs_set_resources <- function(conn, threads = NULL, memory_limit_gb = NULL) {
 #' @export
 ddbs_get_resources <- function(conn) {
   # 1. Checks
-  dbConnCheck(conn)
+  .ddbs_conn_check(conn)
 
   # 2. Query settings
   settings <- DBI::dbGetQuery(conn, "

@@ -352,6 +352,14 @@ reference:
   - duckspatial_df_sf
   - duckspatial_df_dplyr
 
+- title: Developer API
+  desc: Building blocks for packages that extend duckspatial. See `vignette("extending-duckspatial")`.
+  contents:
+  - duckspatial-dev-input
+  - duckspatial-dev-output
+  - duckspatial-dev-assert
+  - new_duckspatial_df
+
 # ── Navbar ──────────────────────────────────────────────────────────────────────
 navbar:
   title: duckspatial
@@ -385,6 +393,10 @@ navbar:
     - text: "Performance"
     - text: Benchmarks
       href: articles/benchmark.html
+    - text: "---"
+    - text: "Developers"
+    - text: Extending duckspatial
+      href: articles/extending-duckspatial.html
   - text: News
     href: news/index.html
   structure:

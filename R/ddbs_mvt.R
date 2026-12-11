@@ -77,9 +77,9 @@ ddbs_as_mvt_geom <- function(
   quiet = FALSE) {
 
   # 0. Handle function-specific errors
-  assert_integer_scalar(extent, "extent")
-  assert_integer_scalar(buffer, "buffer")
-  assert_logic(clip_geom, "clip_geom")
+  .ddbs_assert_integer_scalar(extent, "extent")
+  .ddbs_assert_integer_scalar(buffer, "buffer")
+  .ddbs_assert_logic(clip_geom, "clip_geom")
 
   if (extent <= 0) cli::cli_abort("{.arg extent} must be a positive integer.")
   if (buffer < 0)  cli::cli_abort("{.arg buffer} must be a non-negative integer.")
@@ -188,14 +188,14 @@ ddbs_write_mbtiles <- function(
   quiet = FALSE) {
 
   # 0. Validate inputs
-  assert_xy(x, "x")
-  assert_conn_character(conn, x)
-  assert_character_scalar(dsn, "dsn")
-  assert_character_scalar(layer_name, "layer_name")
-  assert_integer_scalar(extent, "extent")
-  assert_integer_scalar(buffer, "buffer")
-  assert_logic(overwrite, "overwrite")
-  assert_logic(quiet, "quiet")
+  .ddbs_assert_xy(x, "x")
+  .ddbs_assert_conn_character(conn, x)
+  .ddbs_assert_character_scalar(dsn, "dsn")
+  .ddbs_assert_character_scalar(layer_name, "layer_name")
+  .ddbs_assert_integer_scalar(extent, "extent")
+  .ddbs_assert_integer_scalar(buffer, "buffer")
+  .ddbs_assert_logic(overwrite, "overwrite")
+  .ddbs_assert_logic(quiet, "quiet")
 
   if (!is.numeric(zoom_levels) || length(zoom_levels) < 1 ||
       any(zoom_levels != as.integer(zoom_levels)) ||
@@ -215,26 +215,26 @@ ddbs_write_mbtiles <- function(
   }
 
   # 1. Resolve input to a query in a DuckDB connection
-  x <- normalize_spatial_input(x, conn)
+  x <- .ddbs_normalize_input(x, conn)
   crs_x  <- sf::st_crs(ddbs_crs(x, conn))
   if (is.na(crs_x)) {
     cli::cli_abort("{.arg x} must have a CRS so it can be re-projected to web mercator (EPSG:3857).")
   }
 
-  resolve_conn <- resolve_spatial_connections(x, y = NULL, conn = conn, quiet = quiet)
+  resolve_conn <- .ddbs_resolve_conn(x, y = NULL, conn = conn, quiet = quiet)
   target_conn  <- resolve_conn$conn
   x            <- resolve_conn$x
   on.exit(resolve_conn$cleanup(), add = TRUE)
 
-  x_list <- get_query_list(x, target_conn)
+  x_list <- .ddbs_get_query_list(x, target_conn)
   on.exit(x_list$cleanup(), add = TRUE)
 
-  x_geom <- attr(x, "sf_column") %||% get_geom_name(target_conn, x_list$query_name)
-  assert_geometry_column(x_geom, x_list)
+  x_geom <- attr(x, "sf_column") %||% .ddbs_get_geom_name(target_conn, x_list$query_name)
+  .ddbs_assert_geometry_column(x_geom, x_list)
 
   # 2. Source CRS string for ST_Transform
   src_crs <- if (!is.na(crs_x$epsg)) paste0("EPSG:", crs_x$epsg) else crs_x$wkt
-  src_q   <- ddbs_quote_sql_string(target_conn, src_crs)
+  src_q   <- .ddbs_sql_string(target_conn, src_crs)
 
   # 3. Introspect attribute columns and build supported-type property casts
   desc      <- DBI::dbGetQuery(target_conn, glue::glue("DESCRIBE SELECT * FROM {x_list$query_name};"))
@@ -247,11 +247,11 @@ ddbs_write_mbtiles <- function(
   }
 
   # 4. Re-project to web mercator in a temp table
-  tmp3857 <- ddbs_temp_table_name()
+  tmp3857 <- .ddbs_temp_table_name()
   DBI::dbExecute(target_conn, glue::glue(
     'CREATE TEMP TABLE {tmp3857} AS
-     SELECT * EXCLUDE ({sql_ident(x_geom)}),
-            ST_Transform({sql_ident(x_geom)}, {src_q}, \'EPSG:3857\', always_xy := true) AS mvt_src_geom
+     SELECT * EXCLUDE ({.ddbs_sql_ident(x_geom)}),
+            ST_Transform({.ddbs_sql_ident(x_geom)}, {src_q}, \'EPSG:3857\', always_xy := true) AS mvt_src_geom
      FROM {x_list$query_name};'
   ))
   on.exit(DBI::dbExecute(target_conn, glue::glue("DROP TABLE IF EXISTS {tmp3857};")), add = TRUE)
@@ -268,13 +268,13 @@ ddbs_write_mbtiles <- function(
   if (nrow(tiles) == 0) {
     cli::cli_abort("No tiles cover the data for the requested {.arg zoom_levels}.")
   }
-  tmp_tiles <- ddbs_temp_table_name()
+  tmp_tiles <- .ddbs_temp_table_name()
   DBI::dbWriteTable(target_conn, tmp_tiles, tiles, temporary = TRUE)
   on.exit(DBI::dbExecute(target_conn, glue::glue("DROP TABLE IF EXISTS {tmp_tiles};")), add = TRUE)
 
   # 7. Generate the vector tiles (one binary blob per z/x/y)
-  tmp_out <- ddbs_temp_table_name()
-  layer_q <- ddbs_quote_sql_string(target_conn, layer_name)
+  tmp_out <- .ddbs_temp_table_name()
+  layer_q <- .ddbs_sql_string(target_conn, layer_name)
   DBI::dbExecute(target_conn, glue::glue(
     "CREATE TEMP TABLE {tmp_out} AS
      WITH prepped AS (
@@ -482,7 +482,7 @@ mvt_write_mbtiles_sqlite <- function(conn, tiles_table, dsn, layer_name,
     ))
   })
 
-  dsn_q <- ddbs_quote_sql_string(conn, dsn)
+  dsn_q <- .ddbs_sql_string(conn, dsn)
   DBI::dbExecute(conn, glue::glue("ATTACH {dsn_q} AS mbtiles_out (TYPE sqlite);"))
   on.exit(try(DBI::dbExecute(conn, "DETACH mbtiles_out;"), silent = TRUE), add = TRUE)
 
@@ -516,8 +516,8 @@ mvt_write_mbtiles_sqlite <- function(conn, tiles_table, dsn, layer_name,
 
   values_sql <- paste(
     sprintf("(%s, %s)",
-            ddbs_quote_sql_string(conn, meta$name),
-            ddbs_quote_sql_string(conn, meta$value)),
+            .ddbs_sql_string(conn, meta$name),
+            .ddbs_sql_string(conn, meta$value)),
     collapse = ",\n"
   )
   DBI::dbExecute(conn, glue::glue(

@@ -52,15 +52,15 @@ ddbs_read_table <- function(
     quiet = FALSE) {
     
     # 0. Handle errors
-    dbConnCheck(conn)
-    assert_name(name)
-    assert_name(clauses, "clauses")
-    assert_logic(quiet, "quiet")
+    .ddbs_conn_check(conn)
+    .ddbs_assert_name(name)
+    .ddbs_assert_name(clauses, "clauses")
+    .ddbs_assert_logic(quiet, "quiet")
     
 
     # 1. Checks
     ## convenient names of table and/or schema.table
-    name_list <- get_query_name(name)
+    name_list <- .ddbs_get_query_name(name)
 
     ## Check if table/view name exists in regular tables or Arrow views
     table_exists <- name_list$table_name %in% DBI::dbListTables(conn)
@@ -129,15 +129,15 @@ ddbs_read_table <- function(
 
         # For Arrow views: Try ST_AsWKB directly first (geoarrow may already be recognized as GEOMETRY)
         # If that fails, ST_GeomFromWKB will be needed, but geoarrow registration makes it GEOMETRY type
-        select_geom_sql <- glue::glue("ST_AsWKB({sql_ident(geom_name)}) AS {sql_ident(geom_name)}")
+        select_geom_sql <- glue::glue("ST_AsWKB({.ddbs_sql_ident(geom_name)}) AS {.ddbs_sql_ident(geom_name)}")
     } else {
-        # For regular tables and views, use get_geom_name
-        geom_name    <- get_geom_name(conn, name_list$query_name)
-        no_geom_cols <- get_geom_name(conn, name_list$query_name, rest = TRUE, collapse = TRUE)
+        # For regular tables and views, use .ddbs_get_geom_name
+        geom_name    <- .ddbs_get_geom_name(conn, name_list$query_name)
+        no_geom_cols <- .ddbs_get_geom_name(conn, name_list$query_name, rest = TRUE, collapse = TRUE)
         if (length(geom_name) == 0) cli::cli_abort("Geometry column wasn't found in table <{name_list$query_name}>.")
 
         # For regular tables: already GEOMETRY type
-        select_geom_sql <- glue::glue("ST_AsWKB({sql_ident(geom_name)}) AS {sql_ident(geom_name)}")
+        select_geom_sql <- glue::glue("ST_AsWKB({.ddbs_sql_ident(geom_name)}) AS {.ddbs_sql_ident(geom_name)}")
     }
 
     # 2. Retrieve data
@@ -256,7 +256,7 @@ ddbs_read_meta <- function(path, conn = NULL) {
   }
 
   meta <- DBI::dbGetQuery(target_conn, glue::glue(
-    "SELECT * FROM ST_Read_Meta({ddbs_quote_sql_string(NULL, path)})"
+    "SELECT * FROM ST_Read_Meta({.ddbs_sql_string(NULL, path)})"
   ))
 
   if (nrow(meta) == 0) {

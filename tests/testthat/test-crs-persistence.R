@@ -65,7 +65,7 @@ test_that("v1.0.0 storage (Legacy Compatibility) writes and reads CRS column com
     add = TRUE
   )
   ddbs_write_table(conn, points_sf[1:3, ], "points", quiet = TRUE)
-  geom_col <- get_geom_name(conn, "points")
+  geom_col <- .ddbs_get_geom_name(conn, "points")
 
   comment <- duckspatial:::get_column_comment(conn, "points", geom_col)
   expect_match(comment, "\"duckspatial\"", fixed = TRUE)
@@ -129,7 +129,7 @@ test_that("ddbs_write_dataset v1.0.0 DuckDB output (Legacy Compatibility) writes
     add = TRUE
   )
 
-  geom_col <- get_geom_name(conn, "points")
+  geom_col <- .ddbs_get_geom_name(conn, "points")
   comment <- duckspatial:::get_column_comment(conn, "points", geom_col)
 
   expect_match(comment, "\"duckspatial\"", fixed = TRUE)
@@ -181,7 +181,7 @@ test_that("custom proj4 CRS round-trips through native and comment metadata", {
     add = TRUE
   )
   native_crs <- ddbs_crs("pts", conn = native_conn2)
-  expect_true(duckspatial:::crs_equal(native_crs, sf::st_crs(custom_crs)))
+  expect_true(.ddbs_crs_equal(native_crs, sf::st_crs(custom_crs)))
   expect_false(is.na(duckspatial:::read_native_crs(native_conn2, "pts", "geom")))
 
   compat_conn <- ddbs_create_conn(compat_db, duckdb_storage_version = "v1.0.0")
@@ -198,7 +198,7 @@ test_that("custom proj4 CRS round-trips through native and comment metadata", {
     add = TRUE
   )
   compat_crs <- ddbs_crs("pts", conn = compat_conn2)
-  expect_true(duckspatial:::crs_equal(compat_crs, sf::st_crs(custom_crs)))
+  expect_true(.ddbs_crs_equal(compat_crs, sf::st_crs(custom_crs)))
   expect_true(is.na(duckspatial:::read_native_crs(compat_conn2, "pts", "geom")))
   expect_match(
     duckspatial:::get_column_comment(compat_conn2, "pts", "geom"),

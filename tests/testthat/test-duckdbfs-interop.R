@@ -2,7 +2,7 @@
 # All tests involving duckdbfs::open_dataset integration with duckspatial
 
 # =============================================================================
-# normalize_spatial_input with duckdbfs
+# .ddbs_normalize_input with duckdbfs
 # =============================================================================
 testthat::skip_on_cran()
 
@@ -15,7 +15,7 @@ h3_ext <- tryCatch(ddbs_install(conn, extension = "h3"), error = function(e) NUL
 ## Skip tests if h3 installation failed
 if (is.null(h3_ext)) testthat::skip()
 
-test_that("normalize_spatial_input works for duckdbfs::open_dataset inputs", {
+test_that(".ddbs_normalize_input works for duckdbfs::open_dataset inputs", {
   skip_if_not_installed("duckdbfs")
 
   # Create a temporary parquet file
@@ -31,7 +31,7 @@ test_that("normalize_spatial_input works for duckdbfs::open_dataset inputs", {
   ds <- duckdbfs::open_dataset(tmp_file)
 
   # Should be converted to duckspatial_df
-  result <- normalize_spatial_input(ds)
+  result <- .ddbs_normalize_input(ds)
   expect_s3_class(result, "duckspatial_df")
   expect_s3_class(result, "tbl_duckdb_connection")
 

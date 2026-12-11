@@ -46,7 +46,7 @@
 #'
 #' For \code{ddbs_azimuth}: A numeric matrix of azimuth values (in the specified \code{unit})
 #' with dimensions nrow(x) by nrow(y) when \code{mode = "sf"}, or a lazy
-#' \code{tbl_duckdb_connection} with columns \code{sql_ident(id_x)}, \code{sql_ident(id_y)}, and \code{azimuth} otherwise.
+#' \code{tbl_duckdb_connection} with columns named after \code{id_x} and \code{id_y}, and \code{azimuth} otherwise.
 #' Both inputs must contain only POINT geometries.
 #' When \code{name} is provided, the result is written as a table in the
 #' DuckDB connection and \code{TRUE} is returned (invisibly).
@@ -328,21 +328,21 @@ ddbs_distance <- function(
   quiet = FALSE) {
 
   # 0. Handle errors
-  assert_xy(x, "x")
-  assert_xy(y, "y")
-  assert_name(id_x, "id_x")
-  assert_name(id_y, "id_y")
-  assert_name(dist_type, "dist_type")
-  assert_name(name)
-  assert_mode(mode)
-  assert_logic(overwrite, "overwrite")
-  assert_logic(quiet, "quiet")
+  .ddbs_assert_xy(x, "x")
+  .ddbs_assert_xy(y, "y")
+  .ddbs_assert_name(id_x, "id_x")
+  .ddbs_assert_name(id_y, "id_y")
+  .ddbs_assert_name(dist_type, "dist_type")
+  .ddbs_assert_name(name)
+  .ddbs_assert_mode(mode)
+  .ddbs_assert_logic(overwrite, "overwrite")
+  .ddbs_assert_logic(quiet, "quiet")
 
 
   # 1. Manage connection to DB
 
   ## 1.1. Pre-extract attributes (CRS and geometry column name)
-  ## this step should be before normalize_spatial_input()
+  ## this step should be before .ddbs_normalize_input()
   crs_x <- if (is.null(conn_x)) ddbs_crs(x, conn) else ddbs_crs(x, conn_x)
   crs_y <- if (is.null(conn_y)) ddbs_crs(y, conn) else ddbs_crs(y, conn_y)
   sf_col_x <- attr(x, "sf_column")
@@ -354,17 +354,17 @@ ddbs_distance <- function(
 
   ## 1.3. Normalize inputs: coerce tbl_duckdb_connection to duckspatial_df, 
   ## validate character table names
-  x <- normalize_spatial_input(x, conn_x)
-  y <- normalize_spatial_input(y, conn_y)
+  x <- .ddbs_normalize_input(x, conn_x)
+  y <- .ddbs_normalize_input(y, conn_y)
 
   ## 1.4. Get mode - If it's NULL, it will use the duckspatial.mode option
-  mode <- get_mode(mode, name)
+  mode <- .ddbs_get_mode(mode, name)
 
 
   # 2. Manage connection to DB
 
   ## 2.1. Resolve connections and handle imports
-  resolve_conn <- resolve_spatial_connections(x, y, conn, conn_x, conn_y, quiet = quiet)
+  resolve_conn <- .ddbs_resolve_conn(x, y, conn, conn_x, conn_y, quiet = quiet)
   target_conn  <- resolve_conn$conn
   x            <- resolve_conn$x
   y            <- resolve_conn$y
@@ -372,9 +372,9 @@ ddbs_distance <- function(
   on.exit(resolve_conn$cleanup(), add = TRUE)
 
   ## 2.2. Get query list of table names
-  x_list <- get_query_list(x, target_conn)
+  x_list <- .ddbs_get_query_list(x, target_conn)
   on.exit(x_list$cleanup(), add = TRUE)
-  y_list <- get_query_list(y, target_conn)
+  y_list <- .ddbs_get_query_list(y, target_conn)
   on.exit(y_list$cleanup(), add = TRUE)
   
   ## check if id column name exists in x or y
@@ -383,7 +383,7 @@ ddbs_distance <- function(
 
   ## 2.3. CRS already extracted at start of function
   if (!is.null(crs_x) && !is.null(crs_y)) {
-    if (!crs_equal(crs_x, crs_y)) {
+    if (!.ddbs_crs_equal(crs_x, crs_y)) {
       cli::cli_abort("The Coordinates Reference System of {.arg x} and {.arg y} is different.")
     }
   } else {
@@ -443,7 +443,7 @@ ddbs_distance <- function(
   }
 
   ## Warning: Geographic CRS but not WGS84 (spheroid/haversine might be less accurate)
-  if (crs_info$geographic && dist_type %in% c("haversine", "spheroid") && !crs_equal(crs_x, 4326)) {
+  if (crs_info$geographic && dist_type %in% c("haversine", "spheroid") && !.ddbs_crs_equal(crs_x, 4326)) {
       cli::cli_warn(
           "Inputs are in {.val {crs_x$input}}, not {.val EPSG:4326}. Distance calculations may be less accurate. Consider transforming to {.val EPSG:4326} or a projected CRS."
       )
@@ -453,10 +453,10 @@ ddbs_distance <- function(
   # 3. Prepare parameters for the query
 
   ## 3.1. Get names of geometry columns (use saved sf_col_x from before transformation)
-  x_geom <- sf_col_x %||% get_geom_name(target_conn, x_list$query_name)
-  y_geom <- sf_col_y %||% get_geom_name(target_conn, y_list$query_name)
-  assert_geometry_column(x_geom, x_list)
-  assert_geometry_column(y_geom, y_list)
+  x_geom <- sf_col_x %||% .ddbs_get_geom_name(target_conn, x_list$query_name)
+  y_geom <- sf_col_y %||% .ddbs_get_geom_name(target_conn, y_list$query_name)
+  .ddbs_assert_geometry_column(x_geom, x_list)
+  .ddbs_assert_geometry_column(y_geom, y_list)
 
   ## 3.2. Select the right DuckD's function
   st_distance_fun <- switch(
@@ -468,17 +468,17 @@ ddbs_distance <- function(
   )
 
   ## 3.3. Select the right coordinates order
-  # st_distance_fun <- glue::glue("{st_distance_fun}(x.{sql_ident(x_geom)}, y.{sql_ident(y_geom)})")
+  # st_distance_fun <- glue::glue("{st_distance_fun}(x.{.ddbs_sql_ident(x_geom)}, y.{.ddbs_sql_ident(y_geom)})")
   if (dist_type %in% c("haversine", "spheroid")) {
     # Spheroid/sphere functions expect [lon, lat] (`geometry_always_xy = true`, set in ddbs_load())
     st_distance_fun <- glue::glue(
       "{st_distance_fun}(
-        ST_Point(ST_X(x.{sql_ident(x_geom)}), ST_Y(x.{sql_ident(x_geom)})),
-        ST_Point(ST_X(y.{sql_ident(y_geom)}), ST_Y(y.{sql_ident(y_geom)}))
+        ST_Point(ST_X(x.{.ddbs_sql_ident(x_geom)}), ST_Y(x.{.ddbs_sql_ident(x_geom)})),
+        ST_Point(ST_X(y.{.ddbs_sql_ident(y_geom)}), ST_Y(y.{.ddbs_sql_ident(y_geom)}))
       )"
     )
   } else {
-    st_distance_fun <- glue::glue("{st_distance_fun}(x.{sql_ident(x_geom)}, y.{sql_ident(y_geom)})")
+    st_distance_fun <- glue::glue("{st_distance_fun}(x.{.ddbs_sql_ident(x_geom)}, y.{.ddbs_sql_ident(y_geom)})")
   }
   
   ## 3.2. Create query and get results based on mode
@@ -515,8 +515,8 @@ ddbs_distance <- function(
   } else {
 
     ## Subqueries for generating row ids
-    x_id_expr <- if (is.null(id_x)) "row_number() OVER () AS id_x" else glue::glue("{sql_ident(id_x)} AS id_x")
-    y_id_expr <- if (is.null(id_y)) "row_number() OVER () AS id_y" else glue::glue("{sql_ident(id_y)} AS id_y")
+    x_id_expr <- if (is.null(id_x)) "row_number() OVER () AS id_x" else glue::glue("{.ddbs_sql_ident(id_x)} AS id_x")
+    y_id_expr <- if (is.null(id_y)) "row_number() OVER () AS id_y" else glue::glue("{.ddbs_sql_ident(id_y)} AS id_y")
 
     ## Generate the query
     base.query <- glue::glue("
@@ -582,15 +582,15 @@ ddbs_azimuth <- function(
   quiet = FALSE) {
 
   # 0. Validate inputs
-  assert_xy(x, "x")
-  assert_xy(y, "y")
-  assert_name(unit, "unit")
-  assert_name(id_x, "id_x")
-  assert_name(id_y, "id_y")
-  assert_name(name)
-  assert_mode(mode)
-  assert_logic(overwrite, "overwrite")
-  assert_logic(quiet, "quiet")
+  .ddbs_assert_xy(x, "x")
+  .ddbs_assert_xy(y, "y")
+  .ddbs_assert_name(unit, "unit")
+  .ddbs_assert_name(id_x, "id_x")
+  .ddbs_assert_name(id_y, "id_y")
+  .ddbs_assert_name(name)
+  .ddbs_assert_mode(mode)
+  .ddbs_assert_logic(overwrite, "overwrite")
+  .ddbs_assert_logic(quiet, "quiet")
 
   valid_units <- c("radians", "degrees")
   if (!unit %in% valid_units) {
@@ -603,7 +603,7 @@ ddbs_azimuth <- function(
   # 1. Manage connection to DB
 
   ## 1.1. Pre-extract attributes (CRS and geometry column name)
-  ## this step should be before normalize_spatial_input()
+  ## this step should be before .ddbs_normalize_input()
   crs_x    <- if (is.null(conn_x)) ddbs_crs(x, conn) else ddbs_crs(x, conn_x)
   crs_y    <- if (is.null(conn_y)) ddbs_crs(y, conn) else ddbs_crs(y, conn_y)
   sf_col_x <- attr(x, "sf_column")
@@ -614,25 +614,25 @@ ddbs_azimuth <- function(
   if (is.null(conn_y) && !is.null(conn) && is.character(y)) conn_y <- conn
 
   ## 1.3. Normalize inputs
-  x <- normalize_spatial_input(x, conn_x)
-  y <- normalize_spatial_input(y, conn_y)
+  x <- .ddbs_normalize_input(x, conn_x)
+  y <- .ddbs_normalize_input(y, conn_y)
 
   ## 1.4. Get mode
-  mode <- get_mode(mode, name)
+  mode <- .ddbs_get_mode(mode, name)
 
 
   # 2. Resolve connections and handle imports
 
-  resolve_conn <- resolve_spatial_connections(x, y, conn, conn_x, conn_y, quiet = quiet)
+  resolve_conn <- .ddbs_resolve_conn(x, y, conn, conn_x, conn_y, quiet = quiet)
   target_conn  <- resolve_conn$conn
   x            <- resolve_conn$x
   y            <- resolve_conn$y
   on.exit(resolve_conn$cleanup(), add = TRUE)
 
   ## 2.1. Get query lists
-  x_list <- get_query_list(x, target_conn)
+  x_list <- .ddbs_get_query_list(x, target_conn)
   on.exit(x_list$cleanup(), add = TRUE)
-  y_list <- get_query_list(y, target_conn)
+  y_list <- .ddbs_get_query_list(y, target_conn)
   on.exit(y_list$cleanup(), add = TRUE)
 
   ## 2.2. Check id columns exist
@@ -641,7 +641,7 @@ ddbs_azimuth <- function(
 
   ## 2.3. Check CRS compatibility
   if (!is.null(crs_x) && !is.null(crs_y)) {
-    if (!crs_equal(crs_x, crs_y)) {
+    if (!.ddbs_crs_equal(crs_x, crs_y)) {
       cli::cli_abort("The Coordinates Reference System of {.arg x} and {.arg y} is different.")
     }
   } else {
@@ -663,16 +663,16 @@ ddbs_azimuth <- function(
   # 3. Prepare parameters for the query
 
   ## 3.1. Get geometry column names
-  x_geom <- sf_col_x %||% get_geom_name(target_conn, x_list$query_name)
-  y_geom <- sf_col_y %||% get_geom_name(target_conn, y_list$query_name)
-  assert_geometry_column(x_geom, x_list)
-  assert_geometry_column(y_geom, y_list)
+  x_geom <- sf_col_x %||% .ddbs_get_geom_name(target_conn, x_list$query_name)
+  y_geom <- sf_col_y %||% .ddbs_get_geom_name(target_conn, y_list$query_name)
+  .ddbs_assert_geometry_column(x_geom, x_list)
+  .ddbs_assert_geometry_column(y_geom, y_list)
 
   ## 3.2. Build the ST_Azimuth expression, with optional degree conversion
   st_azimuth_expr <- if (unit == "degrees") {
-    glue::glue("ST_Azimuth(x.{sql_ident(x_geom)}, y.{sql_ident(y_geom)}) * 180.0 / pi()")
+    glue::glue("ST_Azimuth(x.{.ddbs_sql_ident(x_geom)}, y.{.ddbs_sql_ident(y_geom)}) * 180.0 / pi()")
   } else {
-    glue::glue("ST_Azimuth(x.{sql_ident(x_geom)}, y.{sql_ident(y_geom)})")
+    glue::glue("ST_Azimuth(x.{.ddbs_sql_ident(x_geom)}, y.{.ddbs_sql_ident(y_geom)})")
   }
 
 
@@ -703,8 +703,8 @@ ddbs_azimuth <- function(
 
   } else {
 
-    x_id_expr <- if (is.null(id_x)) "row_number() OVER () AS id_x" else glue::glue("{sql_ident(id_x)} AS id_x")
-    y_id_expr <- if (is.null(id_y)) "row_number() OVER () AS id_y" else glue::glue("{sql_ident(id_y)} AS id_y")
+    x_id_expr <- if (is.null(id_x)) "row_number() OVER () AS id_x" else glue::glue("{.ddbs_sql_ident(id_x)} AS id_x")
+    y_id_expr <- if (is.null(id_y)) "row_number() OVER () AS id_y" else glue::glue("{.ddbs_sql_ident(id_y)} AS id_y")
 
     base.query <- glue::glue("
       SELECT

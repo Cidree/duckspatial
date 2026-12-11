@@ -49,13 +49,13 @@ ddbs_install <- function(
 ) {
 
     # 1. Check connection
-    dbConnCheck(conn)
+    .ddbs_conn_check(conn)
 
     # 2. Get extensions list
     ext <- DBI::dbGetQuery(conn, "SELECT * FROM duckdb_extensions();")
 
     ## 2.1. Other checks
-    if (!is.null(repos)) assert_character_scalar(repos, "repos")
+    if (!is.null(repos)) .ddbs_assert_character_scalar(repos, "repos")
     ## 2.2. Check if it's installed. When already installed and not upgrading,
     ## there is nothing to do; with `upgrade = TRUE` we fall through to a
     ## (FORCE) INSTALL. DuckDB's `duckdb_extensions()` exposes no reliable
@@ -82,7 +82,7 @@ ddbs_install <- function(
         ## 3a. Explicit repository chosen by the user (no fallback). Named repos
         ## (core, core_nightly, community, ...) are bare identifiers; URLs/paths
         ## must be single-quoted.
-        repos_sql <- if (grepl("^[A-Za-z0-9_]+$", repos)) repos else ddbs_quote_sql_string(conn, repos)
+        repos_sql <- if (grepl("^[A-Za-z0-9_]+$", repos)) repos else .ddbs_sql_string(conn, repos)
 
         installed <- tryCatch({
             suppressMessages(DBI::dbExecute(conn, glue::glue("{install_kw} {extension} FROM {repos_sql};")))
@@ -183,7 +183,7 @@ ddbs_load <- function(
     # 1. Checks
 
     ## 1.1. Check connection
-    dbConnCheck(conn)
+    .ddbs_conn_check(conn)
 
     ## 1.2. Get extensions list
     ext <- DBI::dbGetQuery(conn, "SELECT * FROM duckdb_extensions();")
@@ -256,8 +256,8 @@ ddbs_extension_info <- function(conn = NULL, extension = "spatial") {
 
     # 1. Resolve and validate inputs
     conn <- conn %||% ddbs_default_conn()
-    dbConnCheck(conn)
-    assert_character_scalar(extension, "extension")
+    .ddbs_conn_check(conn)
+    .ddbs_assert_character_scalar(extension, "extension")
 
     # 2. Query the extension catalog
     info <- DBI::dbGetQuery(

@@ -46,7 +46,11 @@ Constructor: `new_duckspatial_df()`. Conversion from sf: `as_duckspatial_df()`. 
 
 ### Function Naming
 
-All exported functions use `ddbs_*` prefix (mirrors `st_*` in the `sf` package). Internal helpers use `.ddbs_*` or follow standard R conventions.
+User-facing exported functions use the `ddbs_*` prefix (mirrors `st_*` in the `sf` package).
+
+`.ddbs_*` names are the **exported developer API** for packages that extend duckspatial (documented in the `duckspatial-dev-input`, `duckspatial-dev-output` and `duckspatial-dev-assert` Rd pages and `vignette("extending-duckspatial")`). They are a stable interface: changing a signature or behaviour follows the same deprecation rules as `ddbs_*` functions, and duckh3/duckraster depend on them. Use them when writing new functions (e.g. `.ddbs_assert_logic()`, `.ddbs_get_query_list()`, `.ddbs_handle_query()`). Other unexported helpers use plain names without a dot. Don't add a `.ddbs_*` helper without exporting and documenting it.
+
+`R/dev_api_aliases.R` keeps the pre-rename names (`sql_ident`, `assert_logic`, …) as unexported wrappers for duckh3/duckraster, which still call them via `:::`. Don't use them in new code.
 
 ### Template System
 
@@ -78,6 +82,7 @@ DBI/dbplyr handles lazy query building. `glue::glue()` is used for SQL string in
 | Geometry validation | `ddbs_geom_validation.R` |
 | Templates (code reuse) | `ddbs_templates.R` |
 | DB utilities / assertions | `db_utils.R` |
+| Developer API (input/output helpers, assertions) | `utils_not_exported.R`, `utils_assert_fun.R`, `dev_api_aliases.R` |
 | Options | `ddbs_options.R` |
 
 ## Tests

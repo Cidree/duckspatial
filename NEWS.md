@@ -7,6 +7,10 @@
 
 * Confirmations of successful operations (`"Query successful"`, `"Table … successfully imported"`, `"spatial extension loaded"`, `"Written to …"`, etc.) are no longer shown by default; set `ddbs_options(verbosity = "debug")` to see them. The undocumented `duckspatial.debug` option is superseded by `verbosity = "debug"` (#81).
 
+## NEW FEATURES
+
+* duckspatial now exports a documented developer API so other packages can build on it without `:::`: input helpers (`.ddbs_normalize_input()`, `.ddbs_resolve_conn()`, `.ddbs_get_query_list()`, …), SQL and output helpers (`.ddbs_sql_ident()`, `.ddbs_sql_geom()`, `.ddbs_handle_query()`, `.ddbs_create_table()`, …), assertions (`.ddbs_assert_*()`) and the `new_duckspatial_df()` constructor. See `vignette("extending-duckspatial")` (#214).
+
 ## BUG FIXES
 
 * `ddbs_crs()` and `ddbs_open_dataset()` now read the CRS from the declared `GEOMETRY('<crs>')` column type, so tables, views and files with no rows or only `NULL` geometries keep their CRS; previously it was read from the first non-`NULL` geometry and was lost.

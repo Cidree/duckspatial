@@ -110,12 +110,12 @@ ddbs_union <- function(
   quiet       = FALSE) {
 
   ## 0. Validate inputs
-  assert_xy(x, "x")
-  assert_logic(by_feature, "by_feature")
-  assert_name(name)
-  assert_mode(mode)
-  assert_logic(overwrite, "overwrite")
-  assert_logic(quiet, "quiet")
+  .ddbs_assert_xy(x, "x")
+  .ddbs_assert_logic(by_feature, "by_feature")
+  .ddbs_assert_name(name)
+  .ddbs_assert_mode(mode)
+  .ddbs_assert_logic(overwrite, "overwrite")
+  .ddbs_assert_logic(quiet, "quiet")
   if (isTRUE(by_feature) && is.null(y)) {
     cli::cli_warn("When {.arg y} is NULL, {.arg by_feature = TRUE} is ignored.")
   }
@@ -131,8 +131,8 @@ ddbs_union <- function(
   if (!is.null(y)) {
 
     ## Validate y
-    assert_xy(y, "y")
-    assert_conn_character(conn, y)
+    .ddbs_assert_xy(y, "y")
+    .ddbs_assert_conn_character(conn, y)
 
     ## Pre-extract `y` attributes
     crs_y    <- if (is.null(conn_y)) ddbs_crs(y, conn) else ddbs_crs(y, conn_y)
@@ -143,11 +143,11 @@ ddbs_union <- function(
     if (is.null(conn_y) && !is.null(conn) && is.character(y)) conn_y <- conn
 
     ## Normalize inputs
-    x <- normalize_spatial_input(x, conn_x)
-    y <- normalize_spatial_input(y, conn_y)
+    x <- .ddbs_normalize_input(x, conn_x)
+    y <- .ddbs_normalize_input(y, conn_y)
 
     ## Resolve connections
-    resolve_conn <- resolve_spatial_connections(x, y, conn, conn_x, conn_y, quiet = quiet)
+    resolve_conn <- .ddbs_resolve_conn(x, y, conn, conn_x, conn_y, quiet = quiet)
     target_conn  <- resolve_conn$conn
     x            <- resolve_conn$x
     y            <- resolve_conn$y
@@ -157,14 +157,14 @@ ddbs_union <- function(
     }
 
     ## Get query names
-    x_list <- get_query_list(x, target_conn)
+    x_list <- .ddbs_get_query_list(x, target_conn)
     on.exit(x_list$cleanup(), add = TRUE)
-    y_list <- get_query_list(y, target_conn)
+    y_list <- .ddbs_get_query_list(y, target_conn)
     on.exit(y_list$cleanup(), add = TRUE)
 
     ## CRS check
     if (!is.null(crs_x) && !is.null(crs_y)) {
-      if (!crs_equal(crs_x, crs_y)) {
+      if (!.ddbs_crs_equal(crs_x, crs_y)) {
         cli::cli_abort("The Coordinates Reference System of {.arg x} and {.arg y} is different.")
       }
     } else {
@@ -172,18 +172,18 @@ ddbs_union <- function(
     }
 
     ## Geometry column names
-    x_geom <- sf_col_x %||% get_geom_name(target_conn, x_list$query_name)
-    y_geom <- sf_col_y %||% get_geom_name(target_conn, y_list$query_name)
-    assert_geometry_column(x_geom, x_list)
-    assert_geometry_column(y_geom, y_list)
+    x_geom <- sf_col_x %||% .ddbs_get_geom_name(target_conn, x_list$query_name)
+    y_geom <- sf_col_y %||% .ddbs_get_geom_name(target_conn, y_list$query_name)
+    .ddbs_assert_geometry_column(x_geom, x_list)
+    .ddbs_assert_geometry_column(y_geom, y_list)
 
     ## Get mode - If it's NULL, it will use the duckspatial.mode option
-    mode <- get_mode(mode, name)
+    mode <- .ddbs_get_mode(mode, name)
 
     ## Named table: write and return
     if (!is.null(name)) {
-      name_list <- get_query_name(name)
-      overwrite_table(name_list$query_name, target_conn, quiet, overwrite)
+      name_list <- .ddbs_get_query_name(name)
+      .ddbs_overwrite_table(name_list$query_name, target_conn, quiet, overwrite)
 
       tmp.query <- build_union_query(
         by_feature = by_feature,
@@ -198,7 +198,7 @@ ddbs_union <- function(
       )
 
       DBI::dbExecute(target_conn, tmp.query)
-      feedback_query(quiet)
+      .ddbs_feedback(quiet)
       return(invisible(TRUE))
     }
 
@@ -215,7 +215,7 @@ ddbs_union <- function(
       y_query    = y_list$query_name
     )
 
-    result <- ddbs_handle_query(
+    result <- .ddbs_handle_query(
         query  = base.query,
         conn   = target_conn,
         mode   = mode,
@@ -233,29 +233,29 @@ ddbs_union <- function(
   # ------------------------------------------------------------------
 
   ## Normalize input
-  x <- normalize_spatial_input(x, conn)
+  x <- .ddbs_normalize_input(x, conn)
 
   ## Resolve connection
-  resolve_conn <- resolve_spatial_connections(x, y = NULL, conn = conn, quiet = quiet)
+  resolve_conn <- .ddbs_resolve_conn(x, y = NULL, conn = conn, quiet = quiet)
   target_conn  <- resolve_conn$conn
   x            <- resolve_conn$x
   on.exit(resolve_conn$cleanup(), add = TRUE)
 
   ## Get query name
-  x_list <- get_query_list(x, target_conn)
+  x_list <- .ddbs_get_query_list(x, target_conn)
   on.exit(x_list$cleanup(), add = TRUE)
 
   ## Geometry column name
-  x_geom <- sf_col_x %||% get_geom_name(target_conn, x_list$query_name)
-  assert_geometry_column(x_geom, x_list)
+  x_geom <- sf_col_x %||% .ddbs_get_geom_name(target_conn, x_list$query_name)
+  .ddbs_assert_geometry_column(x_geom, x_list)
 
   ## Resolve mode
-  mode <- get_mode(mode, name)
+  mode <- .ddbs_get_mode(mode, name)
 
   ## Named table: write and return
   if (!is.null(name)) {
-    name_list <- get_query_name(name)
-    overwrite_table(name_list$query_name, target_conn, quiet, overwrite)
+    name_list <- .ddbs_get_query_name(name)
+    .ddbs_overwrite_table(name_list$query_name, target_conn, quiet, overwrite)
 
     tmp.query <- build_union_query(
       by_feature = FALSE,
@@ -268,7 +268,7 @@ ddbs_union <- function(
     )
 
     DBI::dbExecute(target_conn, tmp.query)
-    feedback_query(quiet)
+    .ddbs_feedback(quiet)
     return(invisible(TRUE))
   }
 
@@ -284,7 +284,7 @@ ddbs_union <- function(
     x_query    = x_list$query_name
   )
 
-  result <- ddbs_handle_query(
+  result <- .ddbs_handle_query(
       query      = base.query,
       conn       = target_conn,
       mode       = mode,
@@ -311,35 +311,35 @@ ddbs_combine <- function(
     
 
     # 0. Validate inputs
-    assert_xy(x, "x")
-    assert_conn_x_name(conn, x, name)
-    assert_conn_character(conn, x)
-    assert_name(name)
-    assert_mode(mode)
-    assert_logic(overwrite, "overwrite")
-    assert_logic(quiet, "quiet")
+    .ddbs_assert_xy(x, "x")
+    .ddbs_assert_conn_x_name(conn, x, name)
+    .ddbs_assert_conn_character(conn, x)
+    .ddbs_assert_name(name)
+    .ddbs_assert_mode(mode)
+    .ddbs_assert_logic(overwrite, "overwrite")
+    .ddbs_assert_logic(quiet, "quiet")
   
 
     # 1. Prepare inputs
   
     ## 1.1. Normalize inputs (coerce tbl_duckdb_connection to duckspatial_df, 
     ## validate character table names)
-    x <- normalize_spatial_input(x, conn)
+    x <- .ddbs_normalize_input(x, conn)
 
     ## 1.2. Pre-extract attributes
     crs_x    <- ddbs_crs(x, conn)
     sf_col_x <- attr(x, "sf_column")
-    mode     <- get_mode(mode, name)
+    mode     <- .ddbs_get_mode(mode, name)
 
     ## 1.3. Resolve spatial connections and handle imports
-    resolve_conn <- resolve_spatial_connections(x, y = NULL, conn = conn, quiet = quiet)
+    resolve_conn <- .ddbs_resolve_conn(x, y = NULL, conn = conn, quiet = quiet)
     target_conn  <- resolve_conn$conn
     x            <- resolve_conn$x
     ## register cleanup of the connection
     on.exit(resolve_conn$cleanup(), add = TRUE)
 
     ## 1.4. Get list with query names for the input data
-    x_list <- get_query_list(x, target_conn)
+    x_list <- .ddbs_get_query_list(x, target_conn)
     on.exit(x_list$cleanup(), add = TRUE)
 
 
@@ -347,14 +347,14 @@ ddbs_combine <- function(
 
     ## 2.1. Get the geometry column name (try to extract from attributes, if not 
     ## available get it from the database)
-    x_geom <- sf_col_x %||% get_geom_name(target_conn, x_list$query_name)
-    assert_geometry_column(x_geom, x_list)
+    x_geom <- sf_col_x %||% .ddbs_get_geom_name(target_conn, x_list$query_name)
+    .ddbs_assert_geometry_column(x_geom, x_list)
   
     ## 2.2. Build the base query (depends on the output type - sf, duckspatial_df, table)
-    st_function <- glue::glue("ST_Collect(LIST({sql_ident(x_geom)}))")
+    st_function <- glue::glue("ST_Collect(LIST({.ddbs_sql_ident(x_geom)}))")
     base.query <- glue::glue("
       SELECT
-        {build_geom_query(st_function, name, crs_x, mode)} AS {sql_ident(x_geom)}
+        {.ddbs_sql_geom(st_function, name, crs_x, mode)} AS {.ddbs_sql_ident(x_geom)}
       FROM
         {x_list$query_name};
     ")
@@ -362,7 +362,7 @@ ddbs_combine <- function(
     # 3. Table creation if name is provided, or 
     # create duckspatial_df or sf object if name is NULL
     if (!is.null(name)) {
-      create_duckdb_table(
+      .ddbs_create_table(
         conn      = target_conn,
         name      = name,
         query     = base.query,
@@ -370,7 +370,7 @@ ddbs_combine <- function(
         quiet     = quiet
       )
     } else {
-      ddbs_handle_query(
+      .ddbs_handle_query(
         query  = base.query,
         conn   = target_conn,
         mode   = mode,
@@ -397,14 +397,14 @@ ddbs_union_agg <- function(
 
 
   # 0. Validate inputs
-  assert_xy(x, "x")
-  assert_conn_x_name(conn, x, name)
-  assert_conn_character(conn, x)
-  assert_name(name)
-  assert_mode(mode)
-  assert_logic(mem, "mem")
-  assert_logic(overwrite, "overwrite")
-  assert_logic(quiet, "quiet")
+  .ddbs_assert_xy(x, "x")
+  .ddbs_assert_conn_x_name(conn, x, name)
+  .ddbs_assert_conn_character(conn, x)
+  .ddbs_assert_name(name)
+  .ddbs_assert_mode(mode)
+  .ddbs_assert_logic(mem, "mem")
+  .ddbs_assert_logic(overwrite, "overwrite")
+  .ddbs_assert_logic(quiet, "quiet")
   if (!is.null(by) && !is.character(by)) {
     cli::cli_abort("{.arg by} must be a character vector of column names or {.code NULL}.")
   }
@@ -414,22 +414,22 @@ ddbs_union_agg <- function(
   
   ## 1.1. Normalize inputs (coerce tbl_duckdb_connection to duckspatial_df, 
   ## validate character table names)
-  x <- normalize_spatial_input(x, conn)
+  x <- .ddbs_normalize_input(x, conn)
 
   ## 1.2. Pre-extract attributes
   crs_x    <- ddbs_crs(x, conn)
   sf_col_x <- attr(x, "sf_column")
-  mode     <- get_mode(mode, name)
+  mode     <- .ddbs_get_mode(mode, name)
 
   ## 1.3. Resolve spatial connections and handle imports
-  resolve_conn <- resolve_spatial_connections(x, y = NULL, conn = conn, quiet = quiet)
+  resolve_conn <- .ddbs_resolve_conn(x, y = NULL, conn = conn, quiet = quiet)
   target_conn  <- resolve_conn$conn
   x            <- resolve_conn$x
   ## register cleanup of the connection
   on.exit(resolve_conn$cleanup(), add = TRUE)
 
   ## 1.4. Get list with query names for the input data
-  x_list <- get_query_list(x, target_conn)
+  x_list <- .ddbs_get_query_list(x, target_conn)
   on.exit(x_list$cleanup(), add = TRUE)
 
 
@@ -437,28 +437,28 @@ ddbs_union_agg <- function(
 
   ## 2.1. Get the geometry column name (try to extract from attributes, if not 
   ## available get it from the database)
-  x_geom <- sf_col_x %||% get_geom_name(target_conn, x_list$query_name)
-  assert_geometry_column(x_geom, x_list)
+  x_geom <- sf_col_x %||% .ddbs_get_geom_name(target_conn, x_list$query_name)
+  .ddbs_assert_geometry_column(x_geom, x_list)
 
   ## 2.2. Build the base query. With `by` we group; without it we aggregate the
   ## whole dataset into a single geometry.
   agg_fn      <- if (isTRUE(mem)) "ST_MemUnion_Agg" else "ST_Union_Agg"
-  st_function <- glue::glue("{agg_fn}({sql_ident(x_geom)})")
-  geom_expr   <- build_geom_query(st_function, name, crs_x, mode)
+  st_function <- glue::glue("{agg_fn}({.ddbs_sql_ident(x_geom)})")
+  geom_expr   <- .ddbs_sql_geom(st_function, name, crs_x, mode)
 
   if (is.null(by)) {
     base.query <- glue::glue("
       SELECT
-        {geom_expr} AS {sql_ident(x_geom)}
+        {geom_expr} AS {.ddbs_sql_ident(x_geom)}
       FROM
         {x_list$query_name};
     ")
   } else {
-    by_cols <- paste0(sql_ident(by), collapse = ", ")
+    by_cols <- paste0(.ddbs_sql_ident(by), collapse = ", ")
     base.query <- glue::glue("
       SELECT
         {by_cols},
-        {geom_expr} AS {sql_ident(x_geom)}
+        {geom_expr} AS {.ddbs_sql_ident(x_geom)}
       FROM
         {x_list$query_name}
       GROUP BY
@@ -470,7 +470,7 @@ ddbs_union_agg <- function(
   # 3. Table creation if name is provided, or 
   # create duckspatial_df or sf object if name is NULL
   if (!is.null(name)) {
-    create_duckdb_table(
+    .ddbs_create_table(
       conn      = target_conn,
       name      = name,
       query     = base.query,
@@ -478,7 +478,7 @@ ddbs_union_agg <- function(
       quiet     = quiet
     )
   } else {
-    ddbs_handle_query(
+    .ddbs_handle_query(
       query  = base.query,
       conn   = target_conn,
       mode   = mode,
@@ -551,13 +551,13 @@ ddbs_intersection_agg <- function(
 
 
   # 0. Validate inputs
-  assert_xy(x, "x")
-  assert_conn_x_name(conn, x, name)
-  assert_conn_character(conn, x)
-  assert_name(name)
-  assert_mode(mode)
-  assert_logic(overwrite, "overwrite")
-  assert_logic(quiet, "quiet")
+  .ddbs_assert_xy(x, "x")
+  .ddbs_assert_conn_x_name(conn, x, name)
+  .ddbs_assert_conn_character(conn, x)
+  .ddbs_assert_name(name)
+  .ddbs_assert_mode(mode)
+  .ddbs_assert_logic(overwrite, "overwrite")
+  .ddbs_assert_logic(quiet, "quiet")
   if (!is.null(by) && !is.character(by)) {
     cli::cli_abort("{.arg by} must be a character vector of column names or {.code NULL}.")
   }
@@ -567,22 +567,22 @@ ddbs_intersection_agg <- function(
 
   ## 1.1. Normalize inputs (coerce tbl_duckdb_connection to duckspatial_df,
   ## validate character table names)
-  x <- normalize_spatial_input(x, conn)
+  x <- .ddbs_normalize_input(x, conn)
 
   ## 1.2. Pre-extract attributes
   crs_x    <- ddbs_crs(x, conn)
   sf_col_x <- attr(x, "sf_column")
-  mode     <- get_mode(mode, name)
+  mode     <- .ddbs_get_mode(mode, name)
 
   ## 1.3. Resolve spatial connections and handle imports
-  resolve_conn <- resolve_spatial_connections(x, y = NULL, conn = conn, quiet = quiet)
+  resolve_conn <- .ddbs_resolve_conn(x, y = NULL, conn = conn, quiet = quiet)
   target_conn  <- resolve_conn$conn
   x            <- resolve_conn$x
   ## register cleanup of the connection
   on.exit(resolve_conn$cleanup(), add = TRUE)
 
   ## 1.4. Get list with query names for the input data
-  x_list <- get_query_list(x, target_conn)
+  x_list <- .ddbs_get_query_list(x, target_conn)
   on.exit(x_list$cleanup(), add = TRUE)
 
 
@@ -590,27 +590,27 @@ ddbs_intersection_agg <- function(
 
   ## 2.1. Get the geometry column name (try to extract from attributes, if not
   ## available get it from the database)
-  x_geom <- sf_col_x %||% get_geom_name(target_conn, x_list$query_name)
-  assert_geometry_column(x_geom, x_list)
+  x_geom <- sf_col_x %||% .ddbs_get_geom_name(target_conn, x_list$query_name)
+  .ddbs_assert_geometry_column(x_geom, x_list)
 
   ## 2.2. Build the base query. With `by` we group; without it we aggregate the
   ## whole dataset into a single geometry.
-  st_function <- glue::glue("ST_Intersection_Agg({sql_ident(x_geom)})")
-  geom_expr   <- build_geom_query(st_function, name, crs_x, mode)
+  st_function <- glue::glue("ST_Intersection_Agg({.ddbs_sql_ident(x_geom)})")
+  geom_expr   <- .ddbs_sql_geom(st_function, name, crs_x, mode)
 
   if (is.null(by)) {
     base.query <- glue::glue("
       SELECT
-        {geom_expr} AS {sql_ident(x_geom)}
+        {geom_expr} AS {.ddbs_sql_ident(x_geom)}
       FROM
         {x_list$query_name};
     ")
   } else {
-    by_cols <- paste0(sql_ident(by), collapse = ", ")
+    by_cols <- paste0(.ddbs_sql_ident(by), collapse = ", ")
     base.query <- glue::glue("
       SELECT
         {by_cols},
-        {geom_expr} AS {sql_ident(x_geom)}
+        {geom_expr} AS {.ddbs_sql_ident(x_geom)}
       FROM
         {x_list$query_name}
       GROUP BY
@@ -622,7 +622,7 @@ ddbs_intersection_agg <- function(
   # 3. Table creation if name is provided, or
   # create duckspatial_df or sf object if name is NULL
   if (!is.null(name)) {
-    create_duckdb_table(
+    .ddbs_create_table(
       conn      = target_conn,
       name      = name,
       query     = base.query,
@@ -630,7 +630,7 @@ ddbs_intersection_agg <- function(
       quiet     = quiet
     )
   } else {
-    ddbs_handle_query(
+    .ddbs_handle_query(
       query  = base.query,
       conn   = target_conn,
       mode   = mode,
@@ -686,13 +686,13 @@ ddbs_dump <- function(
 ) {
 
   # 0. Validate inputs
-  assert_xy(x, "x")
-  assert_conn_x_name(conn, x, name)
-  assert_conn_character(conn, x)
-  assert_name(name)
-  assert_mode(mode)
-  assert_logic(overwrite, "overwrite")
-  assert_logic(quiet, "quiet")
+  .ddbs_assert_xy(x, "x")
+  .ddbs_assert_conn_x_name(conn, x, name)
+  .ddbs_assert_conn_character(conn, x)
+  .ddbs_assert_name(name)
+  .ddbs_assert_mode(mode)
+  .ddbs_assert_logic(overwrite, "overwrite")
+  .ddbs_assert_logic(quiet, "quiet")
 
   # Warn if geometry type is not multi
   geom_type <- ddbs_geometry_type(x, by_feature = FALSE, conn)
@@ -707,22 +707,22 @@ ddbs_dump <- function(
 
   ## 1.1. Normalize inputs (coerce tbl_duckdb_connection to duckspatial_df, 
   ## validate character table names)
-  x <- normalize_spatial_input(x, conn)
+  x <- .ddbs_normalize_input(x, conn)
 
   ## 1.2. Pre-extract attributes
   crs_x    <- ddbs_crs(x, conn)
   sf_col_x <- attr(x, "sf_column")
-  mode     <- get_mode(mode, name)
+  mode     <- .ddbs_get_mode(mode, name)
 
   ## 1.3. Resolve spatial connections and handle imports
-  resolve_conn <- resolve_spatial_connections(x, y = NULL, conn = conn, quiet = quiet)
+  resolve_conn <- .ddbs_resolve_conn(x, y = NULL, conn = conn, quiet = quiet)
   target_conn  <- resolve_conn$conn
   x            <- resolve_conn$x
   ## register cleanup of the connection
   on.exit(resolve_conn$cleanup(), add = TRUE)
 
   ## 1.4. Get list with query names for the input data
-  x_list <- get_query_list(x, target_conn)
+  x_list <- .ddbs_get_query_list(x, target_conn)
   on.exit(x_list$cleanup(), add = TRUE)
 
 
@@ -730,21 +730,21 @@ ddbs_dump <- function(
 
   ## 2.1. Get the geometry column name (try to extract from attributes, if not 
   ## available get it from the database)
-  x_geom <- sf_col_x %||% get_geom_name(target_conn, x_list$query_name)
-  assert_geometry_column(x_geom, x_list)
+  x_geom <- sf_col_x %||% .ddbs_get_geom_name(target_conn, x_list$query_name)
+  .ddbs_assert_geometry_column(x_geom, x_list)
 
 
   ## 2.4. Build the base query (depends on the output type - sf, duckspatial_df, table)
   st_function <- "dump.geom"
   base.query <- glue::glue("
     WITH dumped AS (
-    SELECT * EXCLUDE {sql_ident(x_geom)},
-          UNNEST(ST_Dump({sql_ident(x_geom)})) AS dump
+    SELECT * EXCLUDE {.ddbs_sql_ident(x_geom)},
+          UNNEST(ST_Dump({.ddbs_sql_ident(x_geom)})) AS dump
     FROM {x_list$query_name}
     )
     SELECT * EXCLUDE dump,
           /* dump.path AS path, */
-          {build_geom_query(st_function, name, crs_x, mode)} AS {sql_ident(x_geom)}
+          {.ddbs_sql_geom(st_function, name, crs_x, mode)} AS {.ddbs_sql_ident(x_geom)}
     FROM dumped;
   ")
 
@@ -752,7 +752,7 @@ ddbs_dump <- function(
   # 3. Table creation if name is provided, or 
   # create duckspatial_df or sf object if name is NULL
   if (!is.null(name)) {
-    create_duckdb_table(
+    .ddbs_create_table(
       conn      = target_conn,
       name      = name,
       query     = base.query,
@@ -760,7 +760,7 @@ ddbs_dump <- function(
       quiet     = quiet
     )
   } else {
-    ddbs_handle_query(
+    .ddbs_handle_query(
       query  = base.query,
       conn   = target_conn,
       mode   = mode,

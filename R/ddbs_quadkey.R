@@ -84,16 +84,16 @@ ddbs_quadkey <- function(
 
   
   # 0. Validate inputs
-  assert_xy(x, "x")
-  assert_numeric(level, "level")
-  assert_name(field, "field")
-  assert_character_scalar(fun, "fun")
-  assert_conn_x_name(conn, x, name)
-  assert_conn_character(conn, x)
-  assert_name(name)
-  assert_name(output, "output")
-  assert_logic(overwrite, "overwrite")
-  assert_logic(quiet, "quiet")
+  .ddbs_assert_xy(x, "x")
+  .ddbs_assert_numeric(level, "level")
+  .ddbs_assert_name(field, "field")
+  .ddbs_assert_character_scalar(fun, "fun")
+  .ddbs_assert_conn_x_name(conn, x, name)
+  .ddbs_assert_conn_character(conn, x)
+  .ddbs_assert_name(name)
+  .ddbs_assert_name(output, "output")
+  .ddbs_assert_logic(overwrite, "overwrite")
+  .ddbs_assert_logic(quiet, "quiet")
 
   ## valid outputs
   if (!output %in% c("polygon", "raster", "tilexy")) cli::cli_abort("{.arg output} must be one of: {.val {c('polygon', 'raster', 'tilexy')}}")
@@ -116,21 +116,21 @@ ddbs_quadkey <- function(
   
   ## 1.1. Normalize inputs (coerce tbl_duckdb_connection to duckspatial_df, 
   ## validate character table names)
-  x <- normalize_spatial_input(x, conn)
+  x <- .ddbs_normalize_input(x, conn)
 
   ## 1.2. Pre-extract attributes
   crs_x    <- ddbs_crs(x, conn)
   sf_col_x <- attr(x, "sf_column")
 
   ## 1.3. Resolve spatial connections and handle imports
-  resolve_conn <- resolve_spatial_connections(x, y = NULL, conn = conn, quiet = quiet)
+  resolve_conn <- .ddbs_resolve_conn(x, y = NULL, conn = conn, quiet = quiet)
   target_conn  <- resolve_conn$conn
   x            <- resolve_conn$x
   ## register cleanup of the connection
   on.exit(resolve_conn$cleanup(), add = TRUE)
 
   ## 1.4. Get list with query names for the input data
-  x_list <- get_query_list(x, target_conn)
+  x_list <- .ddbs_get_query_list(x, target_conn)
   on.exit(x_list$cleanup(), add = TRUE)
 
 
@@ -138,15 +138,15 @@ ddbs_quadkey <- function(
 
   ## 2.1. Get the geometry column name (try to extract from attributes, if not 
   ## available get it from the database)
-  x_geom <- sf_col_x %||% get_geom_name(target_conn, x_list$query_name)
-  assert_geometry_column(x_geom, x_list)
+  x_geom <- sf_col_x %||% .ddbs_get_geom_name(target_conn, x_list$query_name)
+  .ddbs_assert_geometry_column(x_geom, x_list)
 
   ## 2.2. check CRS (we need EPSG:4326 for quadkeys). Transform inline, so the
   ## input table is never modified, keeping lon/lat axis order
-  geom_4326 <- sql_ident(x_geom)
+  geom_4326 <- .ddbs_sql_ident(x_geom)
   if (!crs_x$input %in% c("EPSG:4326", "WGS 84")) {
     ddbs_inform("Transforming {.arg x} crs to {.val EPSG:4326}", quiet = quiet)
-    geom_4326 <- glue::glue("ST_Transform({sql_ident(x_geom)}, '{crs_x$input}', 'EPSG:4326', always_xy := true)")
+    geom_4326 <- glue::glue("ST_Transform({.ddbs_sql_ident(x_geom)}, '{crs_x$input}', 'EPSG:4326', always_xy := true)")
   }
 
 
@@ -154,10 +154,10 @@ ddbs_quadkey <- function(
   if (!is.null(name)) {
 
       ## convenient names of table and/or schema.table
-      name_list <- get_query_name(name)
+      name_list <- .ddbs_get_query_name(name)
 
       ## handle overwrite
-      overwrite_table(name_list$query_name, target_conn, quiet, overwrite)
+      .ddbs_overwrite_table(name_list$query_name, target_conn, quiet, overwrite)
 
       ## create query with optional aggregation
       if (!is.null(field)) {
@@ -165,21 +165,21 @@ ddbs_quadkey <- function(
           CREATE TABLE {name_list$sql_name} AS
           SELECT 
             ST_QuadKey({geom_4326}, {level}) as quadkey,
-            {fun}({sql_ident(field)}) as {sql_ident(field)}
+            {fun}({.ddbs_sql_ident(field)}) as {.ddbs_sql_ident(field)}
           FROM {x_list$query_name}
           GROUP BY quadkey;
         ")
       } else {
         tmp.query <- glue::glue("
           CREATE TABLE {name_list$sql_name} AS
-          SELECT * EXCLUDE ({sql_ident(x_geom)}),
+          SELECT * EXCLUDE ({.ddbs_sql_ident(x_geom)}),
           ST_QuadKey({geom_4326}, {level}) as quadkey 
           FROM {x_list$query_name};
         ")
       }
       ## execute intersection query
       DBI::dbExecute(target_conn, tmp.query)
-      feedback_query(quiet)
+      .ddbs_feedback(quiet)
       return(invisible(TRUE))
   }
 
@@ -191,13 +191,13 @@ ddbs_quadkey <- function(
     tmp.query <- glue::glue("
       SELECT 
         ST_QuadKey({geom_4326}, {level}) as quadkey,
-        {fun}({sql_ident(field)}) as {sql_ident(field)}
+        {fun}({.ddbs_sql_ident(field)}) as {.ddbs_sql_ident(field)}
       FROM {x_list$query_name}
       GROUP BY quadkey;
     ")
   } else {
     tmp.query <- glue::glue("
-      SELECT * EXCLUDE ({sql_ident(x_geom)}),
+      SELECT * EXCLUDE ({.ddbs_sql_ident(x_geom)}),
       ST_QuadKey({geom_4326}, {level}) as quadkey 
       FROM {x_list$query_name};
     ")

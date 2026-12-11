@@ -37,13 +37,13 @@ dplyr_reconstruct.duckspatial_df <- function(data, template) {
   # Restore spatial attributes from template
   # NOTE: We deliberately do NOT copy source_table here.
 
-  # The source_table attribute is an optimization hint for get_query_list()
+  # The source_table attribute is an optimization hint for .ddbs_get_query_list()
   # that allows direct table reference when the lazy query is unmodified.
   # However, dplyr_reconstruct is called AFTER dplyr verbs modify the query,
-  # so copying source_table would cause get_query_list() to use the original
+  # so copying source_table would cause .ddbs_get_query_list() to use the original
   # table instead of the modified lazy query (losing filters, selects, etc).
   #
-  # By not setting source_table, get_query_list() will use sql_render() to
+  # By not setting source_table, .ddbs_get_query_list() will use sql_render() to
   # create a temporary view from the full lazy query, preserving all operations.
   attr(data, "sf_column") <- attr(template, "sf_column")
   attr(data, "crs") <- attr(template, "crs")

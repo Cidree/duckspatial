@@ -32,8 +32,8 @@ ddbs_register_table <- function(
     quiet = FALSE
 ) {
     # 1. Checks
-    dbConnCheck(conn)
-    name_list <- get_query_name(name)
+    .ddbs_conn_check(conn)
+    name_list <- .ddbs_get_query_name(name)
     view_name <- name_list$query_name
 
     # Handle duckspatial_df/tbl_lazy by collecting to sf first
@@ -198,7 +198,7 @@ ddbs_register_table <- function(
                 "CREATE OR REPLACE {view_type} {name_list$sql_name} AS ",
                 "SELECT * EXCLUDE {q_geom}, ",
                 "({q_geom}::GEOMETRY('{safe_crs}')) AS {q_geom} ",
-                "FROM {sql_ident(raw_view_name)}"
+                "FROM {.ddbs_sql_ident(raw_view_name)}"
             ))
         } else {
             # No CRS, just create a direct view casting to generic GEOMETRY
@@ -206,7 +206,7 @@ ddbs_register_table <- function(
                 "CREATE OR REPLACE {view_type} {name_list$sql_name} AS ",
                 "SELECT * EXCLUDE {q_geom}, ",
                 "({q_geom}::GEOMETRY) AS {q_geom} ",
-                "FROM {sql_ident(raw_view_name)}"
+                "FROM {.ddbs_sql_ident(raw_view_name)}"
             ))
         }
     }, error = function(e) {
@@ -229,8 +229,8 @@ ddbs_register_table <- function(
 #     quiet = FALSE
 # ) {
 #     # 1. Checks
-#     dbConnCheck(conn)
-#     name_list <- get_query_name(name)
+#     .ddbs_conn_check(conn)
+#     name_list <- .ddbs_get_query_name(name)
 #     view_name <- name_list$query_name
 
 #     # Handle duckspatial_df/tbl_lazy by collecting to sf first

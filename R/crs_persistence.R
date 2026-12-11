@@ -102,7 +102,7 @@ ddbs_write_legacy_crs_comment_if_needed <- function(
   }
 
   geom_col <- geom_col %||%
-    tryCatch(get_geom_name(conn, table), error = function(e) NULL)
+    tryCatch(.ddbs_get_geom_name(conn, table), error = function(e) NULL)
   if (is.null(geom_col) || is.na(geom_col)) {
     return(invisible(FALSE))
   }
@@ -169,7 +169,9 @@ crs_to_duckdb_literal <- function(x) {
   list(literal = wkt, kind = "wkt")
 }
 
-ddbs_quote_sql_string <- function(conn, x) {
+#' @rdname duckspatial-dev-output
+#' @export
+.ddbs_sql_string <- function(conn, x) {
   if (!is.null(conn)) {
     return(as.character(DBI::dbQuoteString(conn, x)))
   }
@@ -183,7 +185,7 @@ duckdb_geometry_type <- function(conn, x) {
     return("GEOMETRY")
   }
 
-  paste0("GEOMETRY(", ddbs_quote_sql_string(conn, lit$literal), ")")
+  paste0("GEOMETRY(", .ddbs_sql_string(conn, lit$literal), ")")
 }
 
 #' Parse the CRS of a declared DuckDB geometry type
@@ -280,7 +282,7 @@ parse_crs_comment <- function(comment_text) {
 }
 
 get_column_comment <- function(conn, table, geom_col) {
-  name_list <- get_query_name(table)
+  name_list <- .ddbs_get_query_name(table)
   query <- paste0(
     "SELECT comment FROM duckdb_columns() ",
     "WHERE schema_name = ",
@@ -363,7 +365,7 @@ resolve_crs <- function(
     has_native &&
       has_comment &&
       warn_on_disagree &&
-      !crs_equal(native, comment_crs)
+      !.ddbs_crs_equal(native, comment_crs)
   ) {
     cli::cli_warn(
       "CRS disagreement for {.val {table}}.{.val {geom_col}}: using native DuckDB CRS metadata."

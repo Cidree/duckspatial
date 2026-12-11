@@ -131,25 +131,25 @@ ddbs_as_geojson <- function(
   feature_collection = TRUE) {
 
   # 0. Validate inputs
-  assert_xy(x, "x")
-  assert_conn_character(conn, x)
-  assert_logic(feature_collection, "feature_collection")
+  .ddbs_assert_xy(x, "x")
+  .ddbs_assert_conn_character(conn, x)
+  .ddbs_assert_logic(feature_collection, "feature_collection")
 
   # 1. Prepare inputs
-  x <- normalize_spatial_input(x, conn)
+  x <- .ddbs_normalize_input(x, conn)
   sf_col_x <- attr(x, "sf_column")
 
-  resolve_conn <- resolve_spatial_connections(x, y = NULL, conn = conn, quiet = TRUE)
+  resolve_conn <- .ddbs_resolve_conn(x, y = NULL, conn = conn, quiet = TRUE)
   target_conn  <- resolve_conn$conn
   x            <- resolve_conn$x
   on.exit(resolve_conn$cleanup(), add = TRUE)
 
-  x_list <- get_query_list(x, target_conn)
+  x_list <- .ddbs_get_query_list(x, target_conn)
   on.exit(x_list$cleanup(), add = TRUE)
 
   # 2. Resolve the geometry column and the remaining (property) columns
-  x_geom <- sf_col_x %||% get_geom_name(target_conn, x_list$query_name)
-  assert_geometry_column(x_geom, x_list)
+  x_geom <- sf_col_x %||% .ddbs_get_geom_name(target_conn, x_list$query_name)
+  .ddbs_assert_geometry_column(x_geom, x_list)
 
   desc       <- DBI::dbGetQuery(target_conn, glue::glue("DESCRIBE SELECT * FROM {x_list$query_name};"))
   prop_cols  <- desc$column_name[desc$column_name != x_geom]
@@ -159,7 +159,7 @@ ddbs_as_geojson <- function(
   ## to_json() comes from the DuckDB `json` extension, which is only needed when
   ## there are non-geometry columns to encode as feature properties.
   if (length(prop_cols)) {
-    if (isFALSE(check_loaded_extension(target_conn, "json"))) {
+    if (isFALSE(.ddbs_check_extension(target_conn, "json"))) {
       cli::cli_abort(c(
         "{.fn ddbs_as_geojson} needs the DuckDB {.pkg json} extension to encode feature properties.",
         "i" = "Install it with {.code ddbs_install(conn, extension = \"json\")}, or drop the non-geometry columns first."

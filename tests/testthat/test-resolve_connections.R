@@ -1,11 +1,11 @@
 
 testthat::skip_on_cran()
 
-test_that("resolve_spatial_connections handles single connection correctly", {
+test_that(".ddbs_resolve_conn handles single connection correctly", {
   conn <- ddbs_temp_conn()
   
   # Case 1: All on same connection, explicit conn
-  res <- resolve_spatial_connections("t1", "t2", conn = conn)
+  res <- .ddbs_resolve_conn("t1", "t2", conn = conn)
   expect_identical(res$conn, conn)
   expect_equal(res$x, "t1")
   expect_equal(res$y, "t2")
@@ -19,11 +19,11 @@ test_that("resolve_spatial_connections handles single connection correctly", {
   t1_df <- as_duckspatial_df("t1", conn)
   t2_df <- as_duckspatial_df("t1", conn) # reuse
   
-  res2 <- resolve_spatial_connections(t1_df, t2_df)
+  res2 <- .ddbs_resolve_conn(t1_df, t2_df)
   expect_identical(res2$conn, conn)
 })
 
-test_that("resolve_spatial_connections handles cross-connection correctly", {
+test_that(".ddbs_resolve_conn handles cross-connection correctly", {
   conn1 <- ddbs_temp_conn()
   conn2 <- ddbs_temp_conn()
   
@@ -35,7 +35,7 @@ test_that("resolve_spatial_connections handles cross-connection correctly", {
   # Case: conn explicit
   expect_warning(
     expect_warning(
-      res <- resolve_spatial_connections("t1", "t2", conn = conn1, conn_x = conn1, conn_y = conn2),
+      res <- .ddbs_resolve_conn("t1", "t2", conn = conn1, conn_x = conn1, conn_y = conn2),
       "target connection are different"
     ),
     "Imported via collection"
@@ -54,7 +54,7 @@ test_that("resolve_spatial_connections handles cross-connection correctly", {
   # For in-memory DBs, collect+register is used which creates a table not a view
 })
 
-test_that("resolve_spatial_connections imports x when explicit conn differs", {
+test_that(".ddbs_resolve_conn imports x when explicit conn differs", {
   conn_target <- ddbs_temp_conn()
   conn_source <- ddbs_temp_conn()
   
@@ -62,7 +62,7 @@ test_that("resolve_spatial_connections imports x when explicit conn differs", {
   
   expect_warning(
     expect_warning(
-      res <- resolve_spatial_connections("t1", "t2", conn = conn_target, conn_x = conn_source),
+      res <- .ddbs_resolve_conn("t1", "t2", conn = conn_target, conn_x = conn_source),
       "Importing `x` to the target connection"
     ),
     "Imported via collection"
@@ -74,18 +74,18 @@ test_that("resolve_spatial_connections imports x when explicit conn differs", {
   expect_equal(res$y, "t2")
 })
 
-test_that("resolve_spatial_connections defaults to conn_x if available", {
+test_that(".ddbs_resolve_conn defaults to conn_x if available", {
   conn1 <- ddbs_temp_conn()
   
   ddbs_write_table(conn1, sf::st_sf(geom=sf::st_sfc(sf::st_point(c(0,0))), crs=4326), "t1")
   # t1_df <- dplyr::tbl(conn1, "t1")
   t1_df <- as_duckspatial_df("t1", conn1)
   
-  res <- resolve_spatial_connections(t1_df, "t2")
+  res <- .ddbs_resolve_conn(t1_df, "t2")
   expect_identical(res$conn, conn1)
 })
 
-test_that("resolve_spatial_connections warns when conn_x != conn_y without explicit conn", {
+test_that(".ddbs_resolve_conn warns when conn_x != conn_y without explicit conn", {
   conn1 <- ddbs_temp_conn()
   conn2 <- ddbs_temp_conn()
   
@@ -101,7 +101,7 @@ test_that("resolve_spatial_connections warns when conn_x != conn_y without expli
   expect_warning(
     expect_warning(
       expect_warning(
-        res <- resolve_spatial_connections(t1_df, t2_df),
+        res <- .ddbs_resolve_conn(t1_df, t2_df),
         "different DuckDB connections"
       ),
       "target connection are different"
@@ -113,10 +113,10 @@ test_that("resolve_spatial_connections warns when conn_x != conn_y without expli
   expect_identical(res$conn, conn1)
 })
 
-test_that("resolve_spatial_connections cleanup is always a function", {
+test_that(".ddbs_resolve_conn cleanup is always a function", {
   conn <- ddbs_temp_conn()
   
-  res <- resolve_spatial_connections("t1", "t2", conn = conn)
+  res <- .ddbs_resolve_conn("t1", "t2", conn = conn)
   
   # cleanup should always be a function
 
