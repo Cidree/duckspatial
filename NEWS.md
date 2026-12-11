@@ -17,6 +17,8 @@
 
 * `ddbs_open_dataset()`: `gdal_spatial_filter` and `gdal_spatial_filter_box` work again with DuckDB >= 2.0, where they failed with "Invalid named parameter". They are now applied as a `WHERE` clause that DuckDB pushes down to GDAL, instead of as `ST_Read()` parameters, which DuckDB removed. Invalid values now raise an error instead of being silently ignored, and the filters warn when ignored with `read_shp_mode = "ST_ReadSHP"` (#221).
 
+* `ddbs_open_dataset()`: data opened with `gdal_keep_wkb = TRUE` can now be collected and streamed with `nanoarrow`; `ddbs_collect()` and `as_nanoarrow_array_stream()` no longer wrap WKB `BLOB` geometry columns in `ST_AsWKB()`, which failed with DuckDB >= 2.0.
+
 * `ddbs_crs()` and `ddbs_open_dataset()` now read the CRS from the declared `GEOMETRY('<crs>')` column type, so tables, views and files with no rows or only `NULL` geometries keep their CRS; previously it was read from the first non-`NULL` geometry and was lost.
 
 * `ddbs_open_dataset()` now uses the primary geometry column declared in GeoParquet metadata, which need not be the first geometry column, and reads an explicit `crs: null` as an unknown CRS without warning. Thanks to @e-kotov for the original fix.

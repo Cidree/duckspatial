@@ -885,3 +885,74 @@ describe("ddbs_open_dataset() GDAL spatial filters", {
     )
   })
 })
+
+describe("ddbs_open_dataset() reader options", {
+  nc_path <- system.file("shape/nc.shp", package = "sf")
+  pq <- tempfile(fileext = ".parquet")
+  ddbs_write_dataset(nc_ddbs, pq, quiet = TRUE)
+
+  it("parquet_file_row_number adds the row number", {
+    out <- ddbs_collect(ddbs_open_dataset(pq, parquet_file_row_number = TRUE))
+    expect_equal(sort(out$file_row_number), 0:99)
+  })
+
+  it("parquet_filename adds the file name", {
+    out <- ddbs_collect(ddbs_open_dataset(pq, parquet_filename = TRUE))
+    expect_equal(unique(out$filename), pq)
+  })
+
+  it("parquet_hive_partitioning keeps the geometry", {
+    ds <- ddbs_open_dataset(pq, parquet_hive_partitioning = FALSE)
+    expect_s3_class(ds, "duckspatial_df")
+    out <- ddbs_collect(ds)
+    expect_equal(nrow(out), nrow(nc_sf))
+    expect_s3_class(sf::st_geometry(out), "sfc")
+  })
+
+  it("parquet_union_by_name combines files with different columns", {
+    dir <- withr::local_tempdir()
+    ddbs_write_dataset(dplyr::select(nc_ddbs, NAME), file.path(dir, "a.parquet"), quiet = TRUE)
+    ddbs_write_dataset(dplyr::select(nc_ddbs, FIPS), file.path(dir, "b.parquet"), quiet = TRUE)
+
+    out <- ddbs_collect(ddbs_open_dataset(file.path(dir, "*.parquet"), parquet_union_by_name = TRUE))
+    expect_true(all(c("NAME", "FIPS") %in% names(out)))
+    expect_equal(nrow(out), 2 * nrow(nc_sf))
+  })
+
+  it("gdal_keep_wkb returns WKB that can be collected", {
+    ds <- ddbs_open_dataset(nc_path, read_shp_mode = "GDAL", gdal_keep_wkb = TRUE)
+    desc <- DBI::dbGetQuery(dbplyr::remote_con(ds), paste("DESCRIBE", dbplyr::remote_name(ds)))
+    expect_equal(desc$column_type[desc$column_name == "wkb_geometry"], "BLOB")
+
+    out <- ddbs_collect(ds)
+    expect_s3_class(out, "sf")
+    expect_equal(nrow(out), nrow(nc_sf))
+    expect_true(all(diag(sf::st_equals(sf::st_geometry(out), sf::st_geometry(nc_sf), sparse = FALSE))))
+
+    stream <- nanoarrow::as_nanoarrow_array_stream(ds)
+    expect_equal(nrow(as.data.frame(stream)), nrow(nc_sf))
+  })
+
+  it("gdal_keep_wkb works with the spatial filters", {
+    ds <- ddbs_open_dataset(nc_path, read_shp_mode = "GDAL", gdal_keep_wkb = TRUE,
+                            gdal_spatial_filter_box = c(-80, 35, -78, 36))
+    expect_equal(nrow(ddbs_collect(ds)), 24)
+  })
+
+  it("gdal_max_batch_size reads every row", {
+    ds <- ddbs_open_dataset(nc_path, read_shp_mode = "GDAL", gdal_max_batch_size = 10L)
+    expect_equal(nrow(ddbs_collect(ds)), nrow(nc_sf))
+  })
+
+  it("gdal_allowed_drivers restricts the GDAL drivers", {
+    ds <- ddbs_open_dataset(nc_path, read_shp_mode = "GDAL", gdal_allowed_drivers = "ESRI Shapefile")
+    expect_equal(nrow(ddbs_collect(ds)), nrow(nc_sf))
+    expect_error(ddbs_open_dataset(nc_path, read_shp_mode = "GDAL", gdal_allowed_drivers = "GPKG"))
+  })
+
+  it("gdal_sibling_files is passed to ST_Read", {
+    siblings <- paste0(sub("shp$", "", nc_path), c("dbf", "shx", "prj"))
+    ds <- ddbs_open_dataset(nc_path, read_shp_mode = "GDAL", gdal_sibling_files = siblings)
+    expect_equal(nrow(ddbs_collect(ds)), nrow(nc_sf))
+  })
+})

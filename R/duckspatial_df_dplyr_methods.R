@@ -138,7 +138,7 @@ collect.duckspatial_df <- function(x, ..., as = NULL) {
       should_convert <- FALSE
       
       if (!is.null(cached_type)) {
-          should_convert <- grepl("GEOMETRY|BLOB", cached_type, ignore.case = TRUE)
+          should_convert <- grepl("^GEOMETRY(\\(|$)", cached_type, ignore.case = TRUE)
       } else {
           tryCatch({
               # Check type of geom_col
@@ -158,8 +158,10 @@ collect.duckspatial_df <- function(x, ..., as = NULL) {
                   target_col_sql <- col_info$column_name
                   
                   ctype <- if ("column_type" %in% names(col_info)) col_info$column_type else col_info$data_type
-                  # We only wrap ST_AsWKB if it is GEOMETRY or BLOB/WKB_BLOB
-                  should_convert <- grepl("GEOMETRY|BLOB", ctype, ignore.case = TRUE)
+                  # Only native GEOMETRY needs ST_AsWKB(): BLOB/WKB_BLOB columns
+                  # (e.g. ST_Read(keep_wkb := true)) already hold WKB, and
+                  # DuckDB >= 2.0 has no ST_AsWKB(BLOB)
+                  should_convert <- grepl("^GEOMETRY(\\(|$)", ctype, ignore.case = TRUE)
               } else {
                   # Column not found in DESCRIBE? 
                   # It might be present but DESCRIBE logic missed it or view shenanigans.
