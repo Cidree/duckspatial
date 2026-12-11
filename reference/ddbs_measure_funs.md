@@ -182,10 +182,10 @@ with
 
 For `ddbs_azimuth`: A numeric matrix of azimuth values (in the specified
 `unit`) with dimensions nrow(x) by nrow(y) when `mode = "sf"`, or a lazy
-`tbl_duckdb_connection` with columns `sql_ident(id_x)`,
-`sql_ident(id_y)`, and `azimuth` otherwise. Both inputs must contain
-only POINT geometries. When `name` is provided, the result is written as
-a table in the DuckDB connection and `TRUE` is returned (invisibly).
+`tbl_duckdb_connection` with columns named after `id_x` and `id_y`, and
+`azimuth` otherwise. Both inputs must contain only POINT geometries.
+When `name` is provided, the result is written as a table in the DuckDB
+connection and `TRUE` is returned (invisibly).
 
 ## Details
 

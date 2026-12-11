@@ -477,6 +477,51 @@ Create and work with lazy `duckspatial_df` objects
   [`summarise(`*`<duckspatial_df>`*`)`](https://cidree.github.io/duckspatial/reference/duckspatial_df_dplyr.md)
   : dplyr methods for duckspatial_df
 
+## Developer API
+
+Building blocks for packages that extend duckspatial. See
+[`vignette("extending-duckspatial")`](https://cidree.github.io/duckspatial/articles/extending-duckspatial.md).
+
+- [`.ddbs_conn_check()`](https://cidree.github.io/duckspatial/reference/duckspatial-dev-input.md)
+  [`.ddbs_normalize_input()`](https://cidree.github.io/duckspatial/reference/duckspatial-dev-input.md)
+  [`.ddbs_crs_equal()`](https://cidree.github.io/duckspatial/reference/duckspatial-dev-input.md)
+  [`.ddbs_get_geom_name()`](https://cidree.github.io/duckspatial/reference/duckspatial-dev-input.md)
+  [`.ddbs_get_query_name()`](https://cidree.github.io/duckspatial/reference/duckspatial-dev-input.md)
+  [`.ddbs_get_query_list()`](https://cidree.github.io/duckspatial/reference/duckspatial-dev-input.md)
+  [`.ddbs_resolve_conn()`](https://cidree.github.io/duckspatial/reference/duckspatial-dev-input.md)
+  [`.ddbs_get_mode()`](https://cidree.github.io/duckspatial/reference/duckspatial-dev-input.md)
+  [`.ddbs_check_extension()`](https://cidree.github.io/duckspatial/reference/duckspatial-dev-input.md)
+  : Input helpers for packages extending duckspatial
+- [`.ddbs_sql_string()`](https://cidree.github.io/duckspatial/reference/duckspatial-dev-output.md)
+  [`.ddbs_overwrite_table()`](https://cidree.github.io/duckspatial/reference/duckspatial-dev-output.md)
+  [`.ddbs_feedback()`](https://cidree.github.io/duckspatial/reference/duckspatial-dev-output.md)
+  [`.ddbs_handle_query()`](https://cidree.github.io/duckspatial/reference/duckspatial-dev-output.md)
+  [`.ddbs_temp_view_name()`](https://cidree.github.io/duckspatial/reference/duckspatial-dev-output.md)
+  [`.ddbs_temp_table_name()`](https://cidree.github.io/duckspatial/reference/duckspatial-dev-output.md)
+  [`.ddbs_sql_geom()`](https://cidree.github.io/duckspatial/reference/duckspatial-dev-output.md)
+  [`.ddbs_create_table()`](https://cidree.github.io/duckspatial/reference/duckspatial-dev-output.md)
+  [`.ddbs_sql_ident()`](https://cidree.github.io/duckspatial/reference/duckspatial-dev-output.md)
+  [`.ddbs_sql_table()`](https://cidree.github.io/duckspatial/reference/duckspatial-dev-output.md)
+  : SQL and output helpers for packages extending duckspatial
+- [`.ddbs_assert_logic()`](https://cidree.github.io/duckspatial/reference/duckspatial-dev-assert.md)
+  [`.ddbs_assert_xy()`](https://cidree.github.io/duckspatial/reference/duckspatial-dev-assert.md)
+  [`.ddbs_assert_name()`](https://cidree.github.io/duckspatial/reference/duckspatial-dev-assert.md)
+  [`.ddbs_assert_mode()`](https://cidree.github.io/duckspatial/reference/duckspatial-dev-assert.md)
+  [`.ddbs_assert_character_scalar()`](https://cidree.github.io/duckspatial/reference/duckspatial-dev-assert.md)
+  [`.ddbs_assert_numeric()`](https://cidree.github.io/duckspatial/reference/duckspatial-dev-assert.md)
+  [`.ddbs_assert_strict_positive_numeric()`](https://cidree.github.io/duckspatial/reference/duckspatial-dev-assert.md)
+  [`.ddbs_assert_positive_numeric()`](https://cidree.github.io/duckspatial/reference/duckspatial-dev-assert.md)
+  [`.ddbs_assert_integer_scalar()`](https://cidree.github.io/duckspatial/reference/duckspatial-dev-assert.md)
+  [`.ddbs_assert_numeric_interval()`](https://cidree.github.io/duckspatial/reference/duckspatial-dev-assert.md)
+  [`.ddbs_assert_geometry_column()`](https://cidree.github.io/duckspatial/reference/duckspatial-dev-assert.md)
+  [`.ddbs_assert_conn_character()`](https://cidree.github.io/duckspatial/reference/duckspatial-dev-assert.md)
+  [`.ddbs_assert_col_exists()`](https://cidree.github.io/duckspatial/reference/duckspatial-dev-assert.md)
+  [`.ddbs_assert_geom_type()`](https://cidree.github.io/duckspatial/reference/duckspatial-dev-assert.md)
+  [`.ddbs_assert_conn_x_name()`](https://cidree.github.io/duckspatial/reference/duckspatial-dev-assert.md)
+  : Argument assertions for packages extending duckspatial
+- [`new_duckspatial_df()`](https://cidree.github.io/duckspatial/reference/new_duckspatial_df.md)
+  : Create a duckspatial lazy spatial data frame
+
 # Articles
 
 ### All vignettes
@@ -490,6 +535,8 @@ Create and work with lazy `duckspatial_df` objects
   dplyr](https://cidree.github.io/duckspatial/articles/dplyr_integration.md):
 - [Getting
   started](https://cidree.github.io/duckspatial/articles/duckspatial.md):
+- [Extending
+  duckspatial](https://cidree.github.io/duckspatial/articles/extending-duckspatial.md):
 - [Geometry processing and
   measurements](https://cidree.github.io/duckspatial/articles/geometry_ops.md):
 - [Reading and writing large spatial

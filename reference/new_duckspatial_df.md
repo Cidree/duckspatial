@@ -1,7 +1,10 @@
 # Create a duckspatial lazy spatial data frame
 
-Extends tbl_duckdb_connection with spatial metadata (CRS, geometry
-column).
+Low-level constructor for developers of packages extending duckspatial.
+It extends a `tbl_duckdb_connection` with spatial metadata (CRS,
+geometry column). Users should call
+[`as_duckspatial_df()`](https://cidree.github.io/duckspatial/reference/as_duckspatial_df.md)
+instead, which also detects the geometry column and CRS.
 
 ## Usage
 
@@ -46,3 +49,15 @@ new_duckspatial_df(
 ## Value
 
 A duckspatial_df object
+
+## Details
+
+When `x` is a modified lazy table (no `source_table`) and `source_conn`
+is given, its query is first materialized to a temporary table (or view,
+if `create_view = TRUE`), so that the result has a source table.
+
+## See also
+
+[duckspatial-dev-output](https://cidree.github.io/duckspatial/reference/duckspatial-dev-output.md)
+([`.ddbs_handle_query()`](https://cidree.github.io/duckspatial/reference/duckspatial-dev-output.md)
+returns a `duckspatial_df` from a query).

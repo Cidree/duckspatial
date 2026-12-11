@@ -11,6 +11,8 @@
   dplyr](https://cidree.github.io/duckspatial/articles/dplyr_integration.md):
 - [Getting
   started](https://cidree.github.io/duckspatial/articles/duckspatial.md):
+- [Extending
+  duckspatial](https://cidree.github.io/duckspatial/articles/extending-duckspatial.md):
 - [Geometry processing and
   measurements](https://cidree.github.io/duckspatial/articles/geometry_ops.md):
 - [Reading and writing large spatial

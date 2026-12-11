@@ -139,6 +139,9 @@
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Performance</h6></li>
     <li><a class="dropdown-item" href="../articles/benchmark.html">Benchmarks</a></li>
+    <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Developers</h6></li>
+    <li><a class="dropdown-item" href="../articles/extending-duckspatial.html">Extending duckspatial</a></li>
   </ul></li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">News</a></li>
       </ul><ul class="navbar-nav"><li class="nav-item"><form class="form-inline" role="search">
@@ -1033,6 +1036,43 @@
 
         </dt>
         <dd>dplyr methods for duckspatial_df</dd>
+      </dl></div><div class="section level2">
+      <h2 id="developer-api">Developer API<a class="anchor" aria-label="anchor" href="#developer-api"></a></h2>
+
+      <div class="section-desc"><p>Building blocks for packages that extend duckspatial. See <code><a href="../articles/extending-duckspatial.html">vignette("extending-duckspatial")</a></code>.</p></div>
+
+      <dl></dl></div><div class="section level2">
+
+
+
+
+      <dl><dt>
+
+          <code><a href="duckspatial-dev-input.html">.ddbs_conn_check()</a></code> <code><a href="duckspatial-dev-input.html">.ddbs_normalize_input()</a></code> <code><a href="duckspatial-dev-input.html">.ddbs_crs_equal()</a></code> <code><a href="duckspatial-dev-input.html">.ddbs_get_geom_name()</a></code> <code><a href="duckspatial-dev-input.html">.ddbs_get_query_name()</a></code> <code><a href="duckspatial-dev-input.html">.ddbs_get_query_list()</a></code> <code><a href="duckspatial-dev-input.html">.ddbs_resolve_conn()</a></code> <code><a href="duckspatial-dev-input.html">.ddbs_get_mode()</a></code> <code><a href="duckspatial-dev-input.html">.ddbs_check_extension()</a></code>
+
+        </dt>
+        <dd>Input helpers for packages extending duckspatial</dd>
+
+        <dt>
+
+          <code><a href="duckspatial-dev-output.html">.ddbs_sql_string()</a></code> <code><a href="duckspatial-dev-output.html">.ddbs_overwrite_table()</a></code> <code><a href="duckspatial-dev-output.html">.ddbs_feedback()</a></code> <code><a href="duckspatial-dev-output.html">.ddbs_handle_query()</a></code> <code><a href="duckspatial-dev-output.html">.ddbs_temp_view_name()</a></code> <code><a href="duckspatial-dev-output.html">.ddbs_temp_table_name()</a></code> <code><a href="duckspatial-dev-output.html">.ddbs_sql_geom()</a></code> <code><a href="duckspatial-dev-output.html">.ddbs_create_table()</a></code> <code><a href="duckspatial-dev-output.html">.ddbs_sql_ident()</a></code> <code><a href="duckspatial-dev-output.html">.ddbs_sql_table()</a></code>
+
+        </dt>
+        <dd>SQL and output helpers for packages extending duckspatial</dd>
+
+        <dt>
+
+          <code><a href="duckspatial-dev-assert.html">.ddbs_assert_logic()</a></code> <code><a href="duckspatial-dev-assert.html">.ddbs_assert_xy()</a></code> <code><a href="duckspatial-dev-assert.html">.ddbs_assert_name()</a></code> <code><a href="duckspatial-dev-assert.html">.ddbs_assert_mode()</a></code> <code><a href="duckspatial-dev-assert.html">.ddbs_assert_character_scalar()</a></code> <code><a href="duckspatial-dev-assert.html">.ddbs_assert_numeric()</a></code> <code><a href="duckspatial-dev-assert.html">.ddbs_assert_strict_positive_numeric()</a></code> <code><a href="duckspatial-dev-assert.html">.ddbs_assert_positive_numeric()</a></code> <code><a href="duckspatial-dev-assert.html">.ddbs_assert_integer_scalar()</a></code> <code><a href="duckspatial-dev-assert.html">.ddbs_assert_numeric_interval()</a></code> <code><a href="duckspatial-dev-assert.html">.ddbs_assert_geometry_column()</a></code> <code><a href="duckspatial-dev-assert.html">.ddbs_assert_conn_character()</a></code> <code><a href="duckspatial-dev-assert.html">.ddbs_assert_col_exists()</a></code> <code><a href="duckspatial-dev-assert.html">.ddbs_assert_geom_type()</a></code> <code><a href="duckspatial-dev-assert.html">.ddbs_assert_conn_x_name()</a></code>
+
+        </dt>
+        <dd>Argument assertions for packages extending duckspatial</dd>
+
+        <dt>
+
+          <code><a href="new_duckspatial_df.html">new_duckspatial_df()</a></code>
+
+        </dt>
+        <dd>Create a duckspatial lazy spatial data frame</dd>
       </dl></div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
     </nav></aside></div>

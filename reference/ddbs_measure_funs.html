@@ -141,6 +141,9 @@ method selection based on the coordinate reference system (CRS)."><meta property
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Performance</h6></li>
     <li><a class="dropdown-item" href="../articles/benchmark.html">Benchmarks</a></li>
+    <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Developers</h6></li>
+    <li><a class="dropdown-item" href="../articles/extending-duckspatial.html">Extending duckspatial</a></li>
   </ul></li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">News</a></li>
       </ul><ul class="navbar-nav"><li class="nav-item"><form class="form-inline" role="search">
@@ -326,7 +329,7 @@ EPSG:2264), as in <code>sf</code>. Inputs without a CRS raise an error; set one
 with <code><a href="ddbs_set_crs.html">ddbs_set_crs</a></code>.</p>
 <p>For <code>ddbs_azimuth</code>: A numeric matrix of azimuth values (in the specified <code>unit</code>)
 with dimensions nrow(x) by nrow(y) when <code>mode = "sf"</code>, or a lazy
-<code>tbl_duckdb_connection</code> with columns <code>sql_ident(id_x)</code>, <code>sql_ident(id_y)</code>, and <code>azimuth</code> otherwise.
+<code>tbl_duckdb_connection</code> with columns named after <code>id_x</code> and <code>id_y</code>, and <code>azimuth</code> otherwise.
 Both inputs must contain only POINT geometries.
 When <code>name</code> is provided, the result is written as a table in the
 DuckDB connection and <code>TRUE</code> is returned (invisibly).</p>

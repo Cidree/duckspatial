@@ -6,6 +6,7 @@
 <url><loc>https://cidree.github.io/duckspatial/articles/clustering.html</loc></url>
 <url><loc>https://cidree.github.io/duckspatial/articles/dplyr_integration.html</loc></url>
 <url><loc>https://cidree.github.io/duckspatial/articles/duckspatial.html</loc></url>
+<url><loc>https://cidree.github.io/duckspatial/articles/extending-duckspatial.html</loc></url>
 <url><loc>https://cidree.github.io/duckspatial/articles/geometry_ops.html</loc></url>
 <url><loc>https://cidree.github.io/duckspatial/articles/index.html</loc></url>
 <url><loc>https://cidree.github.io/duckspatial/articles/io_large_data.html</loc></url>
@@ -17,8 +18,6 @@
 <url><loc>https://cidree.github.io/duckspatial/reference/as_nanoarrow_array_stream.duckspatial_df.html</loc></url>
 <url><loc>https://cidree.github.io/duckspatial/reference/convert_to_sf_wkb.html</loc></url>
 <url><loc>https://cidree.github.io/duckspatial/reference/convert_wkb_to_sfc.html</loc></url>
-<url><loc>https://cidree.github.io/duckspatial/reference/crs_equal.html</loc></url>
-<url><loc>https://cidree.github.io/duckspatial/reference/dbConnCheck.html</loc></url>
 <url><loc>https://cidree.github.io/duckspatial/reference/ddbs_affine.html</loc></url>
 <url><loc>https://cidree.github.io/duckspatial/reference/ddbs_as_format.html</loc></url>
 <url><loc>https://cidree.github.io/duckspatial/reference/ddbs_as_mvt_geom.html</loc></url>
@@ -110,8 +109,6 @@
 <url><loc>https://cidree.github.io/duckspatial/reference/ddbs_sitrep.html</loc></url>
 <url><loc>https://cidree.github.io/duckspatial/reference/ddbs_startpoint.html</loc></url>
 <url><loc>https://cidree.github.io/duckspatial/reference/ddbs_stop_conn.html</loc></url>
-<url><loc>https://cidree.github.io/duckspatial/reference/ddbs_temp_table_name.html</loc></url>
-<url><loc>https://cidree.github.io/duckspatial/reference/ddbs_temp_view_name.html</loc></url>
 <url><loc>https://cidree.github.io/duckspatial/reference/ddbs_transform.html</loc></url>
 <url><loc>https://cidree.github.io/duckspatial/reference/ddbs_union_funs.html</loc></url>
 <url><loc>https://cidree.github.io/duckspatial/reference/ddbs_vertices.html</loc></url>
@@ -121,20 +118,19 @@
 <url><loc>https://cidree.github.io/duckspatial/reference/ddbs_write_table.html</loc></url>
 <url><loc>https://cidree.github.io/duckspatial/reference/ddbs_write_vector.html</loc></url>
 <url><loc>https://cidree.github.io/duckspatial/reference/ddbs_xy.html</loc></url>
+<url><loc>https://cidree.github.io/duckspatial/reference/duckspatial-dev-assert.html</loc></url>
+<url><loc>https://cidree.github.io/duckspatial/reference/duckspatial-dev-input.html</loc></url>
+<url><loc>https://cidree.github.io/duckspatial/reference/duckspatial-dev-output.html</loc></url>
 <url><loc>https://cidree.github.io/duckspatial/reference/duckspatial-package.html</loc></url>
 <url><loc>https://cidree.github.io/duckspatial/reference/duckspatial_df_dplyr.html</loc></url>
 <url><loc>https://cidree.github.io/duckspatial/reference/duckspatial_df_sf.html</loc></url>
-<url><loc>https://cidree.github.io/duckspatial/reference/feedback_query.html</loc></url>
 <url><loc>https://cidree.github.io/duckspatial/reference/get_conn_from_input.html</loc></url>
-<url><loc>https://cidree.github.io/duckspatial/reference/get_geom_name.html</loc></url>
 <url><loc>https://cidree.github.io/duckspatial/reference/get_nrow.html</loc></url>
-<url><loc>https://cidree.github.io/duckspatial/reference/get_query_name.html</loc></url>
 <url><loc>https://cidree.github.io/duckspatial/reference/get_st_predicate.html</loc></url>
 <url><loc>https://cidree.github.io/duckspatial/reference/handle_heterogeneous_ingestion.html</loc></url>
 <url><loc>https://cidree.github.io/duckspatial/reference/import_view_to_connection.html</loc></url>
 <url><loc>https://cidree.github.io/duckspatial/reference/index.html</loc></url>
 <url><loc>https://cidree.github.io/duckspatial/reference/is_duckspatial_df.html</loc></url>
 <url><loc>https://cidree.github.io/duckspatial/reference/new_duckspatial_df.html</loc></url>
-<url><loc>https://cidree.github.io/duckspatial/reference/overwrite_table.html</loc></url>
 </urlset>
 
