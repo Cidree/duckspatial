@@ -776,3 +776,24 @@ describe("ddbs_open_dataset() GeoParquet with several geometry columns", {
     expect_equal(as.numeric(sf::st_coordinates(back)[1, 1:2]), c(440000, 4474000))
   })
 })
+
+describe("ddbs_open_dataset() DuckDB file locked by another connection", {
+  it("opens the file when its header cannot be read (Windows file lock)", {
+    f <- tempfile(fileext = ".duckdb")
+    on.exit(unlink(f), add = TRUE)
+    suppressMessages(ddbs_write_dataset(nc_ddbs, f, layer = "nc", quiet = TRUE))
+
+    local_mocked_bindings(duckdb_file_info = function(path) {
+      list(exists = TRUE, size = file.size(path), valid = FALSE, empty = FALSE, locked = TRUE)
+    })
+    ds <- ddbs_open_dataset(f, layer = "nc")
+    on.exit(ddbs_stop_conn(dbplyr::remote_con(ds)), add = TRUE, after = FALSE)
+    expect_equal(nrow(ddbs_collect(ds)), nrow(nc_sf))
+  })
+
+  it("reports a locked file in duckdb_file_info() instead of erroring", {
+    info <- duckspatial:::duckdb_file_info(tempfile(fileext = ".duckdb"))
+    expect_false(info$locked)
+    expect_false(info$exists)
+  })
+})

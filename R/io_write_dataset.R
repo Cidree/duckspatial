@@ -627,6 +627,13 @@ ddbs_write_dataset <- function(
   opt_str <- fmt_opts(copy_ops)
   query <- glue::glue("COPY {sql_source} TO {ddbs_quote_sql_string(NULL, copy_path)} ({opt_str})")
   
+  # Windows (duckdb >= 2.0): GDAL writes on DuckDB worker threads make R hang
+  # at exit (duckdb/duckdb-r#2978), so run them on a single thread
+  if (!is_native && gdal_write_single_thread()) {
+      restore_threads <- set_duckdb_threads(conn, 1L)
+      on.exit(restore_threads(), add = TRUE)
+  }
+
   tryCatch({
       DBI::dbExecute(conn, query)
       if (add_to_existing) {
@@ -642,6 +649,37 @@ ddbs_write_dataset <- function(
   ddbs_success("Written to {.path {path}}", quiet = quiet)
   
   invisible(path)
+}
+
+#' Whether GDAL writes must run on a single DuckDB thread
+#'
+#' With duckdb >= 2.0 on Windows (mingw build of the spatial extension), a
+#' `COPY ... (FORMAT GDAL)` run on worker threads makes R hang at exit
+#' (duckdb/duckdb-r#2978). A single thread avoids it.
+#'
+#' @param os Operating system type, as in `.Platform$OS.type`.
+#' @param version Installed duckdb version.
+#' @return Logical.
+#' @noRd
+gdal_write_single_thread <- function(os = .Platform$OS.type,
+                                     version = utils::packageVersion("duckdb")) {
+  identical(os, "windows") && version >= "2.0.0"
+}
+
+#' Set the number of DuckDB threads, returning a function that restores it
+#' @noRd
+set_duckdb_threads <- function(conn, threads) {
+  old <- tryCatch(
+    DBI::dbGetQuery(conn, "SELECT current_setting('threads') AS threads")$threads[[1]],
+    error = function(e) NULL
+  )
+  DBI::dbExecute(conn, glue::glue("SET threads = {as.integer(threads)}"))
+  function() {
+    if (!is.null(old) && DBI::dbIsValid(conn)) {
+      try(DBI::dbExecute(conn, glue::glue("SET threads = {as.integer(old)}")), silent = TRUE)
+    }
+    invisible(NULL)
+  }
 }
 
 #' Rename columns that conflict with GDAL feature IDs
