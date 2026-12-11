@@ -35,14 +35,3 @@ points_ddbs <- duckspatial::as_duckspatial_df(points_sf)
 # North Carolina data from sf package - used by duckspatial_df tests
 nc_sf   <- sf::st_read(system.file("shape/nc.shp", package = "sf"), quiet = TRUE)
 nc_ddbs <- duckspatial::ddbs_open_dataset(system.file("shape/nc.shp", package = "sf"))
-
-# Close the default connection when the test run ends. DuckDB connections left
-# open can keep R from exiting on Windows, which made R CMD check hang
-withr::defer({
-  conn <- duckspatial::ddbs_default_conn(create = FALSE)
-  if (!is.null(conn)) {
-    try(duckspatial::ddbs_stop_conn(conn), silent = TRUE)
-    options(duckspatial_conn = NULL)
-  }
-  invisible(gc())
-}, testthat::teardown_env())
