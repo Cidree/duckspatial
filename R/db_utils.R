@@ -59,6 +59,9 @@ ddbs_create_schema <- function(conn, name, quiet = FALSE) {
 #' Check tables and schemas inside a database
 #'
 #' @template conn
+#' @param geom_type If `TRUE`, scans each spatial table to get the distinct
+#'   geometry types (POINT, POLYGON, ...). This reads the data, so it can be
+#'   slow on large tables or views over remote files. Default `FALSE`.
 #'
 #' @returns `data.frame`
 #' @export
@@ -89,13 +92,74 @@ ddbs_create_schema <- function(conn, name, quiet = FALSE) {
 #' ## list tables in the database
 #' ddbs_list_tables(conn)
 #' }
-ddbs_list_tables <- function(conn) {
-  DBI::dbGetQuery(conn, "
-      SELECT table_schema, table_name, table_type
-      FROM information_schema.tables
-    ")
-}
+ddbs_list_tables <- function(conn, geom_type = FALSE) {
 
+  ## 1. One metadata query: tables + geometry columns
+  meta <- DBI::dbGetQuery(conn, "
+      SELECT
+        t.table_schema,
+        t.table_name,
+        t.table_type,
+        c.column_name AS geom_col,
+        c.data_type   AS geom_data_type
+      FROM information_schema.tables t
+      LEFT JOIN information_schema.columns c
+        ON  t.table_catalog = c.table_catalog
+        AND t.table_schema  = c.table_schema
+        AND t.table_name    = c.table_name
+        AND c.data_type ILIKE 'GEOMETRY%'
+      ORDER BY t.table_schema, t.table_name, c.ordinal_position
+    ")
+
+  ## 2. CRS lives in the type itself: GEOMETRY('EPSG:4326') -> EPSG:4326
+  crs_match <- regmatches(
+    meta$geom_data_type,
+    regexec("^GEOMETRY\\('((?:''|[^'])*)'\\)$", meta$geom_data_type,
+            perl = TRUE, ignore.case = TRUE)
+  )
+  meta$crs <- vapply(
+    crs_match,
+    \(m) if (length(m) == 2L) gsub("''", "'", m[[2]], fixed = TRUE) else NA_character_,
+    character(1)
+  )
+
+  ## 3. One row per table (several geometry columns are joined with ", ")
+  key <- paste(meta$table_schema, meta$table_name, sep = "\r")
+  out <- meta[!duplicated(key), c("table_schema", "table_name", "table_type")]
+  out_key <- key[!duplicated(key)]
+  collapse <- \(x) {
+    x <- x[!is.na(x)]
+    if (length(x) == 0) NA_character_ else paste(x, collapse = ", ")
+  }
+  out$geometry_column <- vapply(out_key, \(k) collapse(meta$geom_col[key == k]), character(1), USE.NAMES = FALSE)
+  out$crs             <- vapply(out_key, \(k) collapse(unique(meta$crs[key == k])), character(1), USE.NAMES = FALSE)
+  out$is_spatial      <- !is.na(out$geometry_column)
+
+  ## 4. Optional: geometry types need a scan of the data
+  out$geometry_type <- rep(NA_character_, nrow(out))
+  if (isTRUE(geom_type)) {
+    for (i in which(out$is_spatial)) {
+      ## first geometry column only
+      g_col   <- meta$geom_col[key == out_key[i] & !is.na(meta$geom_col)][1]
+      q_geom  <- DBI::dbQuoteIdentifier(conn, g_col)
+      q_table <- DBI::dbQuoteIdentifier(
+        conn, DBI::Id(schema = out$table_schema[i], table = out$table_name[i])
+      )
+      res <- tryCatch(
+        DBI::dbGetQuery(conn, glue::glue("
+          SELECT string_agg(DISTINCT ST_GeometryType({q_geom})::VARCHAR, ', ') AS gt
+          FROM {q_table}
+        ")),
+        error = function(e) NULL
+      )
+      if (!is.null(res)) out$geometry_type[i] <- res$gt[[1]]
+    }
+  }
+
+  rownames(out) <- NULL
+  out[, c("table_schema", "table_name", "table_type",
+          "is_spatial", "geometry_column", "crs", "geometry_type")]
+}
 
 
 
