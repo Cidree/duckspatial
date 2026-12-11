@@ -18,6 +18,7 @@ ddbs_write_dataset(
   parquet_compression = NULL,
   parquet_row_group_size = NULL,
   geoparquet_version = NULL,
+  sort = NULL,
   layer_creation_options = NULL,
   quiet = FALSE,
   duckdb_storage_version = duckspatial_storage_default()
@@ -120,6 +121,15 @@ that do not support the native Parquet \code{GEOMETRY} type may fail on
 \code{"v2"}, \code{"both"} and \code{"none"} files. Ignored (with a warning) for other
 formats.}
 
+\item{sort}{Spatial row order (Parquet only). \code{NULL} (default) keeps the
+current order; \code{"hilbert"} orders rows along a Hilbert curve over the
+extent of \code{data} (\code{ST_Hilbert()}), so nearby features are stored
+together. Combine with \code{geoparquet_version = "v2"} and a smaller
+\code{parquet_row_group_size} so readers can skip row groups outside a
+bounding box. Writing is slower because the data is fully sorted.
+Ignored (with a warning) for other formats and for writes split into
+several files (partitioning, \code{PER_THREAD_OUTPUT}, \code{FILE_SIZE_BYTES}).}
+
 \item{layer_creation_options}{Character vector of GDAL layer creation
 options as \code{"KEY=VALUE"} strings (e.g.
 \code{c("WRITE_BBOX=YES", "SPATIAL_INDEX=NO")}). Valid options depend on the
@@ -220,6 +230,10 @@ ddbs_write_dataset(
 # GeoParquet 2.0 (native Parquet GEOMETRY type)
 ddbs_write_dataset(ds, file.path(out_dir, "output_v2.parquet"), geoparquet_version = "v2")
 
+# Hilbert-sorted GeoParquet; readers can skip row groups by bounding box
+ddbs_write_dataset(ds, file.path(out_dir, "output_hilbert.parquet"),
+  sort = "hilbert", geoparquet_version = "v2", parquet_row_group_size = 10000)
+
 # CSV with a custom delimiter
 ddbs_write_dataset(ds, file.path(out_dir, "output.csv"), options = list(DELIMITER = ";"))
 
@@ -234,7 +248,8 @@ ddbs_write_dataset(
 unlink(file.path(out_dir, c(
   "output.geojson", "output.gpkg", "output.parquet",
   "mydata.dat", "output_3857.geojson", "layers.gpkg",
-  "output_zstd.parquet", "output_v2.parquet", "output.csv", "output_lco.gpkg"
+  "output_zstd.parquet", "output_v2.parquet", "output_hilbert.parquet",
+  "output.csv", "output_lco.gpkg"
 )))
 }
 }
