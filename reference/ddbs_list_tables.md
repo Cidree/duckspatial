@@ -5,7 +5,7 @@ Check tables and schemas inside a database
 ## Usage
 
 ``` r
-ddbs_list_tables(conn)
+ddbs_list_tables(conn, geom_type = FALSE)
 ```
 
 ## Arguments
@@ -13,6 +13,12 @@ ddbs_list_tables(conn)
 - conn:
 
   A `DBIConnection` object to a DuckDB database
+
+- geom_type:
+
+  If `TRUE`, scans each spatial table to get the distinct geometry types
+  (POINT, POLYGON, ...). This reads the data, so it can be slow on large
+  tables or views over remote files. Default `FALSE`.
 
 ## Value
 

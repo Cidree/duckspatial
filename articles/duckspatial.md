@@ -65,7 +65,7 @@ countries_ddbs <- ddbs_open_dataset(
   )
 )
 #> duckdb keeps downloaded extensions and secrets in a temporary directory:
-#> ℹ /tmp/RtmpaNxRjH/duckdb
+#> ℹ /tmp/RtmpxTATeO/duckdb
 #> This is removed when the R session ends.
 #> • Extensions are re-downloaded each session.
 #> • Secrets are lost.
@@ -382,7 +382,7 @@ loads it, all in one call:
 
 conn <- ddbs_create_conn()
 #> duckdb keeps downloaded extensions and secrets in a temporary directory:
-#> ℹ /tmp/RtmpaNxRjH/duckdb
+#> ℹ /tmp/RtmpxTATeO/duckdb
 #> This is removed when the R session ends.
 #> • Extensions are re-downloaded each session.
 #> • Secrets are lost.
@@ -400,7 +400,7 @@ conn <- ddbs_create_conn(
   memory_limit_gb = 8
 )
 #> duckdb keeps downloaded extensions and secrets in a temporary directory:
-#> ℹ /tmp/RtmpaNxRjH/duckdb
+#> ℹ /tmp/RtmpxTATeO/duckdb
 #> This is removed when the R session ends.
 #> • Extensions are re-downloaded each session.
 #> • Secrets are lost.
@@ -449,8 +449,10 @@ Verify the table is there:
 ``` r
 
 ddbs_list_tables(conn)
-#>   table_schema table_name table_type
-#> 1         main  countries BASE TABLE
+#>   table_schema table_name table_type is_spatial geometry_column       crs
+#> 1         main  countries BASE TABLE       TRUE        geometry EPSG:4326
+#>   geometry_type
+#> 1          <NA>
 ```
 
 From here the workflow mirrors the `duckspatial_df` workflow. Functions

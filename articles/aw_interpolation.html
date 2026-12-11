@@ -137,7 +137,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">duckspatial</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.0.9002</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.0.9003</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -258,7 +258,7 @@
 <span>  mode <span class="op">=</span> <span class="st">"sf"</span></span>
 <span><span class="op">)</span></span>
 <span><span class="co">#&gt; duckdb keeps downloaded extensions and secrets in a temporary directory:</span></span>
-<span><span class="co">#&gt; ℹ /tmp/RtmpOwSQqS/duckdb</span></span>
+<span><span class="co">#&gt; ℹ /tmp/RtmpBdSh50/duckdb</span></span>
 <span><span class="co">#&gt; This is removed when the R session ends.</span></span>
 <span><span class="co">#&gt; • Extensions are re-downloaded each session.</span></span>
 <span><span class="co">#&gt; • Secrets are lost.</span></span>
@@ -395,7 +395,7 @@
 <code class="sourceCode R"><span><span class="co"># Create connection</span></span>
 <span><span class="va">conn</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ddbs_create_conn.html">ddbs_create_conn</a></span><span class="op">(</span><span class="op">)</span></span>
 <span><span class="co">#&gt; duckdb keeps downloaded extensions and secrets in a temporary directory:</span></span>
-<span><span class="co">#&gt; ℹ /tmp/RtmpOwSQqS/duckdb</span></span>
+<span><span class="co">#&gt; ℹ /tmp/RtmpBdSh50/duckdb</span></span>
 <span><span class="co">#&gt; This is removed when the R session ends.</span></span>
 <span><span class="co">#&gt; • Extensions are re-downloaded each session.</span></span>
 <span><span class="co">#&gt; • Secrets are lost.</span></span>
@@ -425,10 +425,14 @@
 <span></span>
 <span><span class="co"># Verify the table was created</span></span>
 <span><span class="fu"><a href="../reference/ddbs_list_tables.html">ddbs_list_tables</a></span><span class="op">(</span><span class="va">conn</span><span class="op">)</span></span>
-<span><span class="co">#&gt;   table_schema     table_name table_type</span></span>
-<span><span class="co">#&gt; 1         main     grid_table BASE TABLE</span></span>
-<span><span class="co">#&gt; 2         main nc_grid_births BASE TABLE</span></span>
-<span><span class="co">#&gt; 3         main       nc_table BASE TABLE</span></span></code></pre></div>
+<span><span class="co">#&gt;   table_schema     table_name table_type is_spatial geometry_column       crs</span></span>
+<span><span class="co">#&gt; 1         main     grid_table BASE TABLE       TRUE               x EPSG:5070</span></span>
+<span><span class="co">#&gt; 2         main nc_grid_births BASE TABLE       TRUE               x EPSG:5070</span></span>
+<span><span class="co">#&gt; 3         main       nc_table BASE TABLE       TRUE        geometry EPSG:5070</span></span>
+<span><span class="co">#&gt;   geometry_type</span></span>
+<span><span class="co">#&gt; 1          &lt;NA&gt;</span></span>
+<span><span class="co">#&gt; 2          &lt;NA&gt;</span></span>
+<span><span class="co">#&gt; 3          &lt;NA&gt;</span></span></code></pre></div>
 </div>
 <p>We can now query this table or read it back later.</p>
 <div class="cell">

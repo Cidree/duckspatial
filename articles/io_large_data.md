@@ -43,7 +43,7 @@ countries_ddbs <- ddbs_open_dataset(
   system.file("spatial/countries.geojson", package = "duckspatial")
 )
 #> duckdb keeps downloaded extensions and secrets in a temporary directory:
-#> ℹ /tmp/RtmpXSPFO0/duckdb
+#> ℹ /tmp/RtmphVdLL7/duckdb
 #> This is removed when the R session ends.
 #> • Extensions are re-downloaded each session.
 #> • Secrets are lost.
@@ -367,7 +367,7 @@ db_path <- file.path(out_dir, "europe.duckdb")
 
 conn <- ddbs_create_conn(db_path)
 #> duckdb keeps downloaded extensions and secrets in a temporary directory:
-#> ℹ /tmp/RtmpXSPFO0/duckdb
+#> ℹ /tmp/RtmphVdLL7/duckdb
 #> This is removed when the R session ends.
 #> • Extensions are re-downloaded each session.
 #> • Secrets are lost.
@@ -380,9 +380,12 @@ ddbs_write_table(conn, europe_ddbs, "europe", overwrite = TRUE)
 ddbs_write_table(conn, points_ddbs, "points", overwrite = TRUE)
 
 ddbs_list_tables(conn)
-#>   table_schema table_name table_type
-#> 1         main     europe BASE TABLE
-#> 2         main     points BASE TABLE
+#>   table_schema table_name table_type is_spatial geometry_column       crs
+#> 1         main     europe BASE TABLE       TRUE            geom EPSG:3035
+#> 2         main     points BASE TABLE       TRUE            geom EPSG:4326
+#>   geometry_type
+#> 1          <NA>
+#> 2          <NA>
 
 ddbs_stop_conn(conn)
 ```
@@ -405,7 +408,7 @@ choosing the table with `layer`:
 
 ddbs_open_dataset(db_path, layer = "europe")
 #> duckdb keeps downloaded extensions and secrets in a temporary directory:
-#> ℹ /tmp/RtmpXSPFO0/duckdb
+#> ℹ /tmp/RtmphVdLL7/duckdb
 #> This is removed when the R session ends.
 #> • Extensions are re-downloaded each session.
 #> • Secrets are lost.
@@ -421,7 +424,7 @@ ddbs_open_dataset(db_path, layer = "europe")
 #> # Use ddbs_collect() or st_as_sf() to materialize to sf
 #> #
 #> # A query:  ?? x 4
-#> # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1020-azure:R 4.6.2//tmp/RtmpXSPFO0/duckspatial-io/europe.duckdb]
+#> # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1020-azure:R 4.6.2//tmp/RtmphVdLL7/duckspatial-io/europe.duckdb]
 #>    NAME_ENGL      ISO3_CODE area_km2 geom                                       
 #>    <chr>          <chr>        <dbl> <wk_wkb>                                   
 #>  1 Spain          ESP        493511. <POLYGON ((3367336 2324216, 3371029 231752…

@@ -86,7 +86,7 @@ res_extensive <- ddbs_interpolate_aw(
   mode = "sf"
 )
 #> duckdb keeps downloaded extensions and secrets in a temporary directory:
-#> ℹ /tmp/RtmpOwSQqS/duckdb
+#> ℹ /tmp/RtmpBdSh50/duckdb
 #> This is removed when the R session ends.
 #> • Extensions are re-downloaded each session.
 #> • Secrets are lost.
@@ -255,7 +255,7 @@ tables.
 # Create connection
 conn <- ddbs_create_conn()
 #> duckdb keeps downloaded extensions and secrets in a temporary directory:
-#> ℹ /tmp/RtmpOwSQqS/duckdb
+#> ℹ /tmp/RtmpBdSh50/duckdb
 #> This is removed when the R session ends.
 #> • Extensions are re-downloaded each session.
 #> • Secrets are lost.
@@ -289,10 +289,14 @@ ddbs_interpolate_aw(
 
 # Verify the table was created
 ddbs_list_tables(conn)
-#>   table_schema     table_name table_type
-#> 1         main     grid_table BASE TABLE
-#> 2         main nc_grid_births BASE TABLE
-#> 3         main       nc_table BASE TABLE
+#>   table_schema     table_name table_type is_spatial geometry_column       crs
+#> 1         main     grid_table BASE TABLE       TRUE               x EPSG:5070
+#> 2         main nc_grid_births BASE TABLE       TRUE               x EPSG:5070
+#> 3         main       nc_table BASE TABLE       TRUE        geometry EPSG:5070
+#>   geometry_type
+#> 1          <NA>
+#> 2          <NA>
+#> 3          <NA>
 ```
 
 We can now query this table or read it back later.

@@ -137,7 +137,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">duckspatial</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.0.9002</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.0.9003</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -239,7 +239,7 @@
 <span>  <span class="op">)</span></span>
 <span><span class="op">)</span></span>
 <span><span class="co">#&gt; duckdb keeps downloaded extensions and secrets in a temporary directory:</span></span>
-<span><span class="co">#&gt; ℹ /tmp/RtmpaNxRjH/duckdb</span></span>
+<span><span class="co">#&gt; ℹ /tmp/RtmpxTATeO/duckdb</span></span>
 <span><span class="co">#&gt; This is removed when the R session ends.</span></span>
 <span><span class="co">#&gt; • Extensions are re-downloaded each session.</span></span>
 <span><span class="co">#&gt; • Secrets are lost.</span></span>
@@ -501,7 +501,7 @@
 <div class="sourceCode cell-code" id="cb16"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">conn</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ddbs_create_conn.html">ddbs_create_conn</a></span><span class="op">(</span><span class="op">)</span></span>
 <span><span class="co">#&gt; duckdb keeps downloaded extensions and secrets in a temporary directory:</span></span>
-<span><span class="co">#&gt; ℹ /tmp/RtmpaNxRjH/duckdb</span></span>
+<span><span class="co">#&gt; ℹ /tmp/RtmpxTATeO/duckdb</span></span>
 <span><span class="co">#&gt; This is removed when the R session ends.</span></span>
 <span><span class="co">#&gt; • Extensions are re-downloaded each session.</span></span>
 <span><span class="co">#&gt; • Secrets are lost.</span></span>
@@ -517,7 +517,7 @@
 <span>  memory_limit_gb <span class="op">=</span> <span class="fl">8</span></span>
 <span><span class="op">)</span></span>
 <span><span class="co">#&gt; duckdb keeps downloaded extensions and secrets in a temporary directory:</span></span>
-<span><span class="co">#&gt; ℹ /tmp/RtmpaNxRjH/duckdb</span></span>
+<span><span class="co">#&gt; ℹ /tmp/RtmpxTATeO/duckdb</span></span>
 <span><span class="co">#&gt; This is removed when the R session ends.</span></span>
 <span><span class="co">#&gt; • Extensions are re-downloaded each session.</span></span>
 <span><span class="co">#&gt; • Secrets are lost.</span></span>
@@ -545,8 +545,10 @@
 <div class="cell">
 <div class="sourceCode cell-code" id="cb21"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/ddbs_list_tables.html">ddbs_list_tables</a></span><span class="op">(</span><span class="va">conn</span><span class="op">)</span></span>
-<span><span class="co">#&gt;   table_schema table_name table_type</span></span>
-<span><span class="co">#&gt; 1         main  countries BASE TABLE</span></span></code></pre></div>
+<span><span class="co">#&gt;   table_schema table_name table_type is_spatial geometry_column       crs</span></span>
+<span><span class="co">#&gt; 1         main  countries BASE TABLE       TRUE        geometry EPSG:4326</span></span>
+<span><span class="co">#&gt;   geometry_type</span></span>
+<span><span class="co">#&gt; 1          &lt;NA&gt;</span></span></code></pre></div>
 </div>
 <p>From here the workflow mirrors the <code>duckspatial_df</code> workflow. Functions that accept a <code>duckspatial_df</code> also accept a table name + connection pair:</p>
 <div class="cell">
