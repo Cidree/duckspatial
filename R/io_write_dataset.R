@@ -92,6 +92,14 @@
 #'   that do not support the native Parquet `GEOMETRY` type may fail on
 #'   `"v2"`, `"both"` and `"none"` files. Ignored (with a warning) for other
 #'   formats.
+#' @param sort Spatial row order (Parquet only). `NULL` (default) keeps the
+#'   current order; `"hilbert"` orders rows along a Hilbert curve over the
+#'   extent of `data` (`ST_Hilbert()`), so nearby features are stored
+#'   together. Combine with `geoparquet_version = "v2"` and a smaller
+#'   `parquet_row_group_size` so readers can skip row groups outside a
+#'   bounding box. Writing is slower because the data is fully sorted.
+#'   Ignored (with a warning) for other formats and for writes split into
+#'   several files (partitioning, `PER_THREAD_OUTPUT`, `FILE_SIZE_BYTES`).
 #' @param layer_creation_options Character vector of GDAL layer creation
 #'   options as `"KEY=VALUE"` strings (e.g.
 #'   `c("WRITE_BBOX=YES", "SPATIAL_INDEX=NO")`). Valid options depend on the
@@ -159,6 +167,10 @@
 #' # GeoParquet 2.0 (native Parquet GEOMETRY type)
 #' ddbs_write_dataset(ds, file.path(out_dir, "output_v2.parquet"), geoparquet_version = "v2")
 #'
+#' # Hilbert-sorted GeoParquet; readers can skip row groups by bounding box
+#' ddbs_write_dataset(ds, file.path(out_dir, "output_hilbert.parquet"),
+#'   sort = "hilbert", geoparquet_version = "v2", parquet_row_group_size = 10000)
+#'
 #' # CSV with a custom delimiter
 #' ddbs_write_dataset(ds, file.path(out_dir, "output.csv"), options = list(DELIMITER = ";"))
 #'
@@ -173,7 +185,8 @@
 #' unlink(file.path(out_dir, c(
 #'   "output.geojson", "output.gpkg", "output.parquet",
 #'   "mydata.dat", "output_3857.geojson", "layers.gpkg",
-#'   "output_zstd.parquet", "output_v2.parquet", "output.csv", "output_lco.gpkg"
+#'   "output_zstd.parquet", "output_v2.parquet", "output_hilbert.parquet",
+#'   "output.csv", "output_lco.gpkg"
 #' )))
 #' }
 ddbs_write_dataset <- function(
@@ -189,6 +202,7 @@ ddbs_write_dataset <- function(
     parquet_compression = NULL,
     parquet_row_group_size = NULL,
     geoparquet_version = NULL,
+    sort = NULL,
     layer_creation_options = NULL,
     quiet = FALSE,
     duckdb_storage_version = duckspatial_storage_default()
@@ -245,6 +259,17 @@ ddbs_write_dataset <- function(
     }
   }
   
+  if (!is.null(sort)) {
+    assert_character_scalar(sort, "sort")
+    sort <- rlang::arg_match0(tolower(sort), "hilbert", arg_nm = "sort")
+    # the order is lost when the output is split into several files
+    splits <- c("PARTITION_BY", "PER_THREAD_OUTPUT", "FILE_SIZE_BYTES", "ROW_GROUPS_PER_FILE")
+    if (!is_parquet || length(partitioning) > 0 || any(toupper(names(options)) %in% splits)) {
+      cli::cli_warn("{.arg sort} is ignored when not writing to a single Parquet file.")
+      sort <- NULL
+    }
+  }
+
   # For GDAL formats, resolve driver
   driver_name <- NULL
   if (!is_native) {
@@ -518,6 +543,19 @@ ddbs_write_dataset <- function(
     cli::cli_abort("Unsupported input type: {.cls {class(data)}}")
   }
   
+  # 5b. Spatial sort: order rows by their Hilbert index over the data extent.
+  # The extent is a window aggregate so the source is read only once. Empty
+  # geometries (unsupported by ST_Hilbert) and NULLs get NULL keys, put last.
+  if (!is.null(sort)) {
+    desc <- DBI::dbGetQuery(conn, glue::glue("DESCRIBE SELECT * FROM {sql_source}"))
+    desc <- desc[grepl("^GEOMETRY", desc$column_type), ]
+    g <- DBI::dbQuoteIdentifier(conn, ddbs_describe_geometry_col(desc, attr(data, "sf_column")))
+    sql_source <- glue::glue(
+      "(SELECT * FROM {sql_source} ORDER BY CASE WHEN ST_IsEmpty({g}) THEN NULL ",
+      "ELSE ST_Hilbert({g}, ST_Extent(ST_Extent_Agg({g}) OVER ())) END NULLS LAST)"
+    )
+  }
+
   # 6. Build COPY options
   copy_ops <- list()
   
