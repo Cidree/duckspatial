@@ -797,3 +797,91 @@ describe("ddbs_open_dataset() DuckDB file locked by another connection", {
     expect_false(info$exists)
   })
 })
+
+describe("ddbs_open_dataset() GDAL spatial filters", {
+  nc_path <- system.file("shape/nc.shp", package = "sf")
+  box <- c(-80, 35, -78, 36)
+  wake <- nc_sf[nc_sf$NAME == "Wake", ]
+  wake_wkb <- sf::st_as_binary(sf::st_geometry(wake))[[1]]
+
+  # rows whose bounding box intersects `box`, computed with sf
+  box_sf <- sf::st_as_sfc(sf::st_bbox(
+    c(xmin = box[1], ymin = box[2], xmax = box[3], ymax = box[4]), crs = sf::st_crs(nc_sf)
+  ))
+  nc_bboxes <- do.call(c, lapply(sf::st_geometry(nc_sf), \(g) sf::st_as_sfc(sf::st_bbox(g))))
+  sf::st_crs(nc_bboxes) <- sf::st_crs(nc_sf)
+  names_box <- nc_sf$NAME[lengths(sf::st_intersects(nc_bboxes, box_sf)) > 0]
+  names_wake <- nc_sf$NAME[lengths(sf::st_intersects(nc_sf, wake)) > 0]
+
+  it("filters by bounding box", {
+    ds <- ddbs_open_dataset(nc_path, read_shp_mode = "GDAL", gdal_spatial_filter_box = box)
+    expect_s3_class(ds, "duckspatial_df")
+    out <- ddbs_collect(ds)
+    expect_setequal(out$NAME, names_box)
+    expect_lt(nrow(out), nrow(nc_sf))
+    expect_equal(sf::st_crs(out)$epsg, 4267L)
+  })
+
+  it("filters by a WKB geometry given as raw or hex", {
+    raw_out <- ddbs_collect(ddbs_open_dataset(
+      nc_path, read_shp_mode = "GDAL", gdal_spatial_filter = wake_wkb
+    ))
+    hex_out <- ddbs_collect(ddbs_open_dataset(
+      nc_path, read_shp_mode = "GDAL",
+      gdal_spatial_filter = paste(as.character(wake_wkb), collapse = "")
+    ))
+    expect_setequal(raw_out$NAME, names_wake)
+    expect_setequal(hex_out$NAME, names_wake)
+  })
+
+  it("combines both filters", {
+    out <- ddbs_collect(ddbs_open_dataset(
+      nc_path, read_shp_mode = "GDAL",
+      gdal_spatial_filter = wake_wkb, gdal_spatial_filter_box = box
+    ))
+    expect_setequal(out$NAME, intersect(names_wake, names_box))
+  })
+
+  it("works with other GDAL formats", {
+    path <- system.file("spatial/countries.geojson", package = "duckspatial")
+    all <- ddbs_collect(ddbs_open_dataset(path))
+    out <- ddbs_collect(ddbs_open_dataset(path, gdal_spatial_filter_box = c(-10, 35, 5, 44)))
+    expect_gt(nrow(out), 0)
+    expect_lt(nrow(out), nrow(all))
+  })
+
+  it("errors on an invalid box", {
+    expect_error(ddbs_open_dataset(nc_path, gdal_spatial_filter_box = c(1, 2)), "4 finite values")
+    expect_error(ddbs_open_dataset(nc_path, gdal_spatial_filter_box = c("a", "b", "c", "d")), "4 finite values")
+    expect_error(ddbs_open_dataset(nc_path, gdal_spatial_filter_box = c(1, 2, NA, 4)), "4 finite values")
+    expect_error(ddbs_open_dataset(nc_path, gdal_spatial_filter_box = c(10, 0, 0, 10)), "ordered")
+  })
+
+  it("errors on an invalid geometry filter", {
+    expect_error(ddbs_open_dataset(nc_path, gdal_spatial_filter = 1), "WKB geometry")
+    expect_error(ddbs_open_dataset(nc_path, gdal_spatial_filter = "not hex"), "WKB geometry")
+    expect_error(ddbs_open_dataset(nc_path, gdal_spatial_filter = c("01", "02")), "WKB geometry")
+  })
+
+  it("warns that the filters are ignored with ST_ReadSHP", {
+    expect_warning(
+      ds <- ddbs_open_dataset(nc_path, gdal_spatial_filter_box = box),
+      "ignored when"
+    )
+    expect_equal(nrow(ddbs_collect(ds)), nrow(nc_sf))
+  })
+
+  it("warns that the filters are ignored for Parquet", {
+    f <- tempfile(fileext = ".parquet")
+    on.exit(unlink(f), add = TRUE)
+    ddbs_write_dataset(nc_ddbs, f, quiet = TRUE)
+    expect_warning(ddbs_open_dataset(f, gdal_spatial_filter_box = box), "ignored for Parquet")
+  })
+
+  it("no longer accepts gdal_sequential_layer_scan", {
+    expect_error(
+      ddbs_open_dataset(nc_path, gdal_sequential_layer_scan = TRUE),
+      "unused argument"
+    )
+  })
+})
