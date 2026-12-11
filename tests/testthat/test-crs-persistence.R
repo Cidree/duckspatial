@@ -247,3 +247,52 @@ test_that("crs_to_duckdb_literal keeps non-EPSG authorities, WKT and NA unchange
     list(literal = NA_character_, kind = "none")
   )
 })
+
+describe("CRS of declared GEOMETRY('<crs>') columns", {
+  conn <- ddbs_temp_conn()
+  DBI::dbExecute(conn, "CREATE TABLE empty_crs (g GEOMETRY('EPSG:3857'))")
+  DBI::dbExecute(conn, "CREATE TABLE null_crs (g GEOMETRY('EPSG:4326'))")
+  DBI::dbExecute(conn, "INSERT INTO null_crs VALUES (NULL)")
+  DBI::dbExecute(conn, "CREATE TABLE null_first (g GEOMETRY('EPSG:4326'))")
+  DBI::dbExecute(conn, "INSERT INTO null_first VALUES (NULL), (ST_Point(8, 50))")
+  DBI::dbExecute(conn, "CREATE TABLE untyped (g GEOMETRY)")
+
+  it("is read from a table with no rows", {
+    expect_equal(ddbs_crs("empty_crs", conn = conn)$epsg, 3857L)
+  })
+
+  it("is read from a table with only NULL geometries", {
+    expect_equal(ddbs_crs("null_crs", conn = conn)$epsg, 4326L)
+  })
+
+  it("is read when the first row is NULL", {
+    expect_equal(ddbs_crs("null_first", conn = conn)$epsg, 4326L)
+  })
+
+  it("is read through a view", {
+    DBI::dbExecute(conn, "CREATE VIEW empty_view AS SELECT * FROM empty_crs")
+    expect_equal(ddbs_crs("empty_view", conn = conn)$epsg, 3857L)
+  })
+
+  it("keeps a custom CRS on an empty table", {
+    custom <- sf::st_crs("+proj=lcc +lat_1=33 +lat_2=45 +lat_0=39 +lon_0=-96 +datum=NAD83 +units=m")
+    DBI::dbExecute(conn, paste0(
+      "CREATE TABLE custom_empty (g ", duckspatial:::duckdb_geometry_type(conn, custom), ")"
+    ))
+    expect_true(duckspatial:::crs_equal(ddbs_crs("custom_empty", conn = conn), custom))
+  })
+
+  it("is NA for an untyped column with no rows", {
+    expect_true(is.na(suppressWarnings(ddbs_crs("untyped", conn = conn))))
+  })
+
+  it("parses declared types, including quotes and no CRS", {
+    parse <- duckspatial:::ddbs_crs_from_geometry_type
+    expect_equal(parse("GEOMETRY('EPSG:25830')")$epsg, 25830L)
+    expect_true(sf::st_crs(parse("GEOMETRY('OGC:CRS84')")) == sf::st_crs("OGC:CRS84"))
+    expect_true(is.na(parse("GEOMETRY")))
+    expect_true(is.na(parse("BLOB")))
+    expect_true(is.na(parse(NA_character_)))
+    expect_true(is.na(parse(c("GEOMETRY('EPSG:4326')", "GEOMETRY"))))
+  })
+})

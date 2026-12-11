@@ -508,6 +508,89 @@ describe("ddbs_open_dataset() records the CRS on the geometry column", {
   })
 })
 
+describe("ddbs_open_dataset() GeoParquet metadata", {
+  skip_if_not_installed("arrow")
+  conn <- ddbs_temp_conn()
+
+  # GeoParquet file with WKB columns `geometry` and `secondary`; the footer
+  # declares `secondary` as primary. `secondary_crs` is "absent" (omitted,
+  # meaning OGC:CRS84) or "null" (explicit null, meaning unknown)
+  write_fixture <- function(secondary_crs = c("absent", "null")) {
+    secondary_crs <- match.arg(secondary_crs)
+    col <- list(encoding = "WKB", geometry_types = list("Point"))
+    if (secondary_crs == "null") col["crs"] <- list(NULL)
+    meta <- list(
+      version = "1.1.0",
+      primary_column = "secondary",
+      columns = list(
+        geometry = list(encoding = "WKB", geometry_types = list("Point"), crs = NULL),
+        secondary = col
+      )
+    )
+    wkb <- unclass(sf::st_as_binary(sf::st_sfc(sf::st_point(c(7, 51)))))
+    tab <- arrow::Table$create(
+      id = 1L,
+      geometry = arrow::Array$create(wkb, type = arrow::binary()),
+      secondary = arrow::Array$create(wkb, type = arrow::binary())
+    )
+    tab <- tab$ReplaceSchemaMetadata(list(
+      geo = as.character(jsonlite::toJSON(meta, auto_unbox = TRUE, null = "null", digits = NA))
+    ))
+    path <- tempfile(fileext = ".parquet")
+    arrow::write_parquet(tab, path)
+    path
+  }
+
+  it("uses the declared primary column when it is not the first", {
+    p <- write_fixture("absent")
+    on.exit(unlink(p), add = TRUE)
+    expect_equal(attr(ddbs_open_dataset(p, conn = conn), "sf_column"), "secondary")
+  })
+
+  it("reads an omitted CRS as OGC:CRS84", {
+    p <- write_fixture("absent")
+    on.exit(unlink(p), add = TRUE)
+    expect_true(duckspatial:::crs_equal(
+      duckspatial:::get_parquet_crs(p, conn), sf::st_crs("OGC:CRS84")
+    ))
+    ds <- ddbs_open_dataset(p, conn = conn)
+    expect_true(duckspatial:::crs_equal(ddbs_crs(ds), sf::st_crs("OGC:CRS84")))
+  })
+
+  it("reads an explicit null CRS as unknown, without a warning", {
+    p <- write_fixture("null")
+    on.exit(unlink(p), add = TRUE)
+    expect_true(is.na(duckspatial:::get_parquet_crs(p, conn)))
+    expect_no_warning(ds <- ddbs_open_dataset(p, conn = conn))
+    expect_equal(attr(ds, "sf_column"), "secondary")
+    expect_true(is.na(ddbs_crs(ds)))
+  })
+
+  it("reads the CRS of a given column, and NULL without metadata", {
+    p <- write_fixture("absent")
+    on.exit(unlink(p), add = TRUE)
+    expect_true(is.na(duckspatial:::get_parquet_crs(p, conn, geom_col = "geometry")))
+    expect_null(duckspatial:::get_parquet_crs(p, conn, geom_col = "id"))
+
+    plain <- tempfile(fileext = ".parquet")
+    on.exit(unlink(plain), add = TRUE)
+    arrow::write_parquet(data.frame(id = 1), plain)
+    expect_null(duckspatial:::get_parquet_geometry_metadata(plain, conn))
+    expect_null(duckspatial:::get_parquet_crs(plain, conn))
+  })
+
+  it("keeps the CRS of a GeoParquet file with no rows (GeoParquet 2)", {
+    f <- tempfile(fileext = ".parquet")
+    on.exit(unlink(f), add = TRUE)
+    DBI::dbExecute(conn, glue::glue(
+      "COPY (SELECT ST_Point(1, 2)::GEOMETRY('EPSG:25830') AS geom LIMIT 0) ",
+      "TO '{f}' (FORMAT parquet, GEOPARQUET_VERSION 'V2')"
+    ))
+    ds <- ddbs_open_dataset(f, conn = conn)
+    expect_equal(ddbs_crs(ds)$epsg, 25830L)
+    expect_equal(nrow(ddbs_collect(ds)), 0L)
+  })
+})
 describe("ddbs_open_dataset() GeoArrow-native Parquet", {
   skip_if_not_installed("arrow")
   skip_if_not_installed("geoarrow")

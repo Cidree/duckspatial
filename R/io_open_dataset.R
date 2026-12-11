@@ -237,10 +237,15 @@ ddbs_open_dataset <- function(path,
       }, error = function(e) NULL)
 
       if (is.null(geom_col)) {
-         if (!is.null(try_cols)) {
+         # GeoParquet declares its primary geometry column, which need not
+         # be the first one
+         primary <- get_parquet_geometry_metadata(path, conn)$primary_column
+         if (!is.null(primary) && !is.null(try_cols) &&
+             primary %in% try_cols$column_name) {
+             geom_col <- ddbs_describe_geometry_col(try_cols, primary)
+         }
+         if (is.null(geom_col)) {
              geom_col <- ddbs_describe_geometry_col(try_cols)
-         } else {
-             geom_col <- NULL
          }
       }
 
@@ -588,21 +593,10 @@ ddbs_open_dataset_crs <- function(crs, conn, view_name, geom_col, path, fmt) {
     return(if (inherits(crs, "crs")) crs else sf::st_crs(crs))
   }
 
-  crs_from_duckdb <- tryCatch({
-    q_geom <- DBI::dbQuoteIdentifier(conn, geom_col)
-    res <- DBI::dbGetQuery(conn, glue::glue(
-      "SELECT ST_CRS({q_geom}) AS crs ",
-      "FROM {view_name} ",
-      "WHERE {q_geom} IS NOT NULL ",
-      "LIMIT 1"
-    ))
-
-    if (nrow(res) == 0 || is.na(res$crs[1]) || identical(res$crs[1], "")) {
-      NULL
-    } else {
-      sf::st_crs(res$crs[1])
-    }
-  }, error = function(e) NULL)
+  crs_from_duckdb <- tryCatch(
+    read_native_crs(conn, view_name, geom_col),
+    error = function(e) NULL
+  )
 
   if (!is.null(crs_from_duckdb) && !is.na(crs_from_duckdb)) {
     return(crs_from_duckdb)
@@ -624,12 +618,19 @@ ddbs_open_dataset_crs <- function(crs, conn, view_name, geom_col, path, fmt) {
   }
 
   if (identical(fmt, "parquet")) {
-    crs_from_geoparquet <- suppressWarnings(
-      tryCatch(get_parquet_crs(path, conn), error = function(e) NULL)
+    crs_from_geoparquet <- tryCatch(
+      get_parquet_crs(path, conn, geom_col),
+      error = function(e) NULL
     )
 
     if (!is.null(crs_from_geoparquet) && !is.na(crs_from_geoparquet)) {
       return(crs_from_geoparquet)
+    }
+
+    # An explicit `crs: null` in GeoParquet means the CRS is unknown: no warning
+    col_meta <- get_parquet_geometry_metadata(path, conn)$columns[[geom_col]]
+    if (!is.null(col_meta) && "crs" %in% names(col_meta) && is.null(col_meta$crs)) {
+      return(sf::st_crs(NA))
     }
   }
 
