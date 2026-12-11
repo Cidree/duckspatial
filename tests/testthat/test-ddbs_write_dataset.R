@@ -679,6 +679,96 @@ describe("ddbs_write_dataset() geoparquet_version argument", {
   })
 })
 
+# Hilbert keys of a Parquet file, in file order (NULL for NULL/empty geometries)
+parquet_hilbert_keys <- function(conn, path) {
+  p <- as.character(DBI::dbQuoteString(conn, path))
+  desc <- DBI::dbGetQuery(conn, paste0("DESCRIBE SELECT * FROM read_parquet(", p, ")"))
+  g <- as.character(DBI::dbQuoteIdentifier(conn, desc$column_name[grepl("^GEOMETRY", desc$column_type)][1]))
+  DBI::dbGetQuery(conn, paste0(
+    "SELECT CASE WHEN ST_IsEmpty(", g, ") THEN NULL ELSE ST_Hilbert(", g,
+    ", (SELECT ST_Extent(ST_Extent_Agg(", g, ")) FROM read_parquet(", p, "))) END AS h ",
+    "FROM read_parquet(", p, ")"
+  ))$h
+}
+
+# non-decreasing keys, NULL keys last
+is_hilbert_sorted <- function(h) {
+  !is.unsorted(h[!is.na(h)]) && identical(is.na(h), sort(is.na(h)))
+}
+
+describe("ddbs_write_dataset() sort argument", {
+  conn <- ddbs_temp_conn()
+  ddbs_load(conn, quiet = TRUE)
+
+  it("writes duckspatial_df and sf input in Hilbert order", {
+    f_raw <- tempfile(fileext = ".parquet")
+    f_ddbs <- tempfile(fileext = ".parquet")
+    f_sf <- tempfile(fileext = ".parquet")
+    on.exit(unlink(c(f_raw, f_ddbs, f_sf)), add = TRUE)
+
+    ddbs_write_dataset(nc_ddbs, f_raw, quiet = TRUE)
+    ddbs_write_dataset(nc_ddbs, f_ddbs, sort = "hilbert", quiet = TRUE)
+    ddbs_write_dataset(nc_sf, f_sf, sort = "Hilbert", quiet = TRUE)
+
+    # the input is not already in Hilbert order, so the test is meaningful
+    expect_false(is_hilbert_sorted(parquet_hilbert_keys(conn, f_raw)))
+    expect_true(is_hilbert_sorted(parquet_hilbert_keys(conn, f_ddbs)))
+    expect_true(is_hilbert_sorted(parquet_hilbert_keys(conn, f_sf)))
+    expect_setequal(ddbs_collect(ddbs_open_dataset(f_ddbs, conn = conn))$FIPS, nc_sf$FIPS)
+  })
+
+  it("sorts a non-deterministic lazy query (source read once)", {
+    f <- tempfile(fileext = ".parquet")
+    on.exit(unlink(f), add = TRUE)
+    x <- nc_ddbs |> dplyr::slice_sample(n = 50)
+    ddbs_write_dataset(x, f, sort = "hilbert", quiet = TRUE)
+    h <- parquet_hilbert_keys(conn, f)
+    expect_length(h, 50)
+    expect_true(is_hilbert_sorted(h))
+  })
+
+  it("places NULL and empty geometries last", {
+    f <- tempfile(fileext = ".parquet")
+    on.exit(unlink(f), add = TRUE)
+    DBI::dbExecute(conn, paste(
+      "CREATE OR REPLACE TABLE sort_nulls AS SELECT * FROM (VALUES",
+      "(1, ST_Point(10, 10)::GEOMETRY('EPSG:4326')), (2, NULL::GEOMETRY('EPSG:4326')),",
+      "(3, 'POINT EMPTY'::GEOMETRY('EPSG:4326')), (4, ST_Point(0, 0)::GEOMETRY('EPSG:4326'))) v(id, geom)"
+    ))
+    ddbs_write_dataset(dplyr::tbl(conn, "sort_nulls"), f, sort = "hilbert", quiet = TRUE)
+    out <- DBI::dbGetQuery(conn, paste0("SELECT id FROM read_parquet(", DBI::dbQuoteString(conn, f), ")"))
+    expect_equal(out$id[1:2], c(4L, 1L))
+    expect_setequal(out$id[3:4], c(2L, 3L))
+  })
+
+  it("warns that sort is ignored for other formats and multi-file writes", {
+    f <- tempfile(fileext = ".csv")
+    on.exit(unlink(f), add = TRUE)
+    expect_warning(ddbs_write_dataset(nc_ddbs, f, sort = "hilbert", quiet = TRUE), "ignored")
+    expect_true(file.exists(f))
+
+    d <- tempfile()
+    dir.create(d)
+    on.exit(unlink(d, recursive = TRUE), add = TRUE)
+    expect_warning(
+      ddbs_write_dataset(nc_ddbs, file.path(d, "parts.parquet"), sort = "hilbert",
+                         partitioning = "SID74", quiet = TRUE),
+      "ignored"
+    )
+    expect_warning(
+      ddbs_write_dataset(nc_ddbs, file.path(d, "split.parquet"), sort = "hilbert",
+                         options = list(file_size_bytes = "1MB"), quiet = TRUE),
+      "ignored"
+    )
+  })
+
+  it("errors with an invalid sort", {
+    f <- tempfile(fileext = ".parquet")
+    expect_error(ddbs_write_dataset(nc_ddbs, f, sort = "zorder", quiet = TRUE), "sort")
+    expect_error(ddbs_write_dataset(nc_ddbs, f, sort = TRUE, quiet = TRUE), "sort")
+    expect_false(file.exists(f))
+  })
+})
 describe("ddbs_write_dataset() GDAL writes on Windows", {
   threads_of <- function(conn) {
     as.integer(DBI::dbGetQuery(conn, "SELECT current_setting('threads') AS t")$t)

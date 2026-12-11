@@ -41,6 +41,8 @@
 
 * `ddbs_write_dataset()` gains `geoparquet_version` (`"v1"`, `"v2"`, `"both"` or `"none"`) to write GeoParquet 2.0 or the native Parquet `GEOMETRY` type. The default is still GeoParquet 1.0 (#184).
 
+* `ddbs_write_dataset()` gains `sort = "hilbert"` to write Parquet rows in Hilbert curve order, so nearby features are stored together. With `geoparquet_version = "v2"`, bounding-box filters can skip whole row groups (#215).
+
 * `ddbs_options()` gains `verbosity` (`"quiet"`, `"info"` or `"debug"`) to control informational messages globally. The default `"info"` shows useful notes but not success confirmations; `quiet = TRUE` still silences a single call, and warnings are always shown (#81).
 
 * `ddbs_write_dataset()` can now add layers to an existing GeoPackage, SQLite or DuckDB database file. `overwrite = TRUE` replaces only the target layer instead of the whole file.
