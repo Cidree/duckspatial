@@ -17,6 +17,14 @@ parquet_geo_crs_metadata <- function(conn, path) {
   res$geo[[1]]
 }
 
+# Count the rows of a table in a DuckDB file, closing the connection that
+# ddbs_open_dataset() opens for it (Windows keeps the file locked otherwise)
+duckdb_layer_nrow <- function(path, layer) {
+  ds <- ddbs_open_dataset(path, layer = layer)
+  on.exit(ddbs_stop_conn(dbplyr::remote_con(ds)), add = TRUE)
+  nrow(ddbs_collect(ds))
+}
+
 sf_read_parquet_or_null <- function(path) {
   tryCatch(
     sf::st_read(path, quiet = TRUE),
@@ -352,16 +360,14 @@ describe("ddbs_write_dataset() layer argument", {
     f <- tempfile(fileext = ".duckdb")
     on.exit(unlink(f), add = TRUE)
     ddbs_write_dataset(nc_ddbs, f, quiet = TRUE)
-    ds <- ddbs_open_dataset(f, layer = tools::file_path_sans_ext(basename(f)))
-    expect_equal(nrow(ddbs_collect(ds)), nrow(nc_sf))
+    expect_equal(duckdb_layer_nrow(f, tools::file_path_sans_ext(basename(f))), nrow(nc_sf))
   })
 
   it("uses layer as the DuckDB table name", {
     f <- tempfile(fileext = ".duckdb")
     on.exit(unlink(f), add = TRUE)
     ddbs_write_dataset(nc_ddbs, f, layer = "counties", quiet = TRUE)
-    ds <- ddbs_open_dataset(f, layer = "counties")
-    expect_equal(nrow(ddbs_collect(ds)), nrow(nc_sf))
+    expect_equal(duckdb_layer_nrow(f, "counties"), nrow(nc_sf))
   })
 
   it("errors when layer and options$LAYER_NAME conflict", {
@@ -446,8 +452,8 @@ describe("ddbs_write_dataset() multi-layer output", {
     suppressWarnings(suppressMessages(
       ddbs_write_dataset(head(nc_ddbs, 5), f, layer = "nc_2", overwrite = TRUE, quiet = TRUE)
     ))
-    expect_equal(nrow(ddbs_collect(ddbs_open_dataset(f, layer = "nc_1"))), nrow(nc_sf))
-    expect_equal(nrow(ddbs_collect(ddbs_open_dataset(f, layer = "nc_2"))), 5)
+    expect_equal(duckdb_layer_nrow(f, "nc_1"), nrow(nc_sf))
+    expect_equal(duckdb_layer_nrow(f, "nc_2"), 5)
   })
 
   it("still errors for an existing single-layer file without overwrite", {
@@ -763,3 +769,66 @@ describe("ddbs_write_dataset() sort argument", {
     expect_false(file.exists(f))
   })
 })
+describe("ddbs_write_dataset() GDAL writes on Windows", {
+  threads_of <- function(conn) {
+    as.integer(DBI::dbGetQuery(conn, "SELECT current_setting('threads') AS t")$t)
+  }
+
+  it("uses a single thread only on Windows with duckdb >= 2.0.0", {
+    expect_true(duckspatial:::gdal_write_single_thread("windows", package_version("2.0.0")))
+    expect_true(duckspatial:::gdal_write_single_thread("windows", package_version("2.1.0")))
+    expect_false(duckspatial:::gdal_write_single_thread("windows", package_version("1.5.6")))
+    expect_false(duckspatial:::gdal_write_single_thread("unix", package_version("2.0.1")))
+  })
+
+  it("writes and restores the thread count when single-threaded", {
+    conn <- ddbs_temp_conn()
+    DBI::dbExecute(conn, "SET threads = 3")
+    x <- as_duckspatial_df(nc_sf, conn = conn)
+    f <- tempfile(fileext = ".gpkg")
+    on.exit(unlink(f), add = TRUE)
+
+    seen <- NULL
+    local_mocked_bindings(
+      gdal_write_single_thread = function(...) TRUE,
+      gdal_add_layer = function(...) stop("unused")
+    )
+    real_set_threads <- duckspatial:::set_duckdb_threads
+    trace_threads <- function(conn, threads) {
+      restore <- real_set_threads(conn, threads)
+      seen <<- threads_of(conn)
+      restore
+    }
+    local_mocked_bindings(set_duckdb_threads = trace_threads)
+
+    ddbs_write_dataset(x, f, conn = conn, quiet = TRUE)
+    expect_equal(seen, 1L)
+    expect_equal(threads_of(conn), 3L)
+    expect_equal(nrow(sf::st_read(f, quiet = TRUE)), nrow(nc_sf))
+  })
+
+  it("restores the thread count when the write fails", {
+    conn <- ddbs_temp_conn()
+    DBI::dbExecute(conn, "SET threads = 3")
+    x <- as_duckspatial_df(nc_sf, conn = conn)
+    local_mocked_bindings(gdal_write_single_thread = function(...) TRUE)
+    bad <- file.path(tempfile(), "missing_dir", "out.gpkg")
+    expect_error(ddbs_write_dataset(x, bad, conn = conn, quiet = TRUE))
+    expect_equal(threads_of(conn), 3L)
+  })
+
+  it("does not change the thread count otherwise", {
+    conn <- ddbs_temp_conn()
+    DBI::dbExecute(conn, "SET threads = 3")
+    x <- as_duckspatial_df(nc_sf, conn = conn)
+    f <- tempfile(fileext = ".gpkg")
+    on.exit(unlink(f), add = TRUE)
+    local_mocked_bindings(
+      gdal_write_single_thread = function(...) FALSE,
+      set_duckdb_threads = function(...) stop("should not be called")
+    )
+    expect_no_error(ddbs_write_dataset(x, f, conn = conn, quiet = TRUE))
+    expect_equal(threads_of(conn), 3L)
+  })
+})
+
