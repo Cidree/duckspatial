@@ -55,6 +55,10 @@
 
 * `ddbs_make_grid()`: creates a regular grid of rectangular cells (as polygons or center points) covering the input geometries, from a cell size or a number of cells.
 
+## ENHANCEMENTS
+
+* `ddbs_list_tables()` now returns four new columns: is_spatial, geometry_column, crs, and geometry_type (#219).
+
 # duckspatial 1.4.0
 
 * Updated the `duckdb` dependency to v2.0.0 See <https://r.duckdb.org/news/index.html#duckdb-200>.

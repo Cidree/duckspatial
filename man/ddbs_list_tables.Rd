@@ -4,10 +4,14 @@
 \alias{ddbs_list_tables}
 \title{Check tables and schemas inside a database}
 \usage{
-ddbs_list_tables(conn)
+ddbs_list_tables(conn, geom_type = FALSE)
 }
 \arguments{
 \item{conn}{A \code{DBIConnection} object to a DuckDB database}
+
+\item{geom_type}{If \code{TRUE}, scans each spatial table to get the distinct
+geometry types (POINT, POLYGON, ...). This reads the data, so it can be
+slow on large tables or views over remote files. Default \code{FALSE}.}
 }
 \value{
 \code{data.frame}

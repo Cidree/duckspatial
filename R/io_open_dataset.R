@@ -894,7 +894,7 @@ geoarrow_native_info <- function(path, conn, cols, geom_col = NULL) {
 
 #' Build the SQL that converts a native GeoArrow column to GEOMETRY
 #'
-#' @param info Output of [geoarrow_native_info()].
+#' @param info Output of `geoarrow_native_info()`.
 #' @param conn DuckDB connection, used for quoting.
 #' @return SQL expression (character).
 #' @noRd
@@ -991,7 +991,7 @@ geoarrow_native_set_crs <- function(expr, crs, conn) {
 
 #' Build a WKT-based SQL conversion for native GeoArrow Z geometries
 #'
-#' @param info Output of [geoarrow_native_info()].
+#' @param info Output of `geoarrow_native_info()`.
 #' @param v Quoted column name.
 #' @param coord_txt Function returning the SQL text of one coordinate.
 #' @noRd
