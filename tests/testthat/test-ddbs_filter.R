@@ -307,3 +307,82 @@ testthat::test_that("ddbs_filter matches sf::st_filter for several predicates an
   expect_equal(nrow(ddbs_filter(far, bufs, mode = "sf", quiet = TRUE)), 0L)
   expect_equal(nrow(dplyr::collect(ddbs_filter(far, bufs, quiet = TRUE))), 0L)
 })
+
+
+describe("ddbs_filter() bounding-box pre-filter", {
+  conn <- ddbs_temp_conn()
+  ddbs_load(conn, quiet = TRUE)
+
+  ## a 3x3 grid of points; y is the square [1, 2] x [1, 2]
+  grid <- sf::st_as_sf(
+    expand.grid(X = 0:2, Y = 0:2) |> transform(id = seq_len(9)),
+    coords = c("X", "Y"), crs = 3857
+  )
+  square <- sf::st_as_sf(
+    data.frame(id = 1),
+    geometry = sf::st_as_sfc("POLYGON ((1 1, 2 1, 2 2, 1 2, 1 1))", crs = 3857)
+  )
+
+  it("keeps features on the edge of y's bounding box", {
+    expect_equal(
+      ddbs_filter(grid, square, mode = "sf", quiet = TRUE)$id,
+      sf::st_filter(grid, square)$id
+    )
+    expect_equal(
+      ddbs_filter(grid, square, predicate = "touches", mode = "sf", quiet = TRUE)$id,
+      sf::st_filter(grid, square, .predicate = sf::st_touches)$id
+    )
+  })
+
+  it("is not applied to disjoint and dwithin, which match outside y's extent", {
+    expect_equal(
+      ddbs_filter(grid, square, predicate = "disjoint", mode = "sf", quiet = TRUE)$id,
+      sf::st_filter(grid, square, .predicate = sf::st_disjoint)$id
+    )
+    expect_equal(
+      ddbs_filter(grid, square, predicate = "dwithin", distance = 1, mode = "sf", quiet = TRUE)$id,
+      sf::st_filter(grid, square, .predicate = sf::st_is_within_distance, dist = 1)$id
+    )
+    expect_identical(bbox_prefilter_sql(conn, "ST_Disjoint", "geom", list(query_name = "t"), "geom"), "")
+    expect_identical(bbox_prefilter_sql(conn, "ST_DWithin", "geom", list(query_name = "t"), "geom"), "")
+  })
+
+  it("is skipped when y has no geometry", {
+    DBI::dbExecute(conn, "CREATE TABLE y_null AS SELECT NULL::GEOMETRY AS geom")
+    expect_identical(
+      bbox_prefilter_sql(conn, "ST_Intersects", "geom", list(query_name = "y_null"), "geom"),
+      ""
+    )
+    empty_y <- square[0, ]
+    expect_equal(nrow(ddbs_filter(grid, empty_y, mode = "sf", quiet = TRUE)), 0L)
+  })
+
+  it("lets DuckDB skip row groups of a Hilbert-sorted table through a view", {
+    DBI::dbExecute(conn, "
+      CREATE TABLE pts_raw AS
+      SELECT range AS id, ST_Point(random() * 360 - 180, random() * 180 - 90)::GEOMETRY('EPSG:4326') AS geom
+      FROM range(500000)
+    ")
+    ddbs_write_table(conn, dplyr::tbl(conn, "pts_raw"), "pts_sorted", sort = "hilbert", quiet = TRUE)
+    DBI::dbExecute(conn, "CREATE TEMP VIEW pts_view AS SELECT * FROM pts_sorted")
+    DBI::dbExecute(conn, "CREATE TABLE box AS SELECT ST_MakeEnvelope(10, 10, 15, 15)::GEOMETRY('EPSG:4326') AS geom")
+
+    prefilter <- bbox_prefilter_sql(conn, "ST_Intersects", "geom", list(query_name = "box"), "geom")
+    expect_match(prefilter, "ST_Intersects_Extent")
+    plan <- paste(DBI::dbGetQuery(conn, paste0(
+      "EXPLAIN ANALYZE SELECT COUNT(*) FROM pts_view", prefilter
+    ))[[2]], collapse = "\n")
+    scanned <- as.integer(regmatches(plan, regexec("Row Groups Scanned: ([0-9]+) / ([0-9]+)", plan))[[1]][2:3])
+    expect_lt(scanned[1], scanned[2])
+
+    ## and the result is the same as the plain spatial filter
+    x <- as_duckspatial_df(dplyr::tbl(conn, "pts_view"))
+    y <- as_duckspatial_df(dplyr::tbl(conn, "box"))
+    expect_equal(
+      nrow(ddbs_filter(x, y, mode = "sf", quiet = TRUE)),
+      DBI::dbGetQuery(conn, "SELECT COUNT(*)::INT n FROM pts_raw WHERE ST_Intersects(geom, ST_MakeEnvelope(10, 10, 15, 15))")$n
+    )
+  })
+
+  ddbs_stop_conn(conn)
+})
