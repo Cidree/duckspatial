@@ -498,6 +498,29 @@ describe("ddbs_write_table() sort argument", {
     expect_equal(DBI::dbGetQuery(conn, "SELECT COUNT(*) n FROM nc_cross_sorted")$n, nrow(nc_sf))
   })
 
+  it("keeps GEOMETRY and CRS of a plain tbl from another connection", {
+    other <- ddbs_temp_conn()
+    ddbs_load(other, quiet = TRUE)
+    ddbs_write_table(other, nc_sf, "nc_other", quiet = TRUE)
+    DBI::dbWriteTable(other, "plain_other", data.frame(id = 1:3))
+    x <- dplyr::tbl(other, "nc_other")
+
+    suppressWarnings({
+      ddbs_write_table(conn, x, "nc_tbl_cross", quiet = TRUE)
+      ddbs_write_table(conn, x, "nc_tbl_cross_sorted", sort = "hilbert", quiet = TRUE)
+      ddbs_write_table(conn, dplyr::tbl(other, "plain_other"), "plain_cross", quiet = TRUE)
+    })
+
+    for (tbl_name in c("nc_tbl_cross", "nc_tbl_cross_sorted")) {
+      desc <- DBI::dbGetQuery(conn, glue::glue("DESCRIBE {tbl_name}"))
+      expect_match(desc$column_type[desc$column_name == "geometry"], "^GEOMETRY")
+      expect_equal(ddbs_crs(conn, tbl_name)$epsg, 4267L)
+    }
+    expect_true(is_hilbert_sorted_tbl(table_hilbert_keys(conn, "nc_tbl_cross_sorted")))
+    expect_equal(DBI::dbGetQuery(conn, "SELECT COUNT(*) n FROM nc_tbl_cross_sorted")$n, nrow(nc_sf))
+    expect_equal(DBI::dbGetQuery(conn, "SELECT id FROM plain_cross ORDER BY id")$id, 1:3)
+  })
+
   it("sorts a file input", {
     ddbs_write_table(conn, nc_path, "nc_file_sorted", sort = "hilbert", quiet = TRUE)
     expect_true(is_hilbert_sorted_tbl(table_hilbert_keys(conn, "nc_file_sorted")))

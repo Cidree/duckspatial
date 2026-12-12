@@ -13,6 +13,8 @@
 
 ## BUG FIXES
 
+* `ddbs_write_table()` now keeps the geometry type and CRS when `data` is a plain `dplyr::tbl()` from another connection; previously the geometry was written as `BLOB` with no CRS (#225).
+
 * `ddbs_crs()` and `ddbs_open_dataset()` now read the CRS from the declared `GEOMETRY('<crs>')` column type, so tables, views and files with no rows or only `NULL` geometries keep their CRS; previously it was read from the first non-`NULL` geometry and was lost.
 
 * `ddbs_open_dataset()` now uses the primary geometry column declared in GeoParquet metadata, which need not be the first geometry column, and reads an explicit `crs: null` as an unknown CRS without warning. Thanks to @e-kotov for the original fix.

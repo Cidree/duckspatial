@@ -97,6 +97,12 @@ ddbs_write_table <- function(
         same_conn <- !is.null(source_conn) && identical(source_conn, conn)
         
         if (!same_conn && !is.null(source_conn)) {
+            # A plain tbl that falls back to collection would arrive as a
+            # data.frame with BLOB geometry and no CRS: give it duckspatial_df
+            # metadata so it is collected as sf instead
+            if (!inherits(data, "duckspatial_df")) {
+                data <- lazy_tbl_as_duckspatial_df(data, source_conn)
+            }
             # Cross-connection: try efficient import strategies first
             # Use a temp name for the import view, we'll convert to table after
             temp_import_name <- paste0("temp_import_", gsub("-", "_", uuid::UUIDgenerate()))
@@ -324,4 +330,29 @@ ddbs_write_vector <- function(
         sort = sort,
         quiet = quiet
     )
+}
+
+
+#' Give a plain lazy table duckspatial_df metadata when it has a GEOMETRY column
+#'
+#' Used before copying a `tbl_lazy` across connections, so the geometry keeps
+#' its type and CRS. Returns `data` unchanged when it has no GEOMETRY column.
+#'
+#' @param data A `tbl_lazy`.
+#' @param source_conn The connection `data` belongs to.
+#' @keywords internal
+#' @noRd
+lazy_tbl_as_duckspatial_df <- function(data, source_conn) {
+    desc <- tryCatch(
+        DBI::dbGetQuery(
+            source_conn,
+            paste0("DESCRIBE ", dbplyr::sql_render(data, con = source_conn))
+        ),
+        error = function(e) NULL
+    )
+    if (is.null(desc)) return(data)
+    desc <- desc[grepl("^GEOMETRY", desc$column_type), ]
+    geom_col <- ddbs_describe_geometry_col(desc)
+    if (is.null(geom_col)) return(data)
+    as_duckspatial_df(data, conn = source_conn, geom_col = geom_col)
 }
