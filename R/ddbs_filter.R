@@ -166,8 +166,11 @@ ddbs_filter <- function(
     ## matches), keeps genuine duplicates of x, and preserves the original row
     ## order (#156). The row ids are materialized once, so both references to
     ## v1 share the same numbering.
+    ## The bounding-box pre-filter (see bbox_prefilter_sql()) lets DuckDB skip
+    ## the row groups of x that are far from y, e.g. in Hilbert-sorted data.
+    prefilter <- bbox_prefilter_sql(target_conn, sel_pred, x_geom, y_list, y_geom)
     base.query <- glue::glue("
-        WITH v1 AS MATERIALIZED (SELECT *, row_number() OVER () AS ddbs_rid_x FROM {x_list$query_name})
+        WITH v1 AS MATERIALIZED (SELECT *, row_number() OVER () AS ddbs_rid_x FROM {x_list$query_name}{prefilter})
         SELECT
             v1.* EXCLUDE (ddbs_rid_x) REPLACE({.ddbs_sql_geom(st_function, name, crs_x, mode)} AS {.ddbs_sql_ident(x_geom)})
         FROM v1
@@ -198,4 +201,37 @@ ddbs_filter <- function(
         )
     }
 
+}
+
+
+
+#' Bounding-box pre-filter for ddbs_filter()
+#'
+#' Builds a `WHERE` clause that keeps only the rows of `x` whose bounding box
+#' intersects the extent of `y`, using a constant envelope. DuckDB can check a
+#' constant `ST_Intersects_Extent()` against row-group statistics, even
+#' through views, so row groups far from `y` are never read. In DuckDB 2.0.1 an
+#' `ST_Intersects()` behind a view (as in every duckspatial_df) cannot.
+#'
+#' @param conn DuckDB connection.
+#' @param predicate DuckDB predicate function, from `get_st_predicate()`.
+#' @param x_geom,y_geom Geometry column names of `x` and `y`.
+#' @param y_list Query list of `y`, from `.ddbs_get_query_list()`.
+#' @returns A string starting with `" WHERE "`, or `""` when no pre-filter
+#'   applies: for `ST_Disjoint` and `ST_DWithin` (a match need not intersect
+#'   the extent of `y`), or when `y` has no non-empty geometry.
+#' @keywords internal
+#' @noRd
+bbox_prefilter_sql <- function(conn, predicate, x_geom, y_list, y_geom) {
+    if (predicate %in% c("ST_Disjoint", "ST_DWithin")) return("")
+    ext <- tryCatch(
+        DBI::dbGetQuery(conn, glue::glue("
+            SELECT ST_XMin(e) AS xmin, ST_YMin(e) AS ymin, ST_XMax(e) AS xmax, ST_YMax(e) AS ymax
+            FROM (SELECT ST_Extent_Agg({.ddbs_sql_ident(y_geom)}) AS e FROM {y_list$query_name})
+        ")),
+        error = function(e) NULL
+    )
+    if (is.null(ext) || nrow(ext) != 1 || anyNA(ext) || !all(is.finite(unlist(ext)))) return("")
+    coords <- paste(sprintf("%.17g", unlist(ext[1, c("xmin", "ymin", "xmax", "ymax")])), collapse = ", ")
+    glue::glue(" WHERE ST_Intersects_Extent({.ddbs_sql_ident(x_geom)}, ST_MakeEnvelope({coords}))")
 }
