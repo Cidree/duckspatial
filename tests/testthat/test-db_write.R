@@ -446,3 +446,85 @@ describe("schema-qualified `name`", {
     expect_message(ddbs_read_table(conn, c("s1", "nc_buf")), "s1.nc_buf")
   })
 })
+
+
+# ddbs_write_table(sort = ) ----
+
+# Hilbert keys of a table, in storage order (NULL for NULL/empty geometries)
+table_hilbert_keys <- function(conn, name) {
+  desc <- DBI::dbGetQuery(conn, paste0("DESCRIBE ", name))
+  g <- as.character(DBI::dbQuoteIdentifier(conn, desc$column_name[grepl("^GEOMETRY", desc$column_type)][1]))
+  DBI::dbGetQuery(conn, paste0(
+    "SELECT CASE WHEN ST_IsEmpty(", g, ") THEN NULL ELSE ST_Hilbert(", g,
+    ", (SELECT ST_Extent(ST_Extent_Agg(", g, ")) FROM ", name, ")) END AS h ",
+    "FROM ", name, " ORDER BY rowid"
+  ))$h
+}
+
+# non-decreasing keys, NULL keys last
+is_hilbert_sorted_tbl <- function(h) {
+  !is.unsorted(h[!is.na(h)]) && identical(is.na(h), sort(is.na(h)))
+}
+
+describe("ddbs_write_table() sort argument", {
+  conn <- ddbs_temp_conn()
+  ddbs_load(conn, quiet = TRUE)
+  nc_path <- system.file("shape/nc.shp", package = "sf")
+
+  ddbs_write_table(conn, nc_sf, "nc_unsorted", quiet = TRUE)
+
+  it("keeps the input order by default (so the other tests are meaningful)", {
+    expect_false(is_hilbert_sorted_tbl(table_hilbert_keys(conn, "nc_unsorted")))
+  })
+
+  it("sorts sf input and keeps CRS and rows", {
+    expect_true(ddbs_write_table(conn, nc_sf, "nc_sf_sorted", sort = "Hilbert", quiet = TRUE))
+    expect_true(is_hilbert_sorted_tbl(table_hilbert_keys(conn, "nc_sf_sorted")))
+    res <- ddbs_read_table(conn, "nc_sf_sorted", quiet = TRUE)
+    expect_setequal(res$FIPS, nc_sf$FIPS)
+    expect_equal(sf::st_crs(res)$epsg, 4267L)
+  })
+
+  it("sorts a lazy table on the same connection", {
+    x <- dplyr::tbl(conn, "nc_unsorted")
+    ddbs_write_table(conn, x, "nc_same_sorted", sort = "hilbert", quiet = TRUE)
+    expect_true(is_hilbert_sorted_tbl(table_hilbert_keys(conn, "nc_same_sorted")))
+    expect_equal(DBI::dbGetQuery(conn, "SELECT COUNT(*) n FROM nc_same_sorted")$n, nrow(nc_sf))
+  })
+
+  it("sorts a duckspatial_df from another connection", {
+    ddbs_write_table(conn, nc_ddbs, "nc_cross_sorted", sort = "hilbert", quiet = TRUE)
+    expect_true(is_hilbert_sorted_tbl(table_hilbert_keys(conn, "nc_cross_sorted")))
+    expect_equal(DBI::dbGetQuery(conn, "SELECT COUNT(*) n FROM nc_cross_sorted")$n, nrow(nc_sf))
+  })
+
+  it("sorts a file input", {
+    ddbs_write_table(conn, nc_path, "nc_file_sorted", sort = "hilbert", quiet = TRUE)
+    expect_true(is_hilbert_sorted_tbl(table_hilbert_keys(conn, "nc_file_sorted")))
+  })
+
+  it("places NULL and empty geometries last", {
+    DBI::dbExecute(conn, paste(
+      "CREATE OR REPLACE TABLE wt_nulls AS SELECT * FROM (VALUES",
+      "(1, ST_Point(10, 10)::GEOMETRY('EPSG:4326')), (2, NULL::GEOMETRY('EPSG:4326')),",
+      "(3, 'POINT EMPTY'::GEOMETRY('EPSG:4326')), (4, ST_Point(0, 0)::GEOMETRY('EPSG:4326'))) v(id, geom)"
+    ))
+    ddbs_write_table(conn, dplyr::tbl(conn, "wt_nulls"), "wt_nulls_sorted", sort = "hilbert", quiet = TRUE)
+    out <- DBI::dbGetQuery(conn, "SELECT id FROM wt_nulls_sorted ORDER BY rowid")
+    expect_equal(out$id[1:2], c(4L, 1L))
+    expect_setequal(out$id[3:4], c(2L, 3L))
+  })
+
+  it("warns that sort is ignored with temp_view = TRUE", {
+    expect_warning(
+      ddbs_write_table(conn, nc_sf, "nc_view", temp_view = TRUE, sort = "hilbert", quiet = TRUE),
+      "ignored"
+    )
+  })
+
+  it("errors with an invalid sort and writes nothing", {
+    expect_error(ddbs_write_table(conn, nc_sf, "nc_bad", sort = "zorder", quiet = TRUE), "sort")
+    expect_error(ddbs_write_table(conn, nc_sf, "nc_bad", sort = TRUE, quiet = TRUE), "sort")
+    expect_false("nc_bad" %in% ddbs_list_tables(conn)$table_name)
+  })
+})

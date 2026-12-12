@@ -260,8 +260,7 @@ ddbs_write_dataset <- function(
   }
   
   if (!is.null(sort)) {
-    assert_character_scalar(sort, "sort")
-    sort <- rlang::arg_match0(tolower(sort), "hilbert", arg_nm = "sort")
+    sort <- ddbs_match_sort(sort)
     # the order is lost when the output is split into several files
     splits <- c("PARTITION_BY", "PER_THREAD_OUTPUT", "FILE_SIZE_BYTES", "ROW_GROUPS_PER_FILE")
     if (!is_parquet || length(partitioning) > 0 || any(toupper(names(options)) %in% splits)) {
@@ -543,17 +542,9 @@ ddbs_write_dataset <- function(
     cli::cli_abort("Unsupported input type: {.cls {class(data)}}")
   }
   
-  # 5b. Spatial sort: order rows by their Hilbert index over the data extent.
-  # The extent is a window aggregate so the source is read only once. Empty
-  # geometries (unsupported by ST_Hilbert) and NULLs get NULL keys, put last.
+  # 5b. Spatial sort (see ddbs_hilbert_order_sql())
   if (!is.null(sort)) {
-    desc <- DBI::dbGetQuery(conn, glue::glue("DESCRIBE SELECT * FROM {sql_source}"))
-    desc <- desc[grepl("^GEOMETRY", desc$column_type), ]
-    g <- DBI::dbQuoteIdentifier(conn, ddbs_describe_geometry_col(desc, attr(data, "sf_column")))
-    sql_source <- glue::glue(
-      "(SELECT * FROM {sql_source} ORDER BY CASE WHEN ST_IsEmpty({g}) THEN NULL ",
-      "ELSE ST_Hilbert({g}, ST_Extent(ST_Extent_Agg({g}) OVER ())) END NULLS LAST)"
-    )
+    sql_source <- ddbs_hilbert_order_sql(conn, sql_source, attr(data, "sf_column"))
   }
 
   # 6. Build COPY options
@@ -956,4 +947,45 @@ get_extension_for_driver <- function(driver) {
     "MapInfo File" = "tab"
   )
   driver_to_ext[[driver]]
+}
+
+
+
+#' Validate the `sort` argument of the write functions
+#'
+#' @param sort `NULL` or a character scalar.
+#' @returns `NULL` or `"hilbert"`.
+#' @keywords internal
+#' @noRd
+ddbs_match_sort <- function(sort) {
+  if (is.null(sort)) return(NULL)
+  assert_character_scalar(sort, "sort")
+  rlang::arg_match0(tolower(sort), "hilbert", arg_nm = "sort")
+}
+
+
+#' Wrap a SQL source so its rows are in Hilbert curve order
+#'
+#' Rows are ordered by their Hilbert index over the extent of the whole source.
+#' The extent is a window aggregate so the source is read only once. Empty
+#' geometries (unsupported by `ST_Hilbert()`) and NULLs get NULL keys, put last.
+#'
+#' @param conn A DuckDB connection.
+#' @param sql_source A table name or a parenthesised subquery.
+#' @param geom_col Preferred geometry column name, or `NULL` to detect it.
+#' @returns A parenthesised subquery usable as `FROM {sql_source}`.
+#' @keywords internal
+#' @noRd
+ddbs_hilbert_order_sql <- function(conn, sql_source, geom_col = NULL) {
+  desc <- DBI::dbGetQuery(conn, glue::glue("DESCRIBE SELECT * FROM {sql_source}"))
+  desc <- desc[grepl("^GEOMETRY", desc$column_type), ]
+  geom_col <- ddbs_describe_geometry_col(desc, geom_col)
+  if (is.null(geom_col)) {
+    cli::cli_abort("{.arg sort} needs a {.cls GEOMETRY} column, but none was found.")
+  }
+  g <- DBI::dbQuoteIdentifier(conn, geom_col)
+  glue::glue(
+    "(SELECT * FROM {sql_source} ORDER BY CASE WHEN ST_IsEmpty({g}) THEN NULL ",
+    "ELSE ST_Hilbert({g}, ST_Extent(ST_Extent_Agg({g}) OVER ())) END NULLS LAST)"
+  )
 }

@@ -47,6 +47,8 @@
 
 * `ddbs_write_dataset()` gains `sort = "hilbert"` to write Parquet rows in Hilbert curve order, so nearby features are stored together. With `geoparquet_version = "v2"`, bounding-box filters can skip whole row groups (#215).
 
+* `ddbs_write_table()` gains `sort = "hilbert"` to store rows in Hilbert curve order. DuckDB keeps a bounding box per row group, so spatial filters on the table can skip row groups and run much faster.
+
 * `ddbs_options()` gains `verbosity` (`"quiet"`, `"info"` or `"debug"`) to control informational messages globally. The default `"info"` shows useful notes but not success confirmations; `quiet = TRUE` still silences a single call, and warnings are always shown (#81).
 
 * `ddbs_write_dataset()` can now add layers to an existing GeoPackage, SQLite or DuckDB database file. `overwrite = TRUE` replaces only the target layer instead of the whole file.

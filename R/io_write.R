@@ -17,6 +17,13 @@
 #' @param temp_view If `TRUE`, registers the `sf` object as a temporary Arrow-backed database 'view' 
 #' using [ddbs_register_table] instead of creating a persistent table. This is much faster but the view 
 #' will not persist. Defaults to `FALSE`.
+#' @param sort Spatial row order. `NULL` (default) keeps the current order;
+#'   `"hilbert"` orders rows along a Hilbert curve over the extent of `data`
+#'   (`ST_Hilbert()`), so nearby features are stored together. DuckDB keeps a
+#'   bounding box per row group, so spatial filters on the table (e.g.
+#'   `ST_Intersects()` with a small area) can skip row groups and run much
+#'   faster. Writing is slower because the data is fully sorted. Ignored (with
+#'   a warning) when `temp_view = TRUE`.
 #' @template quiet
 #'
 #' @returns TRUE (invisibly) for successful import
@@ -44,6 +51,9 @@
 #' ## insert data into the database
 #' ddbs_write_table(conn, sf_points, "points")
 #'
+#' ## store the rows in Hilbert curve order (faster spatial filters)
+#' ddbs_write_table(conn, sf_points, "points_sorted", sort = "hilbert")
+#'
 #' ## read data back into R
 #' ddbs_read_table(conn, "points")
 #'
@@ -56,16 +66,27 @@ ddbs_write_table <- function(
     name,
     overwrite = FALSE,
     temp_view = FALSE,
+    sort = NULL,
     quiet = FALSE
 ) {
     # 1. Checks
     ## Check if connection is correct
     .ddbs_conn_check(conn)
+    sort <- ddbs_match_sort(sort)
     input_crs <- ddbs_input_crs_for_write(data, conn)
 
     ## Handle temp_view
     if (temp_view) {
+        if (!is.null(sort)) {
+            cli::cli_warn("{.arg sort} is ignored when {.code temp_view = TRUE}.")
+        }
         return(ddbs_register_table(conn, data, name, overwrite, quiet))
+    }
+
+    ## Wrap a SQL source so its rows are stored in spatial order
+    sorted_source <- function(sql_source, geom_col = NULL) {
+        if (is.null(sort)) return(sql_source)
+        ddbs_hilbert_order_sql(conn, sql_source, geom_col)
     }
 
     # Handle duckspatial_df/tbl_lazy - try cross-connection import first
@@ -101,7 +122,7 @@ ddbs_write_table <- function(
                 
                 # Create permanent table from the imported view
                 DBI::dbExecute(conn, glue::glue(
-                    "CREATE TABLE {name_list$sql_name} AS SELECT * FROM {import_result$name}"
+                    "CREATE TABLE {name_list$sql_name} AS SELECT * FROM {sorted_source(import_result$name)}"
                 ))
                 
                 # Cleanup temp view
@@ -133,8 +154,9 @@ ddbs_write_table <- function(
                 cli::cli_abort("The provided name is already present in the database. Please, use `overwrite = TRUE` or choose a different name.")
             # CREATE OR REPLACE instead of DROP + CREATE: `data` may read from the table being replaced
             if (overwrite) ddbs_debug("Table <{name_list$query_name}> dropped", quiet = quiet)
+            lazy_src <- paste0("(", dbplyr::sql_render(data, con = conn), ")")
             DBI::dbExecute(conn, glue::glue(
-                "CREATE OR REPLACE TABLE {name_list$sql_name} AS {dbplyr::sql_render(data, con = conn)}"
+                "CREATE OR REPLACE TABLE {name_list$sql_name} AS SELECT * FROM {sorted_source(lazy_src)}"
             ))
             ## Keep a CRS known only from R metadata (e.g. `as_duckspatial_df(crs = ...)`)
             geom_field <- get_geometry_type_duckdb(input_crs, conn)
@@ -201,9 +223,11 @@ ddbs_write_table <- function(
         duckdb::duckdb_register(conn, reg_name, data_df)
         on.exit(try(duckdb::duckdb_unregister(conn, reg_name), silent = TRUE), add = TRUE)
         q_geom <- .ddbs_sql_ident(geom_name)
+        src <- glue::glue(
+            "(SELECT * REPLACE (ST_GeomFromWKB({q_geom})::{geom_field} AS {q_geom}) FROM {reg_name})"
+        )
         DBI::dbExecute(conn, glue::glue(
-            "CREATE TABLE {name_list$sql_name} AS ",
-            "SELECT * REPLACE (ST_GeomFromWKB({q_geom})::{geom_field} AS {q_geom}) FROM {reg_name}"
+            "CREATE TABLE {name_list$sql_name} AS SELECT * FROM {sorted_source(src, geom_name)}"
         ))
         ddbs_write_legacy_crs_comment_if_needed(
             conn,
@@ -241,9 +265,10 @@ ddbs_write_table <- function(
         
         } else {
             ## insert files (in duckdb v1.5, ST_Read() already manages CRS)
+            read_src <- paste0("ST_Read(", .ddbs_sql_string(NULL, data), ")")
             DBI::dbExecute(
                 conn,
-                glue::glue("CREATE TABLE {name_list$sql_name} AS SELECT * FROM ST_Read({.ddbs_sql_string(NULL, data)})")
+                glue::glue("CREATE TABLE {name_list$sql_name} AS SELECT * FROM {sorted_source(read_src)}")
             )
             ddbs_write_legacy_crs_comment_if_needed(
                 conn,
@@ -281,6 +306,7 @@ ddbs_write_vector <- function(
     name,
     overwrite = FALSE,
     temp_view = FALSE,
+    sort = NULL,
     quiet = FALSE) {
     
     lifecycle::deprecate_warn(
@@ -295,6 +321,7 @@ ddbs_write_vector <- function(
         name = name,
         overwrite = overwrite,
         temp_view = temp_view,
+        sort = sort,
         quiet = quiet
     )
 }
