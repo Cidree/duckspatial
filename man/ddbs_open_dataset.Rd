@@ -23,7 +23,6 @@ ddbs_open_dataset(
   gdal_spatial_filter_box = NULL,
   gdal_keep_wkb = NULL,
   gdal_max_batch_size = NULL,
-  gdal_sequential_layer_scan = NULL,
   gdal_sibling_files = NULL,
   gdal_allowed_drivers = NULL,
   gdal_open_options = NULL
@@ -68,16 +67,16 @@ auto-detection.}
 
 \item{shp_encoding}{Encoding for Shapefiles when using "ST_ReadSHP" (e.g., "UTF-8", "ISO-8859-1").}
 
-\item{gdal_spatial_filter}{Optional WKB geometry (as raw vector or hex string) to filter spatially (ST_Read only).}
+\item{gdal_spatial_filter}{Optional WKB geometry (as raw vector or hex
+string). Only rows whose geometry intersects it are kept (ST_Read only).}
 
-\item{gdal_spatial_filter_box}{Optional bounding box (as numeric vector \code{c(minx, miny, maxx, maxy)})
-(ST_Read only).}
+\item{gdal_spatial_filter_box}{Optional bounding box as a numeric vector
+\code{c(xmin, ymin, xmax, ymax)}. Only rows whose bounding box intersects
+it are kept (ST_Read only).}
 
 \item{gdal_keep_wkb}{Logical. If TRUE, return WKB blobs instead of GEOMETRY type (ST_Read only).}
 
 \item{gdal_max_batch_size}{Integer. Maximum batch size for reading (ST_Read only).}
-
-\item{gdal_sequential_layer_scan}{Logical. If TRUE, scan layers sequentially (ST_Read only).}
 
 \item{gdal_sibling_files}{Character vector. List of sibling files (ST_Read only).}
 
@@ -92,6 +91,12 @@ when no geometry column is found (e.g. a non-spatial Parquet or CSV file).
 \description{
 Reads spatial data directly from disk using DuckDB's spatial extension or
 native Parquet reader, returning a \code{duckspatial_df} object for lazy processing.
+}
+\details{
+\code{gdal_spatial_filter} and \code{gdal_spatial_filter_box} are applied
+lazily as a \code{WHERE} clause on the result of \code{ST_Read()}, which
+DuckDB pushes down to GDAL. They are ignored (with a warning) for Parquet
+files and for Shapefiles read with \code{read_shp_mode = "ST_ReadSHP"}.
 }
 \references{
 This function is inspired by the dataset opening logic in the
