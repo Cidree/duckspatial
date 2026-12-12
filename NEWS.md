@@ -15,6 +15,8 @@
 
 ## BUG FIXES
 
+* `ddbs_write_table()` now keeps the geometry type and CRS when `data` is a plain `dplyr::tbl()` from another connection; previously the geometry was written as `BLOB` with no CRS (#225).
+
 * `ddbs_open_dataset()`: `gdal_spatial_filter` and `gdal_spatial_filter_box` work again with DuckDB >= 2.0, where they failed with "Invalid named parameter". They are now applied as a `WHERE` clause that DuckDB pushes down to GDAL, instead of as `ST_Read()` parameters, which DuckDB removed. Invalid values now raise an error instead of being silently ignored, and the filters warn when ignored with `read_shp_mode = "ST_ReadSHP"` (#221).
 
 * `ddbs_open_dataset()`: data opened with `gdal_keep_wkb = TRUE` can now be collected and streamed with `nanoarrow`; `ddbs_collect()` and `as_nanoarrow_array_stream()` no longer wrap WKB `BLOB` geometry columns in `ST_AsWKB()`, which failed with DuckDB >= 2.0.
@@ -52,6 +54,8 @@
 * `ddbs_write_dataset()` gains `geoparquet_version` (`"v1"`, `"v2"`, `"both"` or `"none"`) to write GeoParquet 2.0 or the native Parquet `GEOMETRY` type. The default is still GeoParquet 1.0 (#184).
 
 * `ddbs_write_dataset()` gains `sort = "hilbert"` to write Parquet rows in Hilbert curve order, so nearby features are stored together. With `geoparquet_version = "v2"`, bounding-box filters can skip whole row groups (#215).
+
+* `ddbs_write_table()` gains `sort = "hilbert"` to store rows in Hilbert curve order. DuckDB keeps a bounding box per row group, so spatial filters on the table can skip row groups and run much faster.
 
 * `ddbs_options()` gains `verbosity` (`"quiet"`, `"info"` or `"debug"`) to control informational messages globally. The default `"info"` shows useful notes but not success confirmations; `quiet = TRUE` still silences a single call, and warnings are always shown (#81).
 
