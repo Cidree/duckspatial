@@ -57,6 +57,10 @@
 
 * `ddbs_write_table()` gains `sort = "hilbert"` to store rows in Hilbert curve order. DuckDB keeps a bounding box per row group, so spatial filters on the table can skip row groups and run much faster.
 
+* `ddbs_filter()` now first keeps only the features of `x` whose bounding box intersects the extent of `y` (except for `disjoint` and `dwithin`). DuckDB can check this against the bounding box of each row group, so on Hilbert-sorted tables and GeoParquet files `ddbs_filter()` reads only the row groups near `y` (#226).
+
+* `ddbs_open_dataset()` gains `spatial_filter` and `spatial_filter_box`, which now also work for Parquet files. The filter is applied directly on the file scan, so with native-geometry Parquet (`geoparquet_version = "v2"`) DuckDB skips the row groups outside it, best with `sort = "hilbert"`. `gdal_spatial_filter` and `gdal_spatial_filter_box` are deprecated in favour of them (#228).
+
 * `ddbs_options()` gains `verbosity` (`"quiet"`, `"info"` or `"debug"`) to control informational messages globally. The default `"info"` shows useful notes but not success confirmations; `quiet = TRUE` still silences a single call, and warnings are always shown (#81).
 
 * `ddbs_write_dataset()` can now add layers to an existing GeoPackage, SQLite or DuckDB database file. `overwrite = TRUE` replaces only the target layer instead of the whole file.

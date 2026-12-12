@@ -334,11 +334,33 @@ for (tbl in c("pts_unsorted", "pts_hilbert")) {
   cat(tbl, ":", n, "points |", row_groups_scanned(tbl), "|",
       round(time[["elapsed"]], 3), "seconds\n")
 }
+```
+
+Both tables return the same points, but the sorted table only reads the row groups around the box, and the query is much faster. The difference grows with the size of the data.
+
+`ddbs_filter()` takes advantage of the sort too: before testing the predicate, it keeps only the features whose bounding box intersects the extent of `y`, and DuckDB checks that against the bounding box of each row group:
+
+```{r}
+#| label: hilbert-ddbs-filter
+pts_hilbert <- as_duckspatial_df(dplyr::tbl(conn, "pts_hilbert"))
+box <- ddbs_make_envelope(-5, 35, 5, 45, conn = conn)
+
+ddbs_filter(pts_hilbert, box, mode = "sf")
 
 ddbs_stop_conn(conn)
 ```
 
-Both tables return the same points, but the sorted table only reads the row groups around the box, and the query is much faster. The difference grows with the size of the data.
+If you filter with `dplyr::filter()` instead, add `ST_Intersects_Extent()` with the same geometry before `ST_Intersects()`, as in `filter(x, ST_Intersects_Extent(geom, box), ST_Intersects(geom, box))`. Datasets opened with `ddbs_open_dataset()`, and the results of most duckspatial functions, are views, and DuckDB can't use the row-group bounding boxes for `ST_Intersects()` through a view, but it can for `ST_Intersects_Extent()`.
+
+If you only need one area of a large file, you can also filter it when opening it. With `spatial_filter_box` (or `spatial_filter`, a WKB geometry), `ddbs_open_dataset()` puts the filter directly on the file scan, so DuckDB skips the row groups outside the box. For a remote file, those row groups are never downloaded:
+
+```{r}
+#| eval: false
+iberia <- ddbs_open_dataset(
+  "points_hilbert.parquet",
+  spatial_filter_box = c(-10, 35, 5, 44)
+)
+```
 
 ## When to use it
 
