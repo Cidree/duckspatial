@@ -352,6 +352,16 @@ ddbs_stop_conn(conn)
 
 If you filter with `dplyr::filter()` instead, add `ST_Intersects_Extent()` with the same geometry before `ST_Intersects()`, as in `filter(x, ST_Intersects_Extent(geom, box), ST_Intersects(geom, box))`. Datasets opened with `ddbs_open_dataset()`, and the results of most duckspatial functions, are views, and DuckDB can't use the row-group bounding boxes for `ST_Intersects()` through a view, but it can for `ST_Intersects_Extent()`.
 
+If you only need one area of a large file, you can also filter it when opening it. With `spatial_filter_box` (or `spatial_filter`, a WKB geometry), `ddbs_open_dataset()` puts the filter directly on the file scan, so DuckDB skips the row groups outside the box. For a remote file, those row groups are never downloaded:
+
+```{r}
+#| eval: false
+iberia <- ddbs_open_dataset(
+  "points_hilbert.parquet",
+  spatial_filter_box = c(-10, 35, 5, 44)
+)
+```
+
 ## When to use it
 
 Sorting is worth it for large datasets that will be queried by location later, especially when they are written once and read many times. It is not worth it for small datasets, for data that is always read in full, or for a file that is written once and read once: writing is slower, because the whole dataset has to be sorted first. `sort` is ignored with `ddbs_write_table(temp_view = TRUE)`, because Arrow views have no row group summaries.

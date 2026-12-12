@@ -30,11 +30,14 @@
 #' @param read_osm_mode Mode for reading OSM PBF files. "GDAL" (default, ST_Read) or "ST_ReadOSM" (fast native reader, no geometry).
 #' @param shp_encoding Encoding for Shapefiles when using "ST_ReadSHP" (e.g., "UTF-8", "ISO-8859-1").
 #' 
-#' @param gdal_spatial_filter Optional WKB geometry (as raw vector or hex
-#'   string). Only rows whose geometry intersects it are kept (ST_Read only).
-#' @param gdal_spatial_filter_box Optional bounding box as a numeric vector
+#' @param spatial_filter Optional WKB geometry (as raw vector or hex
+#'   string). Only rows whose geometry intersects it are kept. Works for Parquet
+#'   and for files read with ST_Read (see Details).
+#' @param spatial_filter_box Optional bounding box as a numeric vector
 #'   \code{c(xmin, ymin, xmax, ymax)}. Only rows whose bounding box intersects
-#'   it are kept (ST_Read only).
+#'   it are kept. Works for Parquet and for files read with ST_Read (see Details).
+#' @param gdal_spatial_filter,gdal_spatial_filter_box `r lifecycle::badge("deprecated")`
+#'   Use `spatial_filter` and `spatial_filter_box` instead.
 #' @param gdal_keep_wkb Logical. If TRUE, return WKB blobs instead of GEOMETRY type (ST_Read only).
 #' @param gdal_max_batch_size Integer. Maximum batch size for reading (ST_Read only).
 #' @param gdal_sibling_files Character vector. List of sibling files (ST_Read only).
@@ -42,10 +45,22 @@
 #' @param gdal_open_options Character vector. Driver-specific open options (ST_Read only).
 #'
 #' @details
-#' \code{gdal_spatial_filter} and \code{gdal_spatial_filter_box} are applied
-#' lazily as a \code{WHERE} clause on the result of \code{ST_Read()}, which
-#' DuckDB pushes down to GDAL. They are ignored (with a warning) for Parquet
-#' files and for Shapefiles read with \code{read_shp_mode = "ST_ReadSHP"}.
+#' \code{spatial_filter} and \code{spatial_filter_box} are applied lazily as a
+#' \code{WHERE} clause directly on the file scan, so the dataset only contains
+#' the rows in that area:
+#' \itemize{
+#'   \item With \code{ST_Read()} (GDAL formats), DuckDB pushes the filter down
+#'     to GDAL, which can use the format's spatial index (e.g. the R-tree of a
+#'     GeoPackage).
+#'   \item With Parquet files that use the native geometry type (e.g. written
+#'     with \code{ddbs_write_dataset(geoparquet_version = "v2")}), DuckDB skips
+#'     the row groups whose bounding box is outside the filter. This works best
+#'     when rows are spatially sorted (\code{sort = "hilbert"}), and for remote
+#'     files the skipped row groups are never downloaded. GeoParquet 1.0 files
+#'     are filtered too, but every row group is read.
+#' }
+#' They are ignored (with a warning) for Shapefiles read with
+#' \code{read_shp_mode = "ST_ReadSHP"} and for DuckDB database files.
 #'
 #' @returns A \code{duckspatial_df} object, or a lazy \code{tbl_duckdb_connection}
 #' when no geometry column is found (e.g. a non-spatial Parquet or CSV file).
@@ -75,20 +90,32 @@ ddbs_open_dataset <- function(path,
                                    read_osm_mode = c("GDAL", "ST_ReadOSM"),
                                    shp_encoding = NULL,
                                    
+                                   # Spatial filters (ST_Read and Parquet)
+                                   spatial_filter = NULL,
+                                   spatial_filter_box = NULL,
+
                                    # GDAL / ST_Read Options
-                                   gdal_spatial_filter = NULL,
-                                   gdal_spatial_filter_box = NULL,
                                    gdal_keep_wkb = NULL,
                                    gdal_max_batch_size = NULL,
                                    gdal_sibling_files = NULL,
                                    gdal_allowed_drivers = NULL,
-                                   gdal_open_options = NULL) {
+                                   gdal_open_options = NULL,
+
+                                   # Deprecated
+                                   gdal_spatial_filter = lifecycle::deprecated(),
+                                   gdal_spatial_filter_box = lifecycle::deprecated()) {
   
   ddbs_assert_duckdb_crs_support()
 
   # Capture the call for error reporting
   fn_call <- rlang::current_call()
-  validate_gdal_spatial_filters(gdal_spatial_filter, gdal_spatial_filter_box, fn_call)
+  spatial_filter <- deprecated_spatial_filter_arg(
+    gdal_spatial_filter, spatial_filter, "gdal_spatial_filter", "spatial_filter", fn_call
+  )
+  spatial_filter_box <- deprecated_spatial_filter_arg(
+    gdal_spatial_filter_box, spatial_filter_box, "gdal_spatial_filter_box", "spatial_filter_box", fn_call
+  )
+  validate_spatial_filters(spatial_filter, spatial_filter_box, fn_call)
   crs_override <- crs
   geom_col_override <- geom_col
   
@@ -131,6 +158,9 @@ ddbs_open_dataset <- function(path,
       # Non-DuckDB .db files are common in the wild. Let GDAL/ST_Read attempt
       # them instead of treating the extension alone as authoritative.
     } else {
+      if (!is.null(spatial_filter) || !is.null(spatial_filter_box)) {
+        cli::cli_warn("{.arg spatial_filter} and {.arg spatial_filter_box} are ignored for DuckDB database files.")
+      }
       if (is.null(layer)) {
         cli::cli_abort(c(
           "You must specify the {.arg layer} (table name) when opening a DuckDB database file.",
@@ -213,8 +243,7 @@ ddbs_open_dataset <- function(path,
 
   if (is_likely_parquet) {
       # WARN on mismatched arguments if user provided GDAL specifics
-      if (!is.null(layer) || !is.null(gdal_spatial_filter) || !is.null(gdal_spatial_filter_box) ||
-          !is.null(gdal_max_batch_size) ||
+      if (!is.null(layer) || !is.null(gdal_max_batch_size) ||
           !is.null(gdal_sibling_files) || !is.null(gdal_allowed_drivers) || !is.null(gdal_open_options)) {
           cli::cli_warn("Arguments specific to ST_Read (gdal_*) and 'layer' are ignored for Parquet files.")
       }
@@ -292,12 +321,32 @@ ddbs_open_dataset <- function(path,
               ), call = fn_call)
           }
       }
-      
+
+      # Spatial filters go directly on the scan, so DuckDB can skip the row
+      # groups outside them (a filter on top of a view cannot, for
+      # ST_Intersects() in DuckDB 2.0.1)
+      if (!is.null(spatial_filter) || !is.null(spatial_filter_box)) {
+          geom_type <- if (!is.null(native) || is.null(try_cols)) {
+              "GEOMETRY"
+          } else {
+              try_cols$column_type[try_cols$column_name == geom_col][1]
+          }
+          spatial_where <- spatial_filter_sql(
+              conn = conn,
+              geom_col = geom_col,
+              filter = spatial_filter,
+              box = spatial_filter_box,
+              keep_wkb = grepl("BLOB", geom_type %||% "", ignore.case = TRUE),
+              call = fn_call
+          )
+          view_from <- glue::glue("(SELECT * FROM {view_from} WHERE {spatial_where})")
+      }
+
   } else if (is_dedicated_shp) {      
       geom_col <- "geom" # Standard for ST_ReadSHP
-      if (!is.null(gdal_spatial_filter) || !is.null(gdal_spatial_filter_box)) {
+      if (!is.null(spatial_filter) || !is.null(spatial_filter_box)) {
           cli::cli_warn(c(
-              "{.arg gdal_spatial_filter} and {.arg gdal_spatial_filter_box} are ignored when {.code read_shp_mode = \"ST_ReadSHP\"}.",
+              "{.arg spatial_filter} and {.arg spatial_filter_box} are ignored when {.code read_shp_mode = \"ST_ReadSHP\"}.",
               "i" = "Use {.code read_shp_mode = \"GDAL\"} to filter the Shapefile spatially."
           ))
       }
@@ -391,11 +440,11 @@ ddbs_open_dataset <- function(path,
 
       view_from <- query_str
 
-      spatial_where <- gdal_spatial_filter_sql(
+      spatial_where <- spatial_filter_sql(
           conn = conn,
           geom_col = geom_col,
-          filter = gdal_spatial_filter,
-          box = gdal_spatial_filter_box,
+          filter = spatial_filter,
+          box = spatial_filter_box,
           keep_wkb = isTRUE(gdal_keep_wkb),
           call = fn_call
       )
@@ -494,20 +543,41 @@ ddbs_open_dataset <- function(path,
     return(result)
 }
 
+#' Resolve a deprecated spatial filter argument of ddbs_open_dataset()
+#'
+#' @param old,new Values of the deprecated and the new argument.
+#' @param old_name,new_name Their names.
+#' @param call Call used in error messages.
+#' @return The value to use.
+#' @noRd
+deprecated_spatial_filter_arg <- function(old, new, old_name, new_name, call) {
+  if (!lifecycle::is_present(old)) return(new)
+  lifecycle::deprecate_warn(
+    "1.5.0",
+    paste0("ddbs_open_dataset(", old_name, ")"),
+    paste0("ddbs_open_dataset(", new_name, ")"),
+    details = "It now also works for Parquet files."
+  )
+  if (!is.null(new)) {
+    cli::cli_abort("Use {.arg {new_name}} only, not together with {.arg {old_name}}.", call = call)
+  }
+  old
+}
+
 #' Validate the spatial filters of ddbs_open_dataset()
 #'
-#' @param filter `gdal_spatial_filter`: a WKB raw vector or a hex string.
-#' @param box `gdal_spatial_filter_box`: `c(xmin, ymin, xmax, ymax)`.
+#' @param filter `spatial_filter`: a WKB raw vector or a hex string.
+#' @param box `spatial_filter_box`: `c(xmin, ymin, xmax, ymax)`.
 #' @param call Call used in error messages.
 #' @noRd
-validate_gdal_spatial_filters <- function(filter, box, call) {
+validate_spatial_filters <- function(filter, box, call) {
   if (!is.null(filter)) {
     valid_raw <- is.raw(filter) && length(filter) > 0
     valid_hex <- is.character(filter) && length(filter) == 1 && !is.na(filter) &&
       nchar(filter) > 0 && nchar(filter) %% 2 == 0 && grepl("^[0-9A-Fa-f]+$", filter)
     if (!valid_raw && !valid_hex) {
       cli::cli_abort(c(
-        "{.arg gdal_spatial_filter} must be a WKB geometry, as a raw vector or a single hex string.",
+        "{.arg spatial_filter} must be a WKB geometry, as a raw vector or a single hex string.",
         "i" = "For example: {.code duckspatial::ddbs_as_wkb(x)[[1]]}."
       ), call = call)
     }
@@ -516,13 +586,13 @@ validate_gdal_spatial_filters <- function(filter, box, call) {
   if (!is.null(box)) {
     if (!is.numeric(box) || length(box) != 4 || any(!is.finite(box))) {
       cli::cli_abort(
-        "{.arg gdal_spatial_filter_box} must be a numeric vector {.code c(xmin, ymin, xmax, ymax)} with 4 finite values.",
+        "{.arg spatial_filter_box} must be a numeric vector {.code c(xmin, ymin, xmax, ymax)} with 4 finite values.",
         call = call
       )
     }
     if (box[1] > box[3] || box[2] > box[4]) {
       cli::cli_abort(c(
-        "{.arg gdal_spatial_filter_box} must be ordered as {.code c(xmin, ymin, xmax, ymax)}.",
+        "{.arg spatial_filter_box} must be ordered as {.code c(xmin, ymin, xmax, ymax)}.",
         "x" = "Got xmin = {box[1]}, ymin = {box[2]}, xmax = {box[3]}, ymax = {box[4]}."
       ), call = call)
     }
@@ -535,18 +605,20 @@ validate_gdal_spatial_filters <- function(filter, box, call) {
 #'
 #' The box keeps rows whose bounding box intersects it (`&&`), the geometry
 #' filter keeps rows that intersect it (`ST_Intersects`). DuckDB pushes both
-#' down to GDAL when reading with `ST_Read()`.
+#' down to GDAL when reading with `ST_Read()`, and checks them against the
+#' row-group statistics of native-geometry Parquet files.
 #'
-#' @param geom_col Name of the geometry column returned by `ST_Read()`.
-#' @param keep_wkb Whether the geometry column is WKB (`gdal_keep_wkb = TRUE`).
+#' @param geom_col Name of the geometry column of the scan.
+#' @param keep_wkb Whether the geometry column is WKB (`gdal_keep_wkb = TRUE`,
+#'   or a plain BLOB column in Parquet).
 #' @return SQL condition (character), or `NULL` when no filter is set.
 #' @noRd
-gdal_spatial_filter_sql <- function(conn, geom_col, filter, box, keep_wkb, call) {
+spatial_filter_sql <- function(conn, geom_col, filter, box, keep_wkb, call) {
   if (is.null(filter) && is.null(box)) return(NULL)
 
   if (is.null(geom_col) || is.na(geom_col)) {
     cli::cli_abort(
-      "{.arg gdal_spatial_filter} and {.arg gdal_spatial_filter_box} need a geometry column, but none was found.",
+      "{.arg spatial_filter} and {.arg spatial_filter_box} need a geometry column, but none was found.",
       call = call
     )
   }
