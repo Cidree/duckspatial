@@ -152,7 +152,7 @@ argentina <- ddbs_open_dataset(
   system.file("spatial/argentina.geojson", package = "duckspatial")
 )
 #> duckdb keeps downloaded extensions and secrets in a temporary directory:
-#> ℹ /tmp/Rtmp1udYoK/duckdb
+#> ℹ /tmp/RtmpH9WHdD/duckdb
 #> This is removed when the R session ends.
 #> • Extensions are re-downloaded each session.
 #> • Secrets are lost.
@@ -171,7 +171,7 @@ my_centroid(argentina)
 #> # Use ddbs_collect() or st_as_sf() to materialize to sf
 #> #
 #> # A query:  ?? x 8
-#> # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1020-azure:R 4.6.2/:memory:]
+#> # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1018-aws:R 4.6.2/:memory:]
 #>   OGC_FID CNTR_ID NAME_ENGL ISO3_CODE CNTR_NAME FID   date       geom           
 #>     <dbl> <chr>   <chr>     <chr>     <chr>     <chr> <date>     <wk_wkb>       
 #> 1       0 AR      Argentina ARG       Argentina AR    2021-01-01 <POINT (-65.14…
@@ -191,7 +191,7 @@ my_centroid(argentina, mode = "sf")
 ## table name in, new table out
 conn <- ddbs_create_conn()
 #> duckdb keeps downloaded extensions and secrets in a temporary directory:
-#> ℹ /tmp/Rtmp1udYoK/duckdb
+#> ℹ /tmp/RtmpH9WHdD/duckdb
 #> This is removed when the R session ends.
 #> • Extensions are re-downloaded each session.
 #> • Secrets are lost.

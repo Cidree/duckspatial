@@ -195,7 +195,7 @@
       <img src="../logo.png" class="logo" alt=""><h1>Spatial clustering</h1>
 
 
-      <p class="date">2026-12-11</p>
+      <p class="date">2026-12-12</p>
 
       <small class="dont-index">Source: <a href="https://github.com/Cidree/duckspatial/blob/main/vignettes/clustering.qmd" class="external-link"><code>vignettes/clustering.qmd</code></a></small>
       <div class="d-none name"><code></code></div>
@@ -279,7 +279,7 @@
 <span>  min_points <span class="op">=</span> <span class="fl">5</span></span>
 <span><span class="op">)</span></span>
 <span><span class="co">#&gt; duckdb keeps downloaded extensions and secrets in a temporary directory:</span></span>
-<span><span class="co">#&gt; ℹ /tmp/RtmpB4H0WM/duckdb</span></span>
+<span><span class="co">#&gt; ℹ /tmp/RtmpI6PKiI/duckdb</span></span>
 <span><span class="co">#&gt; This is removed when the R session ends.</span></span>
 <span><span class="co">#&gt; • Extensions are re-downloaded each session.</span></span>
 <span><span class="co">#&gt; • Secrets are lost.</span></span>
@@ -297,7 +297,7 @@
 <span><span class="co">#&gt; # Use ddbs_collect() or st_as_sf() to materialize to sf</span></span>
 <span><span class="co">#&gt; #</span></span>
 <span><span class="co">#&gt; # A query:  ?? x 3</span></span>
-<span><span class="co">#&gt; # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1020-azure:R 4.6.2/:memory:]</span></span>
+<span><span class="co">#&gt; # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1018-aws:R 4.6.2/:memory:]</span></span>
 <span><span class="co">#&gt;    region cluster_id geometry                     </span></span>
 <span><span class="co">#&gt;    &lt;chr&gt;       &lt;int&gt; &lt;wk_wkb&gt;                     </span></span>
 <span><span class="co">#&gt;  1 west            0 &lt;POINT (-2505.815 -2481.467)&gt;</span></span>
@@ -318,7 +318,7 @@
 <code class="sourceCode R"><span><span class="va">points_dbscan</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/count.html" class="external-link">count</a></span><span class="op">(</span><span class="va">cluster_id</span><span class="op">)</span></span>
 <span><span class="co">#&gt; # A query:  ?? x 2</span></span>
-<span><span class="co">#&gt; # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1020-azure:R 4.6.2/:memory:]</span></span>
+<span><span class="co">#&gt; # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1018-aws:R 4.6.2/:memory:]</span></span>
 <span><span class="co">#&gt;   cluster_id     n</span></span>
 <span><span class="co">#&gt;        &lt;int&gt; &lt;dbl&gt;</span></span>
 <span><span class="co">#&gt; 1         NA    46</span></span>
@@ -353,7 +353,7 @@
 <span><span class="va">points_kmeans</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/count.html" class="external-link">count</a></span><span class="op">(</span><span class="va">cluster_id</span><span class="op">)</span></span>
 <span><span class="co">#&gt; # A query:  ?? x 2</span></span>
-<span><span class="co">#&gt; # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1020-azure:R 4.6.2/:memory:]</span></span>
+<span><span class="co">#&gt; # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1018-aws:R 4.6.2/:memory:]</span></span>
 <span><span class="co">#&gt;   cluster_id     n</span></span>
 <span><span class="co">#&gt;        &lt;int&gt; &lt;dbl&gt;</span></span>
 <span><span class="co">#&gt; 1          0    71</span></span>
@@ -387,7 +387,7 @@
 <span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/count.html" class="external-link">count</a></span><span class="op">(</span><span class="va">region</span>, <span class="va">cluster_id</span><span class="op">)</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/arrange.html" class="external-link">arrange</a></span><span class="op">(</span><span class="va">region</span>, <span class="va">cluster_id</span><span class="op">)</span></span>
 <span><span class="co">#&gt; # A query:    ?? x 3</span></span>
-<span><span class="co">#&gt; # Database:   DuckDB 2.0.1 [unknown@Linux 7.0.0-1020-azure:R 4.6.2/:memory:]</span></span>
+<span><span class="co">#&gt; # Database:   DuckDB 2.0.1 [unknown@Linux 7.0.0-1018-aws:R 4.6.2/:memory:]</span></span>
 <span><span class="co">#&gt; # Ordered by: region, cluster_id</span></span>
 <span><span class="co">#&gt;   region cluster_id     n</span></span>
 <span><span class="co">#&gt;   &lt;chr&gt;       &lt;int&gt; &lt;dbl&gt;</span></span>
@@ -417,7 +417,7 @@
 <span><span class="co">#&gt; # Use ddbs_collect() or st_as_sf() to materialize to sf</span></span>
 <span><span class="co">#&gt; #</span></span>
 <span><span class="co">#&gt; # A query:  ?? x 3</span></span>
-<span><span class="co">#&gt; # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1020-azure:R 4.6.2/:memory:]</span></span>
+<span><span class="co">#&gt; # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1018-aws:R 4.6.2/:memory:]</span></span>
 <span><span class="co">#&gt;   cluster_id       area geometry                                                </span></span>
 <span><span class="co">#&gt;        &lt;int&gt;      &lt;dbl&gt; &lt;wk_wkb&gt;                                                </span></span>
 <span><span class="co">#&gt; 1          0 198982791. &lt;POLYGON ((-658.0944 -7657.438, -6094.267 -5869, -6601.…</span></span>

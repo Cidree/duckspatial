@@ -195,7 +195,7 @@
       <img src="../logo.png" class="logo" alt=""><h1>Extending duckspatial</h1>
 
 
-      <p class="date">2026-12-11</p>
+      <p class="date">2026-12-12</p>
 
       <small class="dont-index">Source: <a href="https://github.com/Cidree/duckspatial/blob/main/vignettes/extending-duckspatial.qmd" class="external-link"><code>vignettes/extending-duckspatial.qmd</code></a></small>
       <div class="d-none name"><code></code></div>
@@ -331,7 +331,7 @@
 <span>  <span class="fu"><a href="https://rdrr.io/r/base/system.file.html" class="external-link">system.file</a></span><span class="op">(</span><span class="st">"spatial/argentina.geojson"</span>, package <span class="op">=</span> <span class="st">"duckspatial"</span><span class="op">)</span></span>
 <span><span class="op">)</span></span>
 <span><span class="co">#&gt; duckdb keeps downloaded extensions and secrets in a temporary directory:</span></span>
-<span><span class="co">#&gt; ℹ /tmp/Rtmp1udYoK/duckdb</span></span>
+<span><span class="co">#&gt; ℹ /tmp/RtmpH9WHdD/duckdb</span></span>
 <span><span class="co">#&gt; This is removed when the R session ends.</span></span>
 <span><span class="co">#&gt; • Extensions are re-downloaded each session.</span></span>
 <span><span class="co">#&gt; • Secrets are lost.</span></span>
@@ -350,7 +350,7 @@
 <span><span class="co">#&gt; # Use ddbs_collect() or st_as_sf() to materialize to sf</span></span>
 <span><span class="co">#&gt; #</span></span>
 <span><span class="co">#&gt; # A query:  ?? x 8</span></span>
-<span><span class="co">#&gt; # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1020-azure:R 4.6.2/:memory:]</span></span>
+<span><span class="co">#&gt; # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1018-aws:R 4.6.2/:memory:]</span></span>
 <span><span class="co">#&gt;   OGC_FID CNTR_ID NAME_ENGL ISO3_CODE CNTR_NAME FID   date       geom           </span></span>
 <span><span class="co">#&gt;     &lt;dbl&gt; &lt;chr&gt;   &lt;chr&gt;     &lt;chr&gt;     &lt;chr&gt;     &lt;chr&gt; &lt;date&gt;     &lt;wk_wkb&gt;       </span></span>
 <span><span class="co">#&gt; 1       0 AR      Argentina ARG       Argentina AR    2021-01-01 &lt;POINT (-65.14…</span></span>
@@ -370,7 +370,7 @@
 <span><span class="co">## table name in, new table out</span></span>
 <span><span class="va">conn</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ddbs_create_conn.html">ddbs_create_conn</a></span><span class="op">(</span><span class="op">)</span></span>
 <span><span class="co">#&gt; duckdb keeps downloaded extensions and secrets in a temporary directory:</span></span>
-<span><span class="co">#&gt; ℹ /tmp/Rtmp1udYoK/duckdb</span></span>
+<span><span class="co">#&gt; ℹ /tmp/RtmpH9WHdD/duckdb</span></span>
 <span><span class="co">#&gt; This is removed when the R session ends.</span></span>
 <span><span class="co">#&gt; • Extensions are re-downloaded each session.</span></span>
 <span><span class="co">#&gt; • Secrets are lost.</span></span>

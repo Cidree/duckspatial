@@ -195,7 +195,7 @@
       <img src="../logo.png" class="logo" alt=""><h1>Using duckspatial with dplyr</h1>
 
 
-      <p class="date">2026-12-11</p>
+      <p class="date">2026-12-12</p>
 
       <small class="dont-index">Source: <a href="https://github.com/Cidree/duckspatial/blob/main/vignettes/dplyr_integration.qmd" class="external-link"><code>vignettes/dplyr_integration.qmd</code></a></small>
       <div class="d-none name"><code></code></div>
@@ -239,7 +239,7 @@
 <span><span class="co">#&gt; # Use ddbs_collect() or st_as_sf() to materialize to sf</span></span>
 <span><span class="co">#&gt; #</span></span>
 <span><span class="co">#&gt; # A query:  ?? x 3</span></span>
-<span><span class="co">#&gt; # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1020-azure:R 4.6.2/:memory:]</span></span>
+<span><span class="co">#&gt; # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1018-aws:R 4.6.2/:memory:]</span></span>
 <span><span class="co">#&gt;    ISO3_CODE name                                         geom                  </span></span>
 <span><span class="co">#&gt;    &lt;chr&gt;     &lt;chr&gt;                                        &lt;wk_wkb&gt;              </span></span>
 <span><span class="co">#&gt;  1 BLM       Saint Barthélemy                             &lt;POLYGON ((-62.8908 1…</span></span>
@@ -261,7 +261,7 @@
 <span>  <span class="fu"><a href="../reference/ddbs_drop_geometry.html">ddbs_drop_geometry</a></span><span class="op">(</span><span class="op">)</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/select.html" class="external-link">select</a></span><span class="op">(</span><span class="va">ISO3_CODE</span>, <span class="va">NAME_ENGL</span><span class="op">)</span></span>
 <span><span class="co">#&gt; # A query:  ?? x 2</span></span>
-<span><span class="co">#&gt; # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1020-azure:R 4.6.2/:memory:]</span></span>
+<span><span class="co">#&gt; # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1018-aws:R 4.6.2/:memory:]</span></span>
 <span><span class="co">#&gt;    ISO3_CODE NAME_ENGL           </span></span>
 <span><span class="co">#&gt;    &lt;chr&gt;     &lt;chr&gt;               </span></span>
 <span><span class="co">#&gt;  1 ARG       Argentina           </span></span>
@@ -299,7 +299,7 @@
 <span><span class="co">#&gt; # Use ddbs_collect() or st_as_sf() to materialize to sf</span></span>
 <span><span class="co">#&gt; #</span></span>
 <span><span class="co">#&gt; # A query:  ?? x 3</span></span>
-<span><span class="co">#&gt; # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1020-azure:R 4.6.2/:memory:]</span></span>
+<span><span class="co">#&gt; # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1018-aws:R 4.6.2/:memory:]</span></span>
 <span><span class="co">#&gt;   NAME_ENGL area_km2 geom                                                       </span></span>
 <span><span class="co">#&gt;   &lt;chr&gt;        &lt;dbl&gt; &lt;wk_wkb&gt;                                                   </span></span>
 <span><span class="co">#&gt; 1 Spain      531609. &lt;POLYGON ((2767669 2376675, 2763740 2379144, 2762218 23803…</span></span>
@@ -327,7 +327,7 @@
 <span><span class="co">#&gt; # Use ddbs_collect() or st_as_sf() to materialize to sf</span></span>
 <span><span class="co">#&gt; #</span></span>
 <span><span class="co">#&gt; # A query:  ?? x 4</span></span>
-<span><span class="co">#&gt; # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1020-azure:R 4.6.2/:memory:]</span></span>
+<span><span class="co">#&gt; # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1018-aws:R 4.6.2/:memory:]</span></span>
 <span><span class="co">#&gt;   NAME_ENGL           area_km2 centroid                      geom               </span></span>
 <span><span class="co">#&gt;   &lt;chr&gt;                  &lt;dbl&gt; &lt;wk_wkb&gt;                      &lt;wk_wkb&gt;           </span></span>
 <span><span class="co">#&gt; 1 Antarctica         12383030. &lt;POINT (32.17089 -77.08226)&gt;  &lt;POLYGON ((-57.176…</span></span>
@@ -419,7 +419,7 @@
 <span><span class="co">#&gt; # Use ddbs_collect() or st_as_sf() to materialize to sf</span></span>
 <span><span class="co">#&gt; #</span></span>
 <span><span class="co">#&gt; # A query:  ?? x 3</span></span>
-<span><span class="co">#&gt; # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1020-azure:R 4.6.2/:memory:]</span></span>
+<span><span class="co">#&gt; # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1018-aws:R 4.6.2/:memory:]</span></span>
 <span><span class="co">#&gt;   class     n geom                                                              </span></span>
 <span><span class="co">#&gt;   &lt;chr&gt; &lt;dbl&gt; &lt;wk_wkb&gt;                                                          </span></span>
 <span><span class="co">#&gt; 1 C       316 &lt;POLYGON ((55.46446 -89.93277, -81.31697 -89.34431, -129.4275 -82…</span></span>
@@ -449,7 +449,7 @@
 <span><span class="co">#&gt; # Use ddbs_collect() or st_as_sf() to materialize to sf</span></span>
 <span><span class="co">#&gt; #</span></span>
 <span><span class="co">#&gt; # A query:  ?? x 3</span></span>
-<span><span class="co">#&gt; # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1020-azure:R 4.6.2/:memory:]</span></span>
+<span><span class="co">#&gt; # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1018-aws:R 4.6.2/:memory:]</span></span>
 <span><span class="co">#&gt;    NAME_ENGL               area geom                                            </span></span>
 <span><span class="co">#&gt;    &lt;chr&gt;                  &lt;dbl&gt; &lt;wk_wkb&gt;                                        </span></span>
 <span><span class="co">#&gt;  1 Argentina            2.76e12 &lt;POLYGON ((-62.6452 -22.25047, -62.25779 -22.53…</span></span>

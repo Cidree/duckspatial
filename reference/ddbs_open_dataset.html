@@ -193,7 +193,6 @@ native Parquet reader, returning a <code>duckspatial_df</code> object for lazy p
 <span>  gdal_spatial_filter_box <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  gdal_keep_wkb <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  gdal_max_batch_size <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  gdal_sequential_layer_scan <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  gdal_sibling_files <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  gdal_allowed_drivers <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  gdal_open_options <span class="op">=</span> <span class="cn">NULL</span></span>
@@ -271,12 +270,14 @@ auto-detection.</p></dd>
 
 
 <dt id="arg-gdal-spatial-filter">gdal_spatial_filter<a class="anchor" aria-label="anchor" href="#arg-gdal-spatial-filter"></a></dt>
-<dd><p>Optional WKB geometry (as raw vector or hex string) to filter spatially (ST_Read only).</p></dd>
+<dd><p>Optional WKB geometry (as raw vector or hex
+string). Only rows whose geometry intersects it are kept (ST_Read only).</p></dd>
 
 
 <dt id="arg-gdal-spatial-filter-box">gdal_spatial_filter_box<a class="anchor" aria-label="anchor" href="#arg-gdal-spatial-filter-box"></a></dt>
-<dd><p>Optional bounding box (as numeric vector <code>c(minx, miny, maxx, maxy)</code>)
-(ST_Read only).</p></dd>
+<dd><p>Optional bounding box as a numeric vector
+<code>c(xmin, ymin, xmax, ymax)</code>. Only rows whose bounding box intersects
+it are kept (ST_Read only).</p></dd>
 
 
 <dt id="arg-gdal-keep-wkb">gdal_keep_wkb<a class="anchor" aria-label="anchor" href="#arg-gdal-keep-wkb"></a></dt>
@@ -285,10 +286,6 @@ auto-detection.</p></dd>
 
 <dt id="arg-gdal-max-batch-size">gdal_max_batch_size<a class="anchor" aria-label="anchor" href="#arg-gdal-max-batch-size"></a></dt>
 <dd><p>Integer. Maximum batch size for reading (ST_Read only).</p></dd>
-
-
-<dt id="arg-gdal-sequential-layer-scan">gdal_sequential_layer_scan<a class="anchor" aria-label="anchor" href="#arg-gdal-sequential-layer-scan"></a></dt>
-<dd><p>Logical. If TRUE, scan layers sequentially (ST_Read only).</p></dd>
 
 
 <dt id="arg-gdal-sibling-files">gdal_sibling_files<a class="anchor" aria-label="anchor" href="#arg-gdal-sibling-files"></a></dt>
@@ -307,6 +304,13 @@ auto-detection.</p></dd>
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
     <p>A <code>duckspatial_df</code> object, or a lazy <code>tbl_duckdb_connection</code>
 when no geometry column is found (e.g. a non-spatial Parquet or CSV file).</p>
+    </div>
+    <div class="section level2">
+    <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
+    <p><code>gdal_spatial_filter</code> and <code>gdal_spatial_filter_box</code> are applied
+lazily as a <code>WHERE</code> clause on the result of <code>ST_Read()</code>, which
+DuckDB pushes down to GDAL. They are ignored (with a warning) for Parquet
+files and for Shapefiles read with <code>read_shp_mode = "ST_ReadSHP"</code>.</p>
     </div>
     <div class="section level2">
     <h2 id="references">References<a class="anchor" aria-label="anchor" href="#references"></a></h2>

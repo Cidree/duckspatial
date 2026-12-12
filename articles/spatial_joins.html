@@ -195,7 +195,7 @@
       <img src="../logo.png" class="logo" alt=""><h1>Spatial joins, filters and predicates</h1>
 
 
-      <p class="date">2026-12-11</p>
+      <p class="date">2026-12-12</p>
 
       <small class="dont-index">Source: <a href="https://github.com/Cidree/duckspatial/blob/main/vignettes/spatial_joins.qmd" class="external-link"><code>vignettes/spatial_joins.qmd</code></a></small>
       <div class="d-none name"><code></code></div>
@@ -284,7 +284,7 @@
 <span><span class="co">#&gt; # Use ddbs_collect() or st_as_sf() to materialize to sf</span></span>
 <span><span class="co">#&gt; #</span></span>
 <span><span class="co">#&gt; # A query:  ?? x 9</span></span>
-<span><span class="co">#&gt; # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1020-azure:R 4.6.2/:memory:]</span></span>
+<span><span class="co">#&gt; # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1018-aws:R 4.6.2/:memory:]</span></span>
 <span><span class="co">#&gt;       id geometry OGC_FID CNTR_ID NAME_ENGL ISO3_CODE CNTR_NAME FID   date      </span></span>
 <span><span class="co">#&gt;    &lt;int&gt; &lt;wk_wkb&gt;   &lt;dbl&gt; &lt;chr&gt;   &lt;chr&gt;     &lt;chr&gt;     &lt;chr&gt;     &lt;chr&gt; &lt;date&gt;    </span></span>
 <span><span class="co">#&gt;  1   708 &lt;POINT …       0 AR      Argentina ARG       Argentina AR    2021-01-01</span></span>
@@ -306,7 +306,7 @@
 <span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/count.html" class="external-link">count</a></span><span class="op">(</span><span class="va">NAME_ENGL</span>, sort <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu"><a href="https://rspatial.github.io/terra/reference/headtail.html" class="external-link">head</a></span><span class="op">(</span><span class="op">)</span></span>
 <span><span class="co">#&gt; # A query:    ?? x 2</span></span>
-<span><span class="co">#&gt; # Database:   DuckDB 2.0.1 [unknown@Linux 7.0.0-1020-azure:R 4.6.2/:memory:]</span></span>
+<span><span class="co">#&gt; # Database:   DuckDB 2.0.1 [unknown@Linux 7.0.0-1018-aws:R 4.6.2/:memory:]</span></span>
 <span><span class="co">#&gt; # Ordered by: desc(n)</span></span>
 <span><span class="co">#&gt;   NAME_ENGL              n</span></span>
 <span><span class="co">#&gt;   &lt;chr&gt;              &lt;dbl&gt;</span></span>
@@ -428,7 +428,7 @@
 <span><span class="co">#&gt; # Use ddbs_collect() or st_as_sf() to materialize to sf</span></span>
 <span><span class="co">#&gt; #</span></span>
 <span><span class="co">#&gt; # A query:  ?? x 3</span></span>
-<span><span class="co">#&gt; # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1020-azure:R 4.6.2/:memory:]</span></span>
+<span><span class="co">#&gt; # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1018-aws:R 4.6.2/:memory:]</span></span>
 <span><span class="co">#&gt;       id geometry                       id_1</span></span>
 <span><span class="co">#&gt;    &lt;int&gt; &lt;wk_wkb&gt;                      &lt;int&gt;</span></span>
 <span><span class="co">#&gt;  1   662 &lt;POINT (144.3866 -87.65362)&gt;     21</span></span>
@@ -471,7 +471,7 @@
 <span><span class="co">#&gt; # Use ddbs_collect() or st_as_sf() to materialize to sf</span></span>
 <span><span class="co">#&gt; #</span></span>
 <span><span class="co">#&gt; # A query:  ?? x 2</span></span>
-<span><span class="co">#&gt; # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1020-azure:R 4.6.2/:memory:]</span></span>
+<span><span class="co">#&gt; # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1018-aws:R 4.6.2/:memory:]</span></span>
 <span><span class="co">#&gt;       id geometry                     </span></span>
 <span><span class="co">#&gt;    &lt;int&gt; &lt;wk_wkb&gt;                     </span></span>
 <span><span class="co">#&gt;  1    78 &lt;POINT (-44.82361 -3.00756)&gt; </span></span>
@@ -498,7 +498,7 @@
 <span>  predicate <span class="op">=</span> <span class="st">"within"</span></span>
 <span><span class="op">)</span></span>
 <span><span class="co">#&gt; # A query:  ?? x 2</span></span>
-<span><span class="co">#&gt; # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1020-azure:R 4.6.2/:memory:]</span></span>
+<span><span class="co">#&gt; # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1018-aws:R 4.6.2/:memory:]</span></span>
 <span><span class="co">#&gt;     id_x  id_y</span></span>
 <span><span class="co">#&gt;    &lt;dbl&gt; &lt;dbl&gt;</span></span>
 <span><span class="co">#&gt;  1   708     1</span></span>
@@ -565,7 +565,7 @@
 <span><span class="co">#&gt; # Use ddbs_collect() or st_as_sf() to materialize to sf</span></span>
 <span><span class="co">#&gt; #</span></span>
 <span><span class="co">#&gt; # A query:  ?? x 9</span></span>
-<span><span class="co">#&gt; # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1020-azure:R 4.6.2/:memory:]</span></span>
+<span><span class="co">#&gt; # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1018-aws:R 4.6.2/:memory:]</span></span>
 <span><span class="co">#&gt;       id geometry OGC_FID CNTR_ID NAME_ENGL ISO3_CODE CNTR_NAME FID   date      </span></span>
 <span><span class="co">#&gt;    &lt;int&gt; &lt;wk_wkb&gt;   &lt;dbl&gt; &lt;chr&gt;   &lt;chr&gt;     &lt;chr&gt;     &lt;chr&gt;     &lt;chr&gt; &lt;date&gt;    </span></span>
 <span><span class="co">#&gt;  1     3 &lt;POINT …      54 CA      Canada    CAN       Canada-C… CA    2021-01-01</span></span>
@@ -596,7 +596,7 @@
 <span><span class="co">#&gt; 1         main                                       countries      BASE TABLE</span></span>
 <span><span class="co">#&gt; 2         main                                          points      BASE TABLE</span></span>
 <span><span class="co">#&gt; 3         main                             points_in_countries      BASE TABLE</span></span>
-<span><span class="co">#&gt; 4         main temp_table_8c29d043_3daa_4751_9aee_3374e162ca2a LOCAL TEMPORARY</span></span>
+<span><span class="co">#&gt; 4         main temp_table_2949ec93_1de0_4ed3_a259_df224263491a LOCAL TEMPORARY</span></span>
 <span><span class="co">#&gt;   is_spatial geometry_column       crs geometry_type</span></span>
 <span><span class="co">#&gt; 1       TRUE            geom EPSG:4326          &lt;NA&gt;</span></span>
 <span><span class="co">#&gt; 2       TRUE        geometry EPSG:4326          &lt;NA&gt;</span></span>

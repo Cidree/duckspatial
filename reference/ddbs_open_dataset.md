@@ -26,7 +26,6 @@ ddbs_open_dataset(
   gdal_spatial_filter_box = NULL,
   gdal_keep_wkb = NULL,
   gdal_max_batch_size = NULL,
-  gdal_sequential_layer_scan = NULL,
   gdal_sibling_files = NULL,
   gdal_allowed_drivers = NULL,
   gdal_open_options = NULL
@@ -107,13 +106,13 @@ ddbs_open_dataset(
 
 - gdal_spatial_filter:
 
-  Optional WKB geometry (as raw vector or hex string) to filter
-  spatially (ST_Read only).
+  Optional WKB geometry (as raw vector or hex string). Only rows whose
+  geometry intersects it are kept (ST_Read only).
 
 - gdal_spatial_filter_box:
 
-  Optional bounding box (as numeric vector `c(minx, miny, maxx, maxy)`)
-  (ST_Read only).
+  Optional bounding box as a numeric vector `c(xmin, ymin, xmax, ymax)`.
+  Only rows whose bounding box intersects it are kept (ST_Read only).
 
 - gdal_keep_wkb:
 
@@ -123,10 +122,6 @@ ddbs_open_dataset(
 - gdal_max_batch_size:
 
   Integer. Maximum batch size for reading (ST_Read only).
-
-- gdal_sequential_layer_scan:
-
-  Logical. If TRUE, scan layers sequentially (ST_Read only).
 
 - gdal_sibling_files:
 
@@ -144,6 +139,13 @@ ddbs_open_dataset(
 
 A `duckspatial_df` object, or a lazy `tbl_duckdb_connection` when no
 geometry column is found (e.g. a non-spatial Parquet or CSV file).
+
+## Details
+
+`gdal_spatial_filter` and `gdal_spatial_filter_box` are applied lazily
+as a `WHERE` clause on the result of `ST_Read()`, which DuckDB pushes
+down to GDAL. They are ignored (with a warning) for Parquet files and
+for Shapefiles read with `read_shp_mode = "ST_ReadSHP"`.
 
 ## References
 

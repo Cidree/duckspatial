@@ -62,7 +62,7 @@ points_countries
 #> # Use ddbs_collect() or st_as_sf() to materialize to sf
 #> #
 #> # A query:  ?? x 9
-#> # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1020-azure:R 4.6.2/:memory:]
+#> # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1018-aws:R 4.6.2/:memory:]
 #>       id geometry OGC_FID CNTR_ID NAME_ENGL ISO3_CODE CNTR_NAME FID   date      
 #>    <int> <wk_wkb>   <dbl> <chr>   <chr>     <chr>     <chr>     <chr> <date>    
 #>  1   708 <POINT …       0 AR      Argentina ARG       Argentina AR    2021-01-01
@@ -89,7 +89,7 @@ points_countries |>
   count(NAME_ENGL, sort = TRUE) |>
   head()
 #> # A query:    ?? x 2
-#> # Database:   DuckDB 2.0.1 [unknown@Linux 7.0.0-1020-azure:R 4.6.2/:memory:]
+#> # Database:   DuckDB 2.0.1 [unknown@Linux 7.0.0-1018-aws:R 4.6.2/:memory:]
 #> # Ordered by: desc(n)
 #>   NAME_ENGL              n
 #>   <chr>              <dbl>
@@ -171,7 +171,7 @@ ddbs_join(
 #> # Use ddbs_collect() or st_as_sf() to materialize to sf
 #> #
 #> # A query:  ?? x 3
-#> # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1020-azure:R 4.6.2/:memory:]
+#> # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1018-aws:R 4.6.2/:memory:]
 #>       id geometry                       id_1
 #>    <int> <wk_wkb>                      <int>
 #>  1   662 <POINT (144.3866 -87.65362)>     21
@@ -221,7 +221,7 @@ points_sa
 #> # Use ddbs_collect() or st_as_sf() to materialize to sf
 #> #
 #> # A query:  ?? x 2
-#> # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1020-azure:R 4.6.2/:memory:]
+#> # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1018-aws:R 4.6.2/:memory:]
 #>       id geometry                     
 #>    <int> <wk_wkb>                     
 #>  1    78 <POINT (-44.82361 -3.00756)> 
@@ -256,7 +256,7 @@ ddbs_predicate(
   predicate = "within"
 )
 #> # A query:  ?? x 2
-#> # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1020-azure:R 4.6.2/:memory:]
+#> # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1018-aws:R 4.6.2/:memory:]
 #>     id_x  id_y
 #>    <dbl> <dbl>
 #>  1   708     1
@@ -339,7 +339,7 @@ ddbs_join(
 #> # Use ddbs_collect() or st_as_sf() to materialize to sf
 #> #
 #> # A query:  ?? x 9
-#> # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1020-azure:R 4.6.2/:memory:]
+#> # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1018-aws:R 4.6.2/:memory:]
 #>       id geometry OGC_FID CNTR_ID NAME_ENGL ISO3_CODE CNTR_NAME FID   date      
 #>    <int> <wk_wkb>   <dbl> <chr>   <chr>     <chr>     <chr>     <chr> <date>    
 #>  1     3 <POINT …      54 CA      Canada    CAN       Canada-C… CA    2021-01-01
@@ -373,7 +373,7 @@ ddbs_list_tables(conn)
 #> 1         main                                       countries      BASE TABLE
 #> 2         main                                          points      BASE TABLE
 #> 3         main                             points_in_countries      BASE TABLE
-#> 4         main temp_table_8c29d043_3daa_4751_9aee_3374e162ca2a LOCAL TEMPORARY
+#> 4         main temp_table_2949ec93_1de0_4ed3_a259_df224263491a LOCAL TEMPORARY
 #>   is_spatial geometry_column       crs geometry_type
 #> 1       TRUE            geom EPSG:4326          <NA>
 #> 2       TRUE        geometry EPSG:4326          <NA>

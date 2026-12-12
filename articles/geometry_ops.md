@@ -77,7 +77,7 @@ countries_ddbs |>
 #> # Use ddbs_collect() or st_as_sf() to materialize to sf
 #> #
 #> # A query:  ?? x 3
-#> # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1020-azure:R 4.6.2/:memory:]
+#> # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1018-aws:R 4.6.2/:memory:]
 #>   NAME_ENGL  is_valid geom                                                      
 #>   <chr>      <lgl>    <wk_wkb>                                                  
 #> 1 Antarctica FALSE    <POLYGON ((-57.17601 -63.28141, -56.88297 -63.52578, -56.…
@@ -119,7 +119,7 @@ argentina_proj |>
 #> # Use ddbs_collect() or st_as_sf() to materialize to sf
 #> #
 #> # A query:  ?? x 3
-#> # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1020-azure:R 4.6.2/:memory:]
+#> # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1018-aws:R 4.6.2/:memory:]
 #>   NAME_ENGL    area geom                                                        
 #>   <chr>       <dbl> <wk_wkb>                                                    
 #> 1 Argentina 2.77e12 <POLYGON ((4536573 7540388, 4576354 7508904, 4603704 745632…
@@ -137,7 +137,7 @@ argentina_ddbs |>
 #> # Use ddbs_collect() or st_as_sf() to materialize to sf
 #> #
 #> # A query:  ?? x 3
-#> # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1020-azure:R 4.6.2/:memory:]
+#> # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1018-aws:R 4.6.2/:memory:]
 #>   NAME_ENGL    area geom                                                        
 #>   <chr>       <dbl> <wk_wkb>                                                    
 #> 1 Argentina 2.76e12 <POLYGON ((-62.6452 -22.25047, -62.25779 -22.53346, -61.988…
@@ -159,7 +159,7 @@ rivers_ddbs |>
 #> # Use ddbs_collect() or st_as_sf() to materialize to sf
 #> #
 #> # A query:  ?? x 3
-#> # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1020-azure:R 4.6.2/:memory:]
+#> # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1018-aws:R 4.6.2/:memory:]
 #>   RIVER_NAME  length geom                                                       
 #>   <chr>        <dbl> <wk_wkb>                                                   
 #> 1 Rio Sil    120300. <LINESTRING (2969767 2313167, 2967741 2311993, 2967099 231…
@@ -357,7 +357,7 @@ world
 #> # Use ddbs_collect() or st_as_sf() to materialize to sf
 #> #
 #> # A query:  ?? x 1
-#> # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1020-azure:R 4.6.2/:memory:]
+#> # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1018-aws:R 4.6.2/:memory:]
 #>   geom                                                                          
 #>   <wk_wkb>                                                                      
 #> 1 <MULTIPOLYGON (((-148.8727 -85.21352, -150.1968 -85.49222, -151.2143 -85.4843…

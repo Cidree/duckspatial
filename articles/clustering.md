@@ -78,7 +78,7 @@ points_dbscan <- ddbs_cluster_dbscan(
   min_points = 5
 )
 #> duckdb keeps downloaded extensions and secrets in a temporary directory:
-#> ℹ /tmp/RtmpB4H0WM/duckdb
+#> ℹ /tmp/RtmpI6PKiI/duckdb
 #> This is removed when the R session ends.
 #> • Extensions are re-downloaded each session.
 #> • Secrets are lost.
@@ -96,7 +96,7 @@ points_dbscan
 #> # Use ddbs_collect() or st_as_sf() to materialize to sf
 #> #
 #> # A query:  ?? x 3
-#> # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1020-azure:R 4.6.2/:memory:]
+#> # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1018-aws:R 4.6.2/:memory:]
 #>    region cluster_id geometry                     
 #>    <chr>       <int> <wk_wkb>                     
 #>  1 west            0 <POINT (-2505.815 -2481.467)>
@@ -120,7 +120,7 @@ cluster (noise) get `NA`:
 points_dbscan |>
   count(cluster_id)
 #> # A query:  ?? x 2
-#> # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1020-azure:R 4.6.2/:memory:]
+#> # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1018-aws:R 4.6.2/:memory:]
 #>   cluster_id     n
 #>        <int> <dbl>
 #> 1         NA    46
@@ -155,7 +155,7 @@ points_kmeans <- ddbs_cluster_kmeans(points_sf, k = 3)
 points_kmeans |>
   count(cluster_id)
 #> # A query:  ?? x 2
-#> # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1020-azure:R 4.6.2/:memory:]
+#> # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1018-aws:R 4.6.2/:memory:]
 #>   cluster_id     n
 #>        <int> <dbl>
 #> 1          0    71
@@ -196,7 +196,7 @@ ddbs_cluster_kmeans(points_sf, k = 2, by = "region") |>
   count(region, cluster_id) |>
   arrange(region, cluster_id)
 #> # A query:    ?? x 3
-#> # Database:   DuckDB 2.0.1 [unknown@Linux 7.0.0-1020-azure:R 4.6.2/:memory:]
+#> # Database:   DuckDB 2.0.1 [unknown@Linux 7.0.0-1018-aws:R 4.6.2/:memory:]
 #> # Ordered by: region, cluster_id
 #>   region cluster_id     n
 #>   <chr>       <int> <dbl>
@@ -230,7 +230,7 @@ cluster_hulls
 #> # Use ddbs_collect() or st_as_sf() to materialize to sf
 #> #
 #> # A query:  ?? x 3
-#> # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1020-azure:R 4.6.2/:memory:]
+#> # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1018-aws:R 4.6.2/:memory:]
 #>   cluster_id       area geometry                                                
 #>        <int>      <dbl> <wk_wkb>                                                
 #> 1          0 198982791. <POLYGON ((-658.0944 -7657.438, -6094.267 -5869, -6601.…

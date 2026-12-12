@@ -40,7 +40,7 @@ countries_ddbs |>
 #> # Use ddbs_collect() or st_as_sf() to materialize to sf
 #> #
 #> # A query:  ?? x 3
-#> # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1020-azure:R 4.6.2/:memory:]
+#> # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1018-aws:R 4.6.2/:memory:]
 #>    ISO3_CODE name                                         geom                  
 #>    <chr>     <chr>                                        <wk_wkb>              
 #>  1 BLM       Saint Barthélemy                             <POLYGON ((-62.8908 1…
@@ -70,7 +70,7 @@ countries_ddbs |>
   ddbs_drop_geometry() |>
   select(ISO3_CODE, NAME_ENGL)
 #> # A query:  ?? x 2
-#> # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1020-azure:R 4.6.2/:memory:]
+#> # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1018-aws:R 4.6.2/:memory:]
 #>    ISO3_CODE NAME_ENGL           
 #>    <chr>     <chr>               
 #>  1 ARG       Argentina           
@@ -139,7 +139,7 @@ countries_ddbs |>
 #> # Use ddbs_collect() or st_as_sf() to materialize to sf
 #> #
 #> # A query:  ?? x 3
-#> # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1020-azure:R 4.6.2/:memory:]
+#> # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1018-aws:R 4.6.2/:memory:]
 #>   NAME_ENGL area_km2 geom                                                       
 #>   <chr>        <dbl> <wk_wkb>                                                   
 #> 1 Spain      531609. <POLYGON ((2767669 2376675, 2763740 2379144, 2762218 23803…
@@ -177,7 +177,7 @@ countries_ddbs |>
 #> # Use ddbs_collect() or st_as_sf() to materialize to sf
 #> #
 #> # A query:  ?? x 4
-#> # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1020-azure:R 4.6.2/:memory:]
+#> # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1018-aws:R 4.6.2/:memory:]
 #>   NAME_ENGL           area_km2 centroid                      geom               
 #>   <chr>                  <dbl> <wk_wkb>                      <wk_wkb>           
 #> 1 Antarctica         12383030. <POINT (32.17089 -77.08226)>  <POLYGON ((-57.176…
@@ -246,7 +246,7 @@ points_ddbs |>
 #> # Use ddbs_collect() or st_as_sf() to materialize to sf
 #> #
 #> # A query:  ?? x 3
-#> # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1020-azure:R 4.6.2/:memory:]
+#> # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1018-aws:R 4.6.2/:memory:]
 #>   class     n geom                                                              
 #>   <chr> <dbl> <wk_wkb>                                                          
 #> 1 C       316 <POLYGON ((55.46446 -89.93277, -81.31697 -89.34431, -129.4275 -82…
@@ -284,7 +284,7 @@ countries_ddbs |>
 #> # Use ddbs_collect() or st_as_sf() to materialize to sf
 #> #
 #> # A query:  ?? x 3
-#> # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1020-azure:R 4.6.2/:memory:]
+#> # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1018-aws:R 4.6.2/:memory:]
 #>    NAME_ENGL               area geom                                            
 #>    <chr>                  <dbl> <wk_wkb>                                        
 #>  1 Argentina            2.76e12 <POLYGON ((-62.6452 -22.25047, -62.25779 -22.53…
