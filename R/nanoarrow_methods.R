@@ -26,11 +26,21 @@ as_nanoarrow_array_stream.duckspatial_df <- function(x, ...,
   x_lazy <- x
   class(x_lazy) <- setdiff(class(x_lazy), "duckspatial_df")
 
-  # 1. Force DuckDB to output standard WKB binary
-  x_wkb <- dplyr::mutate(
-    x_lazy,
-    !!rlang::sym(geom_col) := dbplyr::sql(glue::glue("ST_AsWKB({DBI::dbQuoteIdentifier(conn, geom_col)})"))
-  )
+  # 1. Force DuckDB to output standard WKB binary. BLOB/WKB_BLOB columns
+  # (e.g. ST_Read(keep_wkb := true)) already hold WKB, and DuckDB >= 2.0 has
+  # no ST_AsWKB(BLOB), so only native GEOMETRY is converted
+  geom_type <- tryCatch({
+    desc <- DBI::dbGetQuery(conn, glue::glue("DESCRIBE {dbplyr::sql_render(x_lazy)}"))
+    desc$column_type[desc$column_name == geom_col][1]
+  }, error = function(e) NA_character_)
+  x_wkb <- if (!is.na(geom_type) && !grepl("^GEOMETRY(\\(|$)", geom_type, ignore.case = TRUE)) {
+    x_lazy
+  } else {
+    dplyr::mutate(
+      x_lazy,
+      !!rlang::sym(geom_col) := dbplyr::sql(glue::glue("ST_AsWKB({DBI::dbQuoteIdentifier(conn, geom_col)})"))
+    )
+  }
   query_sql <- dbplyr::sql_render(x_wkb)
 
   # 2. Execute and get Arrow data

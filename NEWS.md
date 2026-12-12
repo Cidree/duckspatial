@@ -7,11 +7,17 @@
 
 * Confirmations of successful operations (`"Query successful"`, `"Table … successfully imported"`, `"spatial extension loaded"`, `"Written to …"`, etc.) are no longer shown by default; set `ddbs_options(verbosity = "debug")` to see them. The undocumented `duckspatial.debug` option is superseded by `verbosity = "debug"` (#81).
 
+* `ddbs_open_dataset()`: removed `gdal_sequential_layer_scan`, which DuckDB's `ST_Read()` no longer supports (#221).
+
 ## NEW FEATURES
 
 * duckspatial now exports a documented developer API so other packages can build on it without `:::`: input helpers (`.ddbs_normalize_input()`, `.ddbs_resolve_conn()`, `.ddbs_get_query_list()`, …), SQL and output helpers (`.ddbs_sql_ident()`, `.ddbs_sql_geom()`, `.ddbs_handle_query()`, `.ddbs_create_table()`, …), assertions (`.ddbs_assert_*()`) and the `new_duckspatial_df()` constructor. See `vignette("extending-duckspatial")` (#214).
 
 ## BUG FIXES
+
+* `ddbs_open_dataset()`: `gdal_spatial_filter` and `gdal_spatial_filter_box` work again with DuckDB >= 2.0, where they failed with "Invalid named parameter". They are now applied as a `WHERE` clause that DuckDB pushes down to GDAL, instead of as `ST_Read()` parameters, which DuckDB removed. Invalid values now raise an error instead of being silently ignored, and the filters warn when ignored with `read_shp_mode = "ST_ReadSHP"` (#221).
+
+* `ddbs_open_dataset()`: data opened with `gdal_keep_wkb = TRUE` can now be collected and streamed with `nanoarrow`; `ddbs_collect()` and `as_nanoarrow_array_stream()` no longer wrap WKB `BLOB` geometry columns in `ST_AsWKB()`, which failed with DuckDB >= 2.0.
 
 * `ddbs_crs()` and `ddbs_open_dataset()` now read the CRS from the declared `GEOMETRY('<crs>')` column type, so tables, views and files with no rows or only `NULL` geometries keep their CRS; previously it was read from the first non-`NULL` geometry and was lost.
 
