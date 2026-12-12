@@ -53,6 +53,15 @@ ddbs_generate_points <- function(
   # 0. Validate inputs
   .ddbs_assert_xy(x, "x")
   .ddbs_assert_numeric(n, "n")
+  if (is.na(n) || n < 0 || n != round(n)) {
+    cli::cli_abort("{.arg n} must be a non-negative whole number.")
+  }
+  if (!is.null(seed)) {
+    .ddbs_assert_numeric(seed, "seed")
+    if (is.na(seed) || seed != round(seed)) {
+      cli::cli_abort("{.arg seed} must be a whole number.")
+    }
+  }
   .ddbs_assert_conn_x_name(conn, x, name)
   .ddbs_assert_conn_character(conn, x)
   .ddbs_assert_name(name)
@@ -90,10 +99,12 @@ ddbs_generate_points <- function(
 
   ## 2.2. Create the table and store it as a view
   view_name_tbl <- .ddbs_temp_view_name()
+  ## write integers in full (1e6 is "1e+06" otherwise, a DOUBLE for DuckDB)
+  n_sql <- sprintf("%.0f", n)
   generate_points_query <- if (is.null(seed)) {
-    glue::glue("ST_GeneratePoints({{min_x: {bbox$xmin}, min_y: {bbox$ymin}, max_x: {bbox$xmax}, max_y: {bbox$ymax}}}::BOX_2D, {n}) as geometry")
+    glue::glue("ST_GeneratePoints({{min_x: {bbox$xmin}, min_y: {bbox$ymin}, max_x: {bbox$xmax}, max_y: {bbox$ymax}}}::BOX_2D, {n_sql}) as geometry")
   } else {
-    glue::glue("ST_GeneratePoints({{min_x: {bbox$xmin}, min_y: {bbox$ymin}, max_x: {bbox$xmax}, max_y: {bbox$ymax}}}::BOX_2D, {n}, {seed}) as geometry")
+    glue::glue("ST_GeneratePoints({{min_x: {bbox$xmin}, min_y: {bbox$ymin}, max_x: {bbox$xmax}, max_y: {bbox$ymax}}}::BOX_2D, {n_sql}, {sprintf('%.0f', seed)}) as geometry")
   }
   tmp.query   <- glue::glue("
     CREATE TEMP VIEW '{view_name_tbl}' AS 
