@@ -373,7 +373,7 @@ ddbs_list_tables(conn)
 #> 1         main                                       countries      BASE TABLE
 #> 2         main                                          points      BASE TABLE
 #> 3         main                             points_in_countries      BASE TABLE
-#> 4         main temp_table_2949ec93_1de0_4ed3_a259_df224263491a LOCAL TEMPORARY
+#> 4         main temp_table_70740999_f266_41f3_a746_2d46e29b48a8 LOCAL TEMPORARY
 #>   is_spatial geometry_column       crs geometry_type
 #> 1       TRUE            geom EPSG:4326          <NA>
 #> 2       TRUE        geometry EPSG:4326          <NA>

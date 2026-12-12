@@ -142,7 +142,7 @@ The function now works with every input and output type:
 ``` r
 
 library(duckspatial)
-#> duckspatial 1.4.0.9003 attached
+#> duckspatial 1.4.0.9004 attached
 #>  Compatible with DuckDB >= v2.0.0
 #> 
 #> Default duckdb_storage_version has changed in duckspatial v1.4.0:
@@ -152,7 +152,7 @@ argentina <- ddbs_open_dataset(
   system.file("spatial/argentina.geojson", package = "duckspatial")
 )
 #> duckdb keeps downloaded extensions and secrets in a temporary directory:
-#> ℹ /tmp/RtmpH9WHdD/duckdb
+#> ℹ /tmp/Rtmppe0GFd/duckdb
 #> This is removed when the R session ends.
 #> • Extensions are re-downloaded each session.
 #> • Secrets are lost.
@@ -191,7 +191,7 @@ my_centroid(argentina, mode = "sf")
 ## table name in, new table out
 conn <- ddbs_create_conn()
 #> duckdb keeps downloaded extensions and secrets in a temporary directory:
-#> ℹ /tmp/RtmpH9WHdD/duckdb
+#> ℹ /tmp/Rtmppe0GFd/duckdb
 #> This is removed when the R session ends.
 #> • Extensions are re-downloaded each session.
 #> • Secrets are lost.

@@ -14,6 +14,7 @@ ddbs_write_vector(
   name,
   overwrite = FALSE,
   temp_view = FALSE,
+  sort = NULL,
   quiet = FALSE
 )
 ```
@@ -49,6 +50,16 @@ ddbs_write_vector(
   [ddbs_register_table](https://cidree.github.io/duckspatial/reference/ddbs_register_table.md)
   instead of creating a persistent table. This is much faster but the
   view will not persist. Defaults to `FALSE`.
+
+- sort:
+
+  Spatial row order. `NULL` (default) keeps the current order;
+  `"hilbert"` orders rows along a Hilbert curve over the extent of
+  `data` (`ST_Hilbert()`), so nearby features are stored together.
+  DuckDB keeps a bounding box per row group, so spatial filters on the
+  table (e.g. `ST_Intersects()` with a small area) can skip row groups
+  and run much faster. Writing is slower because the data is fully
+  sorted. Ignored (with a warning) when `temp_view = TRUE`.
 
 - quiet:
 

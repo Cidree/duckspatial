@@ -18,12 +18,12 @@ Source:
 
 Cidre González A, Kotov E, Pereira R (2026). *duckspatial: R Interface
 to 'DuckDB' Database with Spatial Extension*. R package version
-1.4.0.9003, <https://cidree.github.io/duckspatial/>.
+1.4.0.9004, <https://cidree.github.io/duckspatial/>.
 
     @Manual{,
       title = {duckspatial: R Interface to 'DuckDB' Database with Spatial Extension},
       author = {Adrián {Cidre González} and Egor Kotov and Rafael H. M. Pereira},
       year = {2026},
-      note = {R package version 1.4.0.9003},
+      note = {R package version 1.4.0.9004},
       url = {https://cidree.github.io/duckspatial/},
     }

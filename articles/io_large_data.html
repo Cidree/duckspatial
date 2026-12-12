@@ -137,7 +137,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">duckspatial</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.0.9003</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.0.9004</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -232,7 +232,7 @@
 <span>  <span class="fu"><a href="https://rdrr.io/r/base/system.file.html" class="external-link">system.file</a></span><span class="op">(</span><span class="st">"spatial/countries.geojson"</span>, package <span class="op">=</span> <span class="st">"duckspatial"</span><span class="op">)</span></span>
 <span><span class="op">)</span></span>
 <span><span class="co">#&gt; duckdb keeps downloaded extensions and secrets in a temporary directory:</span></span>
-<span><span class="co">#&gt; ℹ /tmp/RtmpwITOQl/duckdb</span></span>
+<span><span class="co">#&gt; ℹ /tmp/RtmpckFk9p/duckdb</span></span>
 <span><span class="co">#&gt; This is removed when the R session ends.</span></span>
 <span><span class="co">#&gt; • Extensions are re-downloaded each session.</span></span>
 <span><span class="co">#&gt; • Secrets are lost.</span></span>
@@ -469,7 +469,7 @@
 <span></span>
 <span><span class="va">conn</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ddbs_create_conn.html">ddbs_create_conn</a></span><span class="op">(</span><span class="va">db_path</span><span class="op">)</span></span>
 <span><span class="co">#&gt; duckdb keeps downloaded extensions and secrets in a temporary directory:</span></span>
-<span><span class="co">#&gt; ℹ /tmp/RtmpwITOQl/duckdb</span></span>
+<span><span class="co">#&gt; ℹ /tmp/RtmpckFk9p/duckdb</span></span>
 <span><span class="co">#&gt; This is removed when the R session ends.</span></span>
 <span><span class="co">#&gt; • Extensions are re-downloaded each session.</span></span>
 <span><span class="co">#&gt; • Secrets are lost.</span></span>
@@ -497,7 +497,7 @@
 <div class="sourceCode cell-code" id="cb18"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/ddbs_open_dataset.html">ddbs_open_dataset</a></span><span class="op">(</span><span class="va">db_path</span>, layer <span class="op">=</span> <span class="st">"europe"</span><span class="op">)</span></span>
 <span><span class="co">#&gt; duckdb keeps downloaded extensions and secrets in a temporary directory:</span></span>
-<span><span class="co">#&gt; ℹ /tmp/RtmpwITOQl/duckdb</span></span>
+<span><span class="co">#&gt; ℹ /tmp/RtmpckFk9p/duckdb</span></span>
 <span><span class="co">#&gt; This is removed when the R session ends.</span></span>
 <span><span class="co">#&gt; • Extensions are re-downloaded each session.</span></span>
 <span><span class="co">#&gt; • Secrets are lost.</span></span>
@@ -513,7 +513,7 @@
 <span><span class="co">#&gt; # Use ddbs_collect() or st_as_sf() to materialize to sf</span></span>
 <span><span class="co">#&gt; #</span></span>
 <span><span class="co">#&gt; # A query:  ?? x 4</span></span>
-<span><span class="co">#&gt; # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1018-aws:R 4.6.2//tmp/RtmpwITOQl/duckspatial-io/europe.duckdb]</span></span>
+<span><span class="co">#&gt; # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1018-aws:R 4.6.2//tmp/RtmpckFk9p/duckspatial-io/europe.duckdb]</span></span>
 <span><span class="co">#&gt;    NAME_ENGL      ISO3_CODE area_km2 geom                                       </span></span>
 <span><span class="co">#&gt;    &lt;chr&gt;          &lt;chr&gt;        &lt;dbl&gt; &lt;wk_wkb&gt;                                   </span></span>
 <span><span class="co">#&gt;  1 Spain          ESP        493511. &lt;POLYGON ((3367336 2324216, 3371029 231752…</span></span>
@@ -537,6 +537,109 @@
 <strong>Older versions</strong>: DuckDB cannot store the CRS, so {duckspatial} stores it as a comment on the geometry column. Only {duckspatial} reads this comment.</li>
 </ul>
 <p>Use an older storage version only if the file must be read by an older version of DuckDB. See the <a href="https://duckdb.org/docs/internals/storage" class="external-link">DuckDB storage documentation</a> for the compatibility of each version.</p>
+</section></section><section class="section level2"><h2 id="spatial-sorting">Spatial sorting<a class="anchor" aria-label="anchor" href="#spatial-sorting"></a>
+</h2>
+<p>Both Parquet files and DuckDB tables store rows in blocks called <em>row groups</em>, and keep a summary of each one: the minimum and maximum of every column, which for a geometry column is a bounding box. When a query filters by location (e.g. “the points inside this area”), any row group whose bounding box does not touch the area is skipped without being read.</p>
+<p>This only helps if nearby features are stored together. If rows are in random order, every row group contains features from all over the map, so every bounding box covers almost the whole extent and nothing can be skipped. Sorting the rows spatially fixes this. A <a href="https://en.wikipedia.org/wiki/Hilbert_curve" class="external-link">Hilbert curve</a> is a line that passes through every part of the space, so that features close along the curve are also close on the map. <code>sort = "hilbert"</code> orders rows by their position along this curve (DuckDB’s <code>ST_Hilbert()</code>), so each row group covers a small, compact area.</p>
+<p>The plot shows 1,000 random points joined by a line in the order they are stored: first as they were created, then after sorting with <code>ddbs_write_table(..., sort = "hilbert")</code>. Each colour is a block of 100 consecutive rows, like a small row group:</p>
+<div class="cell">
+<div class="sourceCode cell-code" id="cb19"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">42</span><span class="op">)</span></span>
+<span><span class="va">pts_sf</span> <span class="op">&lt;-</span> <span class="fu">sf</span><span class="fu">::</span><span class="fu"><a href="https://r-spatial.github.io/sf/reference/st_as_sf.html" class="external-link">st_as_sf</a></span><span class="op">(</span></span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>id <span class="op">=</span> <span class="fl">1</span><span class="op">:</span><span class="fl">1000</span>, x <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/stats/Uniform.html" class="external-link">runif</a></span><span class="op">(</span><span class="fl">1000</span><span class="op">)</span>, y <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/stats/Uniform.html" class="external-link">runif</a></span><span class="op">(</span><span class="fl">1000</span><span class="op">)</span><span class="op">)</span>,</span>
+<span>  coords <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"x"</span>, <span class="st">"y"</span><span class="op">)</span>, crs <span class="op">=</span> <span class="fl">3857</span></span>
+<span><span class="op">)</span></span>
+<span></span>
+<span><span class="va">conn</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ddbs_create_conn.html">ddbs_create_conn</a></span><span class="op">(</span><span class="st">"memory"</span><span class="op">)</span></span>
+<span><span class="fu"><a href="../reference/ddbs_write_table.html">ddbs_write_table</a></span><span class="op">(</span><span class="va">conn</span>, <span class="va">pts_sf</span>, <span class="st">"pts_sorted"</span>, sort <span class="op">=</span> <span class="st">"hilbert"</span><span class="op">)</span></span>
+<span><span class="va">pts_sorted</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ddbs_read_table.html">ddbs_read_table</a></span><span class="op">(</span><span class="va">conn</span>, <span class="st">"pts_sorted"</span><span class="op">)</span></span>
+<span><span class="fu"><a href="../reference/ddbs_stop_conn.html">ddbs_stop_conn</a></span><span class="op">(</span><span class="va">conn</span><span class="op">)</span></span>
+<span></span>
+<span><span class="va">plot_order</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">x</span>, <span class="va">main</span><span class="op">)</span> <span class="op">{</span></span>
+<span>  <span class="va">xy</span> <span class="op">&lt;-</span> <span class="fu">sf</span><span class="fu">::</span><span class="fu"><a href="https://r-spatial.github.io/sf/reference/st_coordinates.html" class="external-link">st_coordinates</a></span><span class="op">(</span><span class="va">x</span><span class="op">)</span></span>
+<span>  <span class="va">block</span> <span class="op">&lt;-</span> <span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq_len</a></span><span class="op">(</span><span class="fu"><a href="https://rspatial.github.io/terra/reference/dimensions.html" class="external-link">nrow</a></span><span class="op">(</span><span class="va">xy</span><span class="op">)</span><span class="op">)</span> <span class="op">-</span> <span class="fl">1</span><span class="op">)</span> <span class="op"><a href="https://rdrr.io/r/base/Arithmetic.html" class="external-link">%/%</a></span> <span class="fl">100</span> <span class="op">+</span> <span class="fl">1</span></span>
+<span>  <span class="fu"><a href="https://rspatial.github.io/terra/reference/plot.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">xy</span>, type <span class="op">=</span> <span class="st">"l"</span>, col <span class="op">=</span> <span class="st">"grey85"</span>, axes <span class="op">=</span> <span class="cn">FALSE</span>,</span>
+<span>       xlab <span class="op">=</span> <span class="st">""</span>, ylab <span class="op">=</span> <span class="st">""</span>, main <span class="op">=</span> <span class="va">main</span>, asp <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span>
+<span>  <span class="fu"><a href="https://rspatial.github.io/terra/reference/lines.html" class="external-link">points</a></span><span class="op">(</span><span class="va">xy</span>, pch <span class="op">=</span> <span class="fl">20</span>, col <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/grDevices/palettes.html" class="external-link">hcl.colors</a></span><span class="op">(</span><span class="fl">10</span>, <span class="st">"Dark 3"</span><span class="op">)</span><span class="op">[</span><span class="va">block</span><span class="op">]</span><span class="op">)</span></span>
+<span><span class="op">}</span></span>
+<span></span>
+<span><span class="va">op</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/graphics/par.html" class="external-link">par</a></span><span class="op">(</span>mfrow <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fl">2</span><span class="op">)</span>, mar <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fl">1</span>, <span class="fl">2</span>, <span class="fl">1</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="fu">plot_order</span><span class="op">(</span><span class="va">pts_sf</span>, <span class="st">"Original order"</span><span class="op">)</span></span>
+<span><span class="fu">plot_order</span><span class="op">(</span><span class="va">pts_sorted</span>, <span class="st">"Hilbert order"</span><span class="op">)</span></span></code></pre></div>
+<div class="cell-output-display">
+<div>
+<figure><p><img src="io_large_data_files/figure-html/hilbert-plot-1.png" style="width:100.0%"></p>
+</figure>
+</div>
+</div>
+<div class="sourceCode cell-code" id="cb20"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/graphics/par.html" class="external-link">par</a></span><span class="op">(</span><span class="va">op</span><span class="op">)</span></span></code></pre></div>
+</div>
+<p>With the original order, every block is spread over the whole square, so its bounding box is the whole square. With the Hilbert order, each block covers only one small part of it.</p>
+<section class="level2"><h3 id="geoparquet-1">GeoParquet<a class="anchor" aria-label="anchor" href="#geoparquet-1"></a>
+</h3>
+<p><code><a href="../reference/ddbs_write_dataset.html">ddbs_write_dataset()</a></code> accepts <code>sort = "hilbert"</code> when writing a single Parquet file:</p>
+<div class="sourceCode" id="cb21"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/ddbs_write_dataset.html">ddbs_write_dataset</a></span><span class="op">(</span></span>
+<span>  <span class="va">buildings_ddbs</span>,</span>
+<span>  <span class="st">"buildings.parquet"</span>,</span>
+<span>  sort <span class="op">=</span> <span class="st">"hilbert"</span>,</span>
+<span>  geoparquet_version <span class="op">=</span> <span class="st">"v2"</span>,</span>
+<span>  parquet_row_group_size <span class="op">=</span> <span class="fl">10000</span></span>
+<span><span class="op">)</span></span></code></pre></div>
+<p>Two other arguments matter here:</p>
+<ul>
+<li>
+<code>geoparquet_version = "v2"</code> stores geometries with the native Parquet <code>GEOMETRY</code> type, which keeps a bounding box for each row group. Readers such as DuckDB use it to skip row groups. Some older readers cannot read this type yet.</li>
+<li>
+<code>parquet_row_group_size</code> sets the number of rows per row group. Smaller row groups cover smaller areas, so a filter can skip more of the file, but they make the file slightly larger.</li>
+</ul>
+<p>The order is lost when the output is split into several files, so <code>sort</code> is ignored (with a warning) with <code>partitioning</code> or the options that split the output.</p>
+</section><section class="level2"><h3 id="duckdb-tables">DuckDB tables<a class="anchor" aria-label="anchor" href="#duckdb-tables"></a>
+</h3>
+<p>DuckDB keeps the same bounding boxes for the row groups of its own tables, so <code><a href="../reference/ddbs_write_table.html">ddbs_write_table()</a></code> also accepts <code>sort = "hilbert"</code>. To see the effect, we create one million random points in a DuckDB connection and store them twice, unsorted and sorted:</p>
+<div class="cell">
+<div class="sourceCode cell-code" id="cb22"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">conn</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ddbs_create_conn.html">ddbs_create_conn</a></span><span class="op">(</span><span class="st">"memory"</span><span class="op">)</span></span>
+<span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/invisible.html" class="external-link">invisible</a></span><span class="op">(</span><span class="fu">DBI</span><span class="fu">::</span><span class="fu"><a href="https://dbi.r-dbi.org/reference/dbExecute.html" class="external-link">dbExecute</a></span><span class="op">(</span><span class="va">conn</span>, <span class="st">"</span></span>
+<span><span class="st">  CREATE TABLE pts AS</span></span>
+<span><span class="st">  SELECT range AS id,</span></span>
+<span><span class="st">         ST_Point(random() * 360 - 180, random() * 180 - 90)::GEOMETRY('EPSG:4326') AS geom</span></span>
+<span><span class="st">  FROM range(1000000)</span></span>
+<span><span class="st">"</span><span class="op">)</span><span class="op">)</span></span>
+<span></span>
+<span><span class="va">pts</span> <span class="op">&lt;-</span> <span class="fu">dplyr</span><span class="fu">::</span><span class="fu"><a href="https://dplyr.tidyverse.org/reference/tbl.html" class="external-link">tbl</a></span><span class="op">(</span><span class="va">conn</span>, <span class="st">"pts"</span><span class="op">)</span></span>
+<span><span class="fu"><a href="../reference/ddbs_write_table.html">ddbs_write_table</a></span><span class="op">(</span><span class="va">conn</span>, <span class="va">pts</span>, <span class="st">"pts_unsorted"</span><span class="op">)</span></span>
+<span><span class="fu"><a href="../reference/ddbs_write_table.html">ddbs_write_table</a></span><span class="op">(</span><span class="va">conn</span>, <span class="va">pts</span>, <span class="st">"pts_hilbert"</span>, sort <span class="op">=</span> <span class="st">"hilbert"</span><span class="op">)</span></span></code></pre></div>
+</div>
+<p>Now we count the points inside a small box in each table. <code>EXPLAIN ANALYZE</code> reports how many row groups DuckDB had to read:</p>
+<div class="cell">
+<div class="sourceCode cell-code" id="cb23"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">query</span> <span class="op">&lt;-</span> <span class="st">"</span></span>
+<span><span class="st">  SELECT COUNT(*) AS n FROM {tbl}</span></span>
+<span><span class="st">  WHERE ST_Intersects(geom, ST_MakeEnvelope(-5, 35, 5, 45))</span></span>
+<span><span class="st">"</span></span>
+<span></span>
+<span><span class="va">row_groups_scanned</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">tbl</span><span class="op">)</span> <span class="op">{</span></span>
+<span>  <span class="va">plan</span> <span class="op">&lt;-</span> <span class="fu">DBI</span><span class="fu">::</span><span class="fu"><a href="https://dbi.r-dbi.org/reference/dbGetQuery.html" class="external-link">dbGetQuery</a></span><span class="op">(</span><span class="va">conn</span>, <span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste</a></span><span class="op">(</span><span class="st">"EXPLAIN ANALYZE"</span>, <span class="fu">glue</span><span class="fu">::</span><span class="fu"><a href="https://glue.tidyverse.org/reference/glue.html" class="external-link">glue</a></span><span class="op">(</span><span class="va">query</span><span class="op">)</span><span class="op">)</span><span class="op">)</span><span class="op">[[</span><span class="fl">2</span><span class="op">]</span><span class="op">]</span></span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/base/regmatches.html" class="external-link">regmatches</a></span><span class="op">(</span><span class="va">plan</span>, <span class="fu"><a href="https://rdrr.io/r/base/grep.html" class="external-link">regexpr</a></span><span class="op">(</span><span class="st">"Row Groups Scanned: [0-9]+ / [0-9]+"</span>, <span class="va">plan</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="op">}</span></span>
+<span></span>
+<span><span class="kw">for</span> <span class="op">(</span><span class="va">tbl</span> <span class="kw">in</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"pts_unsorted"</span>, <span class="st">"pts_hilbert"</span><span class="op">)</span><span class="op">)</span> <span class="op">{</span></span>
+<span>  <span class="va">time</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/system.time.html" class="external-link">system.time</a></span><span class="op">(</span><span class="va">n</span> <span class="op">&lt;-</span> <span class="fu">DBI</span><span class="fu">::</span><span class="fu"><a href="https://dbi.r-dbi.org/reference/dbGetQuery.html" class="external-link">dbGetQuery</a></span><span class="op">(</span><span class="va">conn</span>, <span class="fu">glue</span><span class="fu">::</span><span class="fu"><a href="https://glue.tidyverse.org/reference/glue.html" class="external-link">glue</a></span><span class="op">(</span><span class="va">query</span><span class="op">)</span><span class="op">)</span><span class="op">$</span><span class="va">n</span><span class="op">)</span></span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/base/cat.html" class="external-link">cat</a></span><span class="op">(</span><span class="va">tbl</span>, <span class="st">":"</span>, <span class="va">n</span>, <span class="st">"points |"</span>, <span class="fu">row_groups_scanned</span><span class="op">(</span><span class="va">tbl</span><span class="op">)</span>, <span class="st">"|"</span>,</span>
+<span>      <span class="fu"><a href="https://rspatial.github.io/terra/reference/math-generics.html" class="external-link">round</a></span><span class="op">(</span><span class="va">time</span><span class="op">[[</span><span class="st">"elapsed"</span><span class="op">]</span><span class="op">]</span>, <span class="fl">3</span><span class="op">)</span>, <span class="st">"seconds\n"</span><span class="op">)</span></span>
+<span><span class="op">}</span></span>
+<span><span class="co">#&gt; pts_unsorted : 1485 points | Row Groups Scanned: 9 / 9 | 0.066 seconds</span></span>
+<span><span class="co">#&gt; pts_hilbert : 1485 points | Row Groups Scanned: 2 / 9 | 0.008 seconds</span></span>
+<span></span>
+<span><span class="fu"><a href="../reference/ddbs_stop_conn.html">ddbs_stop_conn</a></span><span class="op">(</span><span class="va">conn</span><span class="op">)</span></span></code></pre></div>
+</div>
+<p>Both tables return the same points, but the sorted table only reads the row groups around the box, and the query is much faster. The difference grows with the size of the data.</p>
+</section><section class="level2"><h3 id="when-to-use-it">When to use it<a class="anchor" aria-label="anchor" href="#when-to-use-it"></a>
+</h3>
+<p>Sorting is worth it for large datasets that will be queried by location later, especially when they are written once and read many times. It is not worth it for small datasets, for data that is always read in full, or for a file that is written once and read once: writing is slower, because the whole dataset has to be sorted first. <code>sort</code> is ignored with <code>ddbs_write_table(temp_view = TRUE)</code>, because Arrow views have no row group summaries.</p>
 </section></section><section class="section level2"><h2 id="which-format-should-i-use">Which format should I use?<a class="anchor" aria-label="anchor" href="#which-format-should-i-use"></a>
 </h2>
 <table class="table caption-top">
@@ -566,7 +669,9 @@
 <td>Small datasets, or when the receiving software requires them.</td>
 </tr>
 </tbody>
-</table></section><script id="quarto-html-after-body" type="application/javascript">
+</table>
+<p>For large GeoParquet files and DuckDB tables that are usually queried by location, add <code>sort = "hilbert"</code> (see <a href="#spatial-sorting">Spatial sorting</a>).</p>
+</section><script id="quarto-html-after-body" type="application/javascript">
   window.document.addEventListener("DOMContentLoaded", function (event) {
       var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
       var mailtoRegex = new RegExp(/^mailto:/);

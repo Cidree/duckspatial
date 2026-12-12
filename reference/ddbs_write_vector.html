@@ -116,7 +116,7 @@ ddbs_write_vector() was renamed to ddbs_write_table."><meta property="og:image" 
 
     <a class="navbar-brand me-2" href="../index.html">duckspatial</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.0.9003</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.0.9004</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -180,6 +180,7 @@ ddbs_write_vector() was renamed to ddbs_write_table."><meta property="og:image" 
 <span>  <span class="va">name</span>,</span>
 <span>  overwrite <span class="op">=</span> <span class="cn">FALSE</span>,</span>
 <span>  temp_view <span class="op">=</span> <span class="cn">FALSE</span>,</span>
+<span>  sort <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  quiet <span class="op">=</span> <span class="cn">FALSE</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
@@ -214,6 +215,16 @@ to <code>FALSE</code>. This argument is ignored when <code>name</code> is <code>
 <dd><p>If <code>TRUE</code>, registers the <code>sf</code> object as a temporary Arrow-backed database 'view'
 using <a href="ddbs_register_table.html">ddbs_register_table</a> instead of creating a persistent table. This is much faster but the view
 will not persist. Defaults to <code>FALSE</code>.</p></dd>
+
+
+<dt id="arg-sort">sort<a class="anchor" aria-label="anchor" href="#arg-sort"></a></dt>
+<dd><p>Spatial row order. <code>NULL</code> (default) keeps the current order;
+<code>"hilbert"</code> orders rows along a Hilbert curve over the extent of <code>data</code>
+(<code>ST_Hilbert()</code>), so nearby features are stored together. DuckDB keeps a
+bounding box per row group, so spatial filters on the table (e.g.
+<code>ST_Intersects()</code> with a small area) can skip row groups and run much
+faster. Writing is slower because the data is fully sorted. Ignored (with
+a warning) when <code>temp_view = TRUE</code>.</p></dd>
 
 
 <dt id="arg-quiet">quiet<a class="anchor" aria-label="anchor" href="#arg-quiet"></a></dt>

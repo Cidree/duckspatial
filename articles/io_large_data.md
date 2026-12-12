@@ -43,7 +43,7 @@ countries_ddbs <- ddbs_open_dataset(
   system.file("spatial/countries.geojson", package = "duckspatial")
 )
 #> duckdb keeps downloaded extensions and secrets in a temporary directory:
-#> ℹ /tmp/RtmpwITOQl/duckdb
+#> ℹ /tmp/RtmpckFk9p/duckdb
 #> This is removed when the R session ends.
 #> • Extensions are re-downloaded each session.
 #> • Secrets are lost.
@@ -367,7 +367,7 @@ db_path <- file.path(out_dir, "europe.duckdb")
 
 conn <- ddbs_create_conn(db_path)
 #> duckdb keeps downloaded extensions and secrets in a temporary directory:
-#> ℹ /tmp/RtmpwITOQl/duckdb
+#> ℹ /tmp/RtmpckFk9p/duckdb
 #> This is removed when the R session ends.
 #> • Extensions are re-downloaded each session.
 #> • Secrets are lost.
@@ -408,7 +408,7 @@ choosing the table with `layer`:
 
 ddbs_open_dataset(db_path, layer = "europe")
 #> duckdb keeps downloaded extensions and secrets in a temporary directory:
-#> ℹ /tmp/RtmpwITOQl/duckdb
+#> ℹ /tmp/RtmpckFk9p/duckdb
 #> This is removed when the R session ends.
 #> • Extensions are re-downloaded each session.
 #> • Secrets are lost.
@@ -424,7 +424,7 @@ ddbs_open_dataset(db_path, layer = "europe")
 #> # Use ddbs_collect() or st_as_sf() to materialize to sf
 #> #
 #> # A query:  ?? x 4
-#> # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1018-aws:R 4.6.2//tmp/RtmpwITOQl/duckspatial-io/europe.duckdb]
+#> # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1018-aws:R 4.6.2//tmp/RtmpckFk9p/duckspatial-io/europe.duckdb]
 #>    NAME_ENGL      ISO3_CODE area_km2 geom                                       
 #>    <chr>          <chr>        <dbl> <wk_wkb>                                   
 #>  1 Spain          ESP        493511. <POLYGON ((3367336 2324216, 3371029 231752…
@@ -459,6 +459,162 @@ version of DuckDB. See the [DuckDB storage
 documentation](https://duckdb.org/docs/internals/storage) for the
 compatibility of each version.
 
+## Spatial sorting
+
+Both Parquet files and DuckDB tables store rows in blocks called *row
+groups*, and keep a summary of each one: the minimum and maximum of
+every column, which for a geometry column is a bounding box. When a
+query filters by location (e.g. “the points inside this area”), any row
+group whose bounding box does not touch the area is skipped without
+being read.
+
+This only helps if nearby features are stored together. If rows are in
+random order, every row group contains features from all over the map,
+so every bounding box covers almost the whole extent and nothing can be
+skipped. Sorting the rows spatially fixes this. A [Hilbert
+curve](https://en.wikipedia.org/wiki/Hilbert_curve) is a line that
+passes through every part of the space, so that features close along the
+curve are also close on the map. `sort = "hilbert"` orders rows by their
+position along this curve (DuckDB’s `ST_Hilbert()`), so each row group
+covers a small, compact area.
+
+The plot shows 1,000 random points joined by a line in the order they
+are stored: first as they were created, then after sorting with
+`ddbs_write_table(..., sort = "hilbert")`. Each colour is a block of 100
+consecutive rows, like a small row group:
+
+``` r
+
+set.seed(42)
+pts_sf <- sf::st_as_sf(
+  data.frame(id = 1:1000, x = runif(1000), y = runif(1000)),
+  coords = c("x", "y"), crs = 3857
+)
+
+conn <- ddbs_create_conn("memory")
+ddbs_write_table(conn, pts_sf, "pts_sorted", sort = "hilbert")
+pts_sorted <- ddbs_read_table(conn, "pts_sorted")
+ddbs_stop_conn(conn)
+
+plot_order <- function(x, main) {
+  xy <- sf::st_coordinates(x)
+  block <- (seq_len(nrow(xy)) - 1) %/% 100 + 1
+  plot(xy, type = "l", col = "grey85", axes = FALSE,
+       xlab = "", ylab = "", main = main, asp = 1)
+  points(xy, pch = 20, col = hcl.colors(10, "Dark 3")[block])
+}
+
+op <- par(mfrow = c(1, 2), mar = c(1, 1, 2, 1))
+plot_order(pts_sf, "Original order")
+plot_order(pts_sorted, "Hilbert order")
+```
+
+![](io_large_data_files/figure-html/hilbert-plot-1.png)
+
+``` r
+
+par(op)
+```
+
+With the original order, every block is spread over the whole square, so
+its bounding box is the whole square. With the Hilbert order, each block
+covers only one small part of it.
+
+### GeoParquet
+
+[`ddbs_write_dataset()`](https://cidree.github.io/duckspatial/reference/ddbs_write_dataset.md)
+accepts `sort = "hilbert"` when writing a single Parquet file:
+
+``` r
+
+ddbs_write_dataset(
+  buildings_ddbs,
+  "buildings.parquet",
+  sort = "hilbert",
+  geoparquet_version = "v2",
+  parquet_row_group_size = 10000
+)
+```
+
+Two other arguments matter here:
+
+- `geoparquet_version = "v2"` stores geometries with the native Parquet
+  `GEOMETRY` type, which keeps a bounding box for each row group.
+  Readers such as DuckDB use it to skip row groups. Some older readers
+  cannot read this type yet.
+- `parquet_row_group_size` sets the number of rows per row group.
+  Smaller row groups cover smaller areas, so a filter can skip more of
+  the file, but they make the file slightly larger.
+
+The order is lost when the output is split into several files, so `sort`
+is ignored (with a warning) with `partitioning` or the options that
+split the output.
+
+### DuckDB tables
+
+DuckDB keeps the same bounding boxes for the row groups of its own
+tables, so
+[`ddbs_write_table()`](https://cidree.github.io/duckspatial/reference/ddbs_write_table.md)
+also accepts `sort = "hilbert"`. To see the effect, we create one
+million random points in a DuckDB connection and store them twice,
+unsorted and sorted:
+
+``` r
+
+conn <- ddbs_create_conn("memory")
+
+invisible(DBI::dbExecute(conn, "
+  CREATE TABLE pts AS
+  SELECT range AS id,
+         ST_Point(random() * 360 - 180, random() * 180 - 90)::GEOMETRY('EPSG:4326') AS geom
+  FROM range(1000000)
+"))
+
+pts <- dplyr::tbl(conn, "pts")
+ddbs_write_table(conn, pts, "pts_unsorted")
+ddbs_write_table(conn, pts, "pts_hilbert", sort = "hilbert")
+```
+
+Now we count the points inside a small box in each table.
+`EXPLAIN ANALYZE` reports how many row groups DuckDB had to read:
+
+``` r
+
+query <- "
+  SELECT COUNT(*) AS n FROM {tbl}
+  WHERE ST_Intersects(geom, ST_MakeEnvelope(-5, 35, 5, 45))
+"
+
+row_groups_scanned <- function(tbl) {
+  plan <- DBI::dbGetQuery(conn, paste("EXPLAIN ANALYZE", glue::glue(query)))[[2]]
+  regmatches(plan, regexpr("Row Groups Scanned: [0-9]+ / [0-9]+", plan))
+}
+
+for (tbl in c("pts_unsorted", "pts_hilbert")) {
+  time <- system.time(n <- DBI::dbGetQuery(conn, glue::glue(query))$n)
+  cat(tbl, ":", n, "points |", row_groups_scanned(tbl), "|",
+      round(time[["elapsed"]], 3), "seconds\n")
+}
+#> pts_unsorted : 1485 points | Row Groups Scanned: 9 / 9 | 0.066 seconds
+#> pts_hilbert : 1485 points | Row Groups Scanned: 2 / 9 | 0.008 seconds
+
+ddbs_stop_conn(conn)
+```
+
+Both tables return the same points, but the sorted table only reads the
+row groups around the box, and the query is much faster. The difference
+grows with the size of the data.
+
+### When to use it
+
+Sorting is worth it for large datasets that will be queried by location
+later, especially when they are written once and read many times. It is
+not worth it for small datasets, for data that is always read in full,
+or for a file that is written once and read once: writing is slower,
+because the whole dataset has to be sorted first. `sort` is ignored with
+`ddbs_write_table(temp_view = TRUE)`, because Arrow views have no row
+group summaries.
+
 ## Which format should I use?
 
 | Format | When to use it |
@@ -467,3 +623,7 @@ compatibility of each version.
 | Partitioned GeoParquet | Very large datasets that are usually queried by one column (e.g. region, year). |
 | DuckDB database | Several related tables, intermediate results, SQL workflows. |
 | GeoPackage / Shapefile / GeoJSON | Small datasets, or when the receiving software requires them. |
+
+For large GeoParquet files and DuckDB tables that are usually queried by
+location, add `sort = "hilbert"` (see [Spatial
+sorting](#spatial-sorting)).
