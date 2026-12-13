@@ -460,7 +460,10 @@ testthat::describe("ddbs_load() and the macros", {
       create_duckspatial_macros = function(conn) stop("macros re-created")
     )
     testthat::expect_no_error(ddbs_load(conn, quiet = TRUE))
-    testthat::expect_no_error(ddbs_open_dataset(test_path("../../inst/spatial/argentina.geojson"), conn = conn))
+    testthat::expect_no_error(ddbs_open_dataset(
+      system.file("spatial/argentina.geojson", package = "duckspatial"),
+      conn = conn
+    ))
   })
 
   testthat::it("creates them again when they are missing or out of date", {
