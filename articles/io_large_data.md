@@ -43,7 +43,7 @@ countries_ddbs <- ddbs_open_dataset(
   system.file("spatial/countries.geojson", package = "duckspatial")
 )
 #> duckdb keeps downloaded extensions and secrets in a temporary directory:
-#> ℹ /tmp/RtmpAdFsQs/duckdb
+#> ℹ /tmp/Rtmp45LKTy/duckdb
 #> This is removed when the R session ends.
 #> • Extensions are re-downloaded each session.
 #> • Secrets are lost.
@@ -367,7 +367,7 @@ db_path <- file.path(out_dir, "europe.duckdb")
 
 conn <- ddbs_create_conn(db_path)
 #> duckdb keeps downloaded extensions and secrets in a temporary directory:
-#> ℹ /tmp/RtmpAdFsQs/duckdb
+#> ℹ /tmp/Rtmp45LKTy/duckdb
 #> This is removed when the R session ends.
 #> • Extensions are re-downloaded each session.
 #> • Secrets are lost.
@@ -408,7 +408,7 @@ choosing the table with `layer`:
 
 ddbs_open_dataset(db_path, layer = "europe")
 #> duckdb keeps downloaded extensions and secrets in a temporary directory:
-#> ℹ /tmp/RtmpAdFsQs/duckdb
+#> ℹ /tmp/Rtmp45LKTy/duckdb
 #> This is removed when the R session ends.
 #> • Extensions are re-downloaded each session.
 #> • Secrets are lost.
@@ -424,7 +424,7 @@ ddbs_open_dataset(db_path, layer = "europe")
 #> # Use ddbs_collect() or st_as_sf() to materialize to sf
 #> #
 #> # A query:  ?? x 4
-#> # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1020-azure:R 4.6.2//tmp/RtmpAdFsQs/duckspatial-io/europe.duckdb]
+#> # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1020-azure:R 4.6.2//tmp/Rtmp45LKTy/duckspatial-io/europe.duckdb]
 #>    NAME_ENGL      ISO3_CODE area_km2 geom                                       
 #>    <chr>          <chr>        <dbl> <wk_wkb>                                   
 #>  1 Spain          ESP        493511. <POLYGON ((3367336 2324216, 3371029 231752…
@@ -595,8 +595,8 @@ for (tbl in c("pts_unsorted", "pts_hilbert")) {
   cat(tbl, ":", n, "points |", row_groups_scanned(tbl), "|",
       round(time[["elapsed"]], 3), "seconds\n")
 }
-#> pts_unsorted : 1508 points | Row Groups Scanned: 9 / 9 | 0.036 seconds
-#> pts_hilbert : 1508 points | Row Groups Scanned: 2 / 9 | 0.007 seconds
+#> pts_unsorted : 1505 points | Row Groups Scanned: 9 / 9 | 0.039 seconds
+#> pts_hilbert : 1505 points | Row Groups Scanned: 2 / 9 | 0.009 seconds
 ```
 
 Both tables return the same points, but the sorted table only reads the
@@ -614,23 +614,23 @@ pts_hilbert <- as_duckspatial_df(dplyr::tbl(conn, "pts_hilbert"))
 box <- ddbs_make_envelope(-5, 35, 5, 45, conn = conn)
 
 ddbs_filter(pts_hilbert, box, mode = "sf")
-#> Simple feature collection with 1508 features and 1 field
+#> Simple feature collection with 1505 features and 1 field
 #> Geometry type: POINT
 #> Dimension:     XY
-#> Bounding box:  xmin: -4.998727 ymin: 35.00631 xmax: 4.991358 ymax: 44.99246
+#> Bounding box:  xmin: -4.996329 ymin: 35.0064 xmax: 4.981526 ymax: 44.99929
 #> Geodetic CRS:  WGS 84
 #> First 10 features:
 #>        id                        geom
-#> 1  703180 POINT (-0.1163324 44.97921)
-#> 2  510314 POINT (-0.2210433 44.67085)
-#> 3  761486 POINT (-0.2772886 44.75719)
-#> 4  586679 POINT (-0.3482398 44.81504)
-#> 5  483192 POINT (-0.3850654 44.81417)
-#> 6  639016 POINT (-0.5843167 44.79413)
-#> 7  514534 POINT (-0.4044414 44.85061)
-#> 8   24738 POINT (-0.8572262 44.96833)
-#> 9  347595  POINT (-0.797846 44.83288)
-#> 10 108451  POINT (-1.375167 44.97792)
+#> 1  627000 POINT (-0.2117909 44.86925)
+#> 2  514245 POINT (-0.3620509 44.86056)
+#> 3  627392 POINT (-0.7942226 44.99277)
+#> 4  286754  POINT (-1.073147 44.95886)
+#> 5  382725   POINT (-1.34591 44.84334)
+#> 6  525017  POINT (-1.319044 44.84414)
+#> 7  522567  POINT (-1.161273 44.83974)
+#> 8  846845   POINT (-1.194247 44.7848)
+#> 9  795874  POINT (-1.229864 44.74199)
+#> 10 953770 POINT (-0.9482241 44.70282)
 
 ddbs_stop_conn(conn)
 ```
