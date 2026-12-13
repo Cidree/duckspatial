@@ -924,28 +924,52 @@ crs_to_sql <- function(x) {  # nocov start
 
 
 
+#' Read the layers of a spatial file with ST_Read_Meta()
+#'
+#' @param path Path to the file
+#' @param conn DuckDB connection
+#' @return The `layers` data frame of `ST_Read_Meta()` (one row per layer,
+#'   zero rows for files GDAL can't open, e.g. GeoParquet)
+#' @keywords internal
+#' @noRd
+read_file_layers <- function(path, conn) {
+  meta <- DBI::dbGetQuery(
+    conn,
+    glue::glue("SELECT layers FROM ST_Read_Meta({.ddbs_sql_string(NULL, path)})")
+  )
+  if (nrow(meta) == 0) {
+    return(data.frame(name = character(0)))
+  }
+  meta$layers[[1]]
+}
+
+
 #' Get CRS from a spatial file
 #'
 #' @param path Path to the file
 #' @param conn DuckDB connection
+#' @param layers The layers of the file, from `read_file_layers()`. Read from
+#'   the file when `NULL`; pass them to avoid opening the file again.
+#' @param layer Name of the layer whose CRS is returned. The first layer when
+#'   `NULL` or not found.
 #' @return crs object or NULL
 #' @keywords internal
 #' @noRd
-get_file_crs <- function(path, conn) {
+get_file_crs <- function(path, conn, layers = NULL, layer = NULL) {
     tryCatch({
-      meta_query <- glue::glue("
-        SELECT 
-          layers[1].geometry_fields[1].crs.auth_name as auth_name,
-          layers[1].geometry_fields[1].crs.auth_code as auth_code
-        FROM st_read_meta({.ddbs_sql_string(NULL, path)})
-      ")
-      meta <- DBI::dbGetQuery(conn, meta_query)
-      ## ST_Read_Meta returns 0 rows for files GDAL can't open (e.g. GeoParquet)
-      if (nrow(meta) == 0) return(NULL)
-      
-      if (!is.na(meta$auth_code) && !is.na(meta$auth_name)) {
-        crs_string <- paste0(meta$auth_name, ":", meta$auth_code)
-        sf::st_crs(crs_string)
+      if (is.null(layers)) layers <- read_file_layers(path, conn)
+      if (nrow(layers) == 0) return(NULL)
+
+      i <- if (!is.null(layer) && layer %in% layers$name) match(layer, layers$name) else 1L
+      geom_fields <- layers$geometry_fields[[i]]
+      if (is.null(geom_fields) || nrow(geom_fields) == 0) return(NULL)
+
+      crs <- geom_fields$crs
+      auth_name <- crs$auth_name[[1]]
+      auth_code <- crs$auth_code[[1]]
+      if (!is.null(auth_name) && !is.null(auth_code) &&
+          !is.na(auth_name) && !is.na(auth_code)) {
+        sf::st_crs(paste0(auth_name, ":", auth_code))
       } else {
         NULL
       }
@@ -1531,13 +1555,13 @@ validate_xy_crs <- function(
 
 
 
-#' Helper to create macros for duckspatial functions
+#' SQL statements that create the duckspatial macros
 #'
 #' @keywords internal
 #' @noRd
-create_duckspatial_macros <- function(conn) { # nocov start
+duckspatial_macro_sql <- function() { # nocov start
 
-  macros <- list(
+  list(
     
     # --- geometry validation
     "CREATE OR REPLACE MACRO ddbs_is_simple(geom) AS ST_IsSimple(geom);",
@@ -1623,9 +1647,43 @@ create_duckspatial_macros <- function(conn) { # nocov start
 
   )
 
+} # nocov end
+
+
+#' Helper to create macros for duckspatial functions
+#'
+#' Also creates the macro `duckspatial_macros_version()`, which returns a hash
+#' of the macro definitions, so that `duckspatial_macros_current()` can tell
+#' whether a connection already has this version of the macros.
+#'
+#' @keywords internal
+#' @noRd
+create_duckspatial_macros <- function(conn) { # nocov start
+
+  macros <- duckspatial_macro_sql()
   invisible(lapply(macros, DBI::dbExecute, conn = conn))
+  DBI::dbExecute(conn, glue::glue(
+    "CREATE OR REPLACE MACRO duckspatial_macros_version() AS '{rlang::hash(macros)}';"
+  ))
+  invisible(TRUE)
 
 } # nocov end
+
+
+#' Whether a connection already has the current duckspatial macros
+#'
+#' Calls the `duckspatial_macros_version()` macro, which is much faster than
+#' re-creating the macros or looking them up in `duckdb_functions()`.
+#'
+#' @keywords internal
+#' @noRd
+duckspatial_macros_current <- function(conn) {
+  version <- tryCatch(
+    DBI::dbGetQuery(conn, "SELECT duckspatial_macros_version() AS v")$v,
+    error = function(e) NULL
+  )
+  identical(version, rlang::hash(duckspatial_macro_sql()))
+}
 
 
 

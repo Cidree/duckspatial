@@ -224,6 +224,9 @@ ddbs_open_dataset <- function(path,
   # 1. Attempt Native Parquet first (efficient, but extension-less parquet fails ST_Read)
   # 2. Fallback to ST_Read (generic GDAL)
   
+  # Layers of a GDAL file, read once (see warn_default_layer())
+  file_layers <- NULL
+
   force_parquet <- (fmt == "parquet")
   is_likely_parquet <- force_parquet
   
@@ -395,12 +398,16 @@ ddbs_open_dataset <- function(path,
       
       query_str <- glue::glue("ST_Read({.ddbs_sql_string(NULL, path)}{args_str})")
 
-      # Tell the user which layer is opened when the file has several
-      if (is.null(layer)) {
-          warn_default_layer(conn, path)
-      }
-      
-      if (is.null(geom_col)) {
+      # Tell the user which layer is opened when the file has several. The
+      # layers are kept to read the CRS later without opening the file again
+      file_layers <- if (is.null(layer)) warn_default_layer(conn, path)
+
+      # Each query on ST_Read() opens the file again (GeoJSON is parsed in
+      # full), so the columns are only probed here when a spatial filter needs
+      # the geometry column before the view exists. Otherwise it is resolved
+      # from the view below
+      needs_geom_col <- !is.null(spatial_filter) || !is.null(spatial_filter_box)
+      if (is.null(geom_col) && needs_geom_col) {
          try_cols <- tryCatch({
              DBI::dbGetQuery(conn, glue::glue("DESCRIBE SELECT * FROM {query_str}"))
          }, error = function(e) {
@@ -465,7 +472,7 @@ ddbs_open_dataset <- function(path,
     msg <- e$message
     
     # 1. Format recognition error (DuckDB or GDAL)
-    if (grepl("not recognized as a supported file format|No extension found", msg, ignore.case = TRUE)) {
+    if (grepl("not recognized as a supported file format|No extension found|Could not open", msg, ignore.case = TRUE)) {
         # Extract the GDAL error message if present
         gdal_match <- regexpr("GDAL Error \\([0-9]+\\): .*", msg)
         gdal_msg <- if (gdal_match > 0) regmatches(msg, gdal_match) else "File format not recognized"
@@ -494,14 +501,14 @@ ddbs_open_dataset <- function(path,
     ), call = fn_call)
   })
     
-    # Get lazy table reference
-    duck_tbl <- dplyr::tbl(conn, view_name)
-    
-    view_cols <- tryCatch(
-      DBI::dbGetQuery(conn, glue::glue("DESCRIBE {view_name}")),
-      error = function(e) NULL
-    )
-    
+    # Columns of the view from the catalog: unlike DESCRIBE, this does not
+    # open the file again
+    view_cols <- view_columns(conn, view_name)
+
+    # Lazy table reference. I() and `vars` skip the queries that duckdb and
+    # dbplyr would otherwise run on the view to check it and get its columns
+    duck_tbl <- dplyr::tbl(conn, I(view_name), vars = view_cols$column_name)
+
     # Resolve geometry column: uses user-supplied name if valid, 
     # otherwise falls back to auto-detection heuristic.
     geom_col <- ddbs_describe_geometry_col(view_cols, geom_col)
@@ -515,7 +522,10 @@ ddbs_open_dataset <- function(path,
       view_name = view_name,
       geom_col = geom_col,
       path = path,
-      fmt = if (is_likely_parquet) "parquet" else fmt
+      fmt = if (is_likely_parquet) "parquet" else fmt,
+      geom_type = view_cols$column_type[view_cols$column_name == geom_col][1],
+      layers = file_layers,
+      layer = layer
     )
 
     # Record the resolved CRS on the geometry column itself (e.g. ST_ReadSHP
@@ -638,6 +648,31 @@ spatial_filter_sql <- function(conn, geom_col, filter, box, keep_wkb, call) {
   paste(conds, collapse = " AND ")
 }
 
+#' Columns of a temporary view, from the catalog
+#'
+#' Same columns as `DESCRIBE` (`column_name`, `column_type`), but read from
+#' `duckdb_columns()`, which does not bind the view again. For a view on a
+#' file, `DESCRIBE` opens the file (GDAL parses a whole GeoJSON).
+#'
+#' @return A data frame, or `NULL` if the view is not found.
+#' @keywords internal
+#' @noRd
+view_columns <- function(conn, view_name) {
+  cols <- tryCatch(
+    DBI::dbGetQuery(conn, glue::glue(
+      "SELECT column_name, data_type AS column_type FROM duckdb_columns() ",
+      "WHERE database_name = 'temp' AND table_name = {.ddbs_sql_string(conn, view_name)} ",
+      "ORDER BY column_index"
+    )),
+    error = function(e) NULL
+  )
+  if (is.null(cols) || nrow(cols) == 0) {
+    return(NULL)
+  }
+  cols
+}
+
+
 #' Detect a geometry column from DuckDB DESCRIBE output
 #'
 #' @keywords internal
@@ -739,9 +774,18 @@ ddbs_set_view_geometry_crs <- function(conn, view_name, view_from, view_cols,
 #'
 #' @keywords internal
 #' @noRd
-ddbs_open_dataset_crs <- function(crs, conn, view_name, geom_col, path, fmt) {
+ddbs_open_dataset_crs <- function(crs, conn, view_name, geom_col, path, fmt,
+                                  geom_type = NULL, layers = NULL, layer = NULL) {
   if (!is.null(crs)) {
     return(if (inherits(crs, "crs")) crs else sf::st_crs(crs))
+  }
+
+  # A declared GEOMETRY('<crs>') type holds the CRS: no need to query the view
+  if (!is.null(geom_type) && !is.na(geom_type)) {
+    declared <- ddbs_crs_from_geometry_type(geom_type)
+    if (!is.na(declared)) {
+      return(declared)
+    }
   }
 
   crs_from_duckdb <- tryCatch(
@@ -755,7 +799,10 @@ ddbs_open_dataset_crs <- function(crs, conn, view_name, geom_col, path, fmt) {
 
   if (!identical(fmt, "parquet")) {
     crs_from_gdal_meta <- withCallingHandlers(
-      tryCatch(get_file_crs(path, conn), error = function(e) NULL),
+      tryCatch(
+        get_file_crs(path, conn, layers = layers, layer = layer),
+        error = function(e) NULL
+      ),
       warning = function(w) {
         if (grepl("Cannot open|No such file|not recognized|missing value where", w$message, ignore.case = TRUE)) {
           invokeRestart("muffleWarning")
@@ -798,15 +845,12 @@ ddbs_open_dataset_crs <- function(crs, conn, view_name, geom_col, path, fmt) {
 #'
 #' @param conn DuckDB connection with the spatial extension loaded.
 #' @param path Path to the file.
+#' @return Invisibly, the layers from `read_file_layers()`, or `NULL` if they
+#'   cannot be read.
 #' @noRd
 warn_default_layer <- function(conn, path) {
-  layers <- tryCatch({
-    meta <- DBI::dbGetQuery(
-      conn,
-      glue::glue("SELECT layers FROM ST_Read_Meta({.ddbs_sql_string(NULL, path)})")
-    )
-    meta$layers[[1]]$name
-  }, error = function(e) NULL)
+  file_layers <- tryCatch(read_file_layers(path, conn), error = function(e) NULL)
+  layers <- file_layers$name
 
   if (length(layers) > 1) {
     cli::cli_warn(c(
@@ -816,7 +860,7 @@ warn_default_layer <- function(conn, path) {
     ), call = rlang::caller_env())
   }
 
-  invisible(layers)
+  invisible(file_layers)
 }
 
 

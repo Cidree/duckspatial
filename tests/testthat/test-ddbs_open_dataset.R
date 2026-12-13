@@ -476,6 +476,22 @@ describe("ddbs_open_dataset() with multi-layer files", {
 
     expect_no_warning(ddbs_open_dataset(f))
   })
+
+  it("reads the CRS of the layer that is opened from the file metadata", {
+    f <- tempfile(fileext = ".gpkg")
+    on.exit(unlink(f), add = TRUE)
+    ddbs_write_dataset(nc_ddbs, f, layer = "nc_1", quiet = TRUE)
+    ddbs_write_dataset(ddbs_transform(nc_ddbs, "EPSG:3857"), f, layer = "nc_2", quiet = TRUE)
+
+    conn <- ddbs_default_conn()
+    layers <- read_file_layers(f, conn)
+    expect_equal(layers$name, c("nc_1", "nc_2"))
+    expect_equal(get_file_crs(f, conn, layers = layers)$epsg, 4267)
+    expect_equal(get_file_crs(f, conn, layers = layers, layer = "nc_2")$epsg, 3857)
+    expect_equal(get_file_crs(f, conn, layer = "nc_2")$epsg, 3857)
+
+    expect_equal(ddbs_crs(ddbs_open_dataset(f, layer = "nc_2"))$epsg, 3857)
+  })
 })
 
 describe("ddbs_open_dataset() records the CRS on the geometry column", {

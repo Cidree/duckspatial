@@ -13,7 +13,13 @@
 
 * duckspatial now exports a documented developer API so other packages can build on it without `:::`: input helpers (`.ddbs_normalize_input()`, `.ddbs_resolve_conn()`, `.ddbs_get_query_list()`, …), SQL and output helpers (`.ddbs_sql_ident()`, `.ddbs_sql_geom()`, `.ddbs_handle_query()`, `.ddbs_create_table()`, …), assertions (`.ddbs_assert_*()`) and the `new_duckspatial_df()` constructor. See `vignette("extending-duckspatial")` (#214).
 
+## PERFORMANCE
+
+* `ddbs_open_dataset()` opens files 3 to 4 times faster: it opens the file fewer times to read its columns and CRS, and no longer re-creates the SQL macros on every call. With a 200,000-point file, a GeoParquet opens in 12 ms instead of 48 ms, and a GeoJSON, which GDAL parses in full each time it is opened, in 0.6 s instead of 2.3 s. `ddbs_load()`, and so `ddbs_write_dataset()`, also skip the macros when the connection already has them.
+
 ## BUG FIXES
+
+* `ddbs_open_dataset()` now reads the CRS of the layer given in `layer` from the file metadata; previously it always read the CRS of the first layer.
 
 * `ddbs_generate_points()` accepts `n` and `seed` written in scientific notation, such as `n = 1e6`, which failed with a Binder Error. `n` must now be a non-negative whole number and `seed` a whole number.
 
