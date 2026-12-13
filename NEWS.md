@@ -15,6 +15,8 @@
 
 ## BUG FIXES
 
+* Spatial predicates with `sparse = FALSE` no longer fail when a value of the `id_y` column contains a single quote, such as `"Cote d'Ivoire"` (#230).
+
 * `ddbs_write_table()` now keeps the geometry type and CRS when `data` is a plain `dplyr::tbl()` from another connection; previously the geometry was written as `BLOB` with no CRS (#225).
 
 * `ddbs_open_dataset()`: `gdal_spatial_filter` and `gdal_spatial_filter_box` work again with DuckDB >= 2.0, where they failed with "Invalid named parameter". They are now applied as a `WHERE` clause that DuckDB pushes down to GDAL, instead of as `ST_Read()` parameters, which DuckDB removed. Invalid values now raise an error instead of being silently ignored, and the filters warn when ignored with `read_shp_mode = "ST_ReadSHP"` (#221).

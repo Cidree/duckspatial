@@ -603,3 +603,20 @@ test_that("dwithin without `distance` warns that it uses distance = 0", {
     "distance = 0"
   )
 })
+
+test_that("dense predicates work when id_y values contain quotes", {
+  pts <- sf::st_as_sf(data.frame(id = c("a", "b"), x = c(0, 5), y = c(0, 5)),
+                      coords = c("x", "y"), crs = 4326)
+  pol <- sf::st_as_sf(
+    data.frame(nm = c("Cote d'Ivoire", 'say "hi"')),
+    geometry = sf::st_sfc(sf::st_buffer(sf::st_point(c(0, 0)), 1),
+                          sf::st_buffer(sf::st_point(c(5, 5)), 1)),
+    crs = 4326
+  )
+  out <- ddbs_intersects(pts, pol, id_x = "id", id_y = "nm", sparse = FALSE) |>
+    dplyr::collect() |>
+    dplyr::arrange(id_x)
+  expect_equal(names(out), c("id_x", "Cote d'Ivoire", 'say "hi"'))
+  expect_equal(out[["Cote d'Ivoire"]], c(TRUE, FALSE))
+  expect_equal(out[['say "hi"']], c(FALSE, TRUE))
+})
