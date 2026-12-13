@@ -195,7 +195,7 @@
       <img src="../logo.png" class="logo" alt=""><h1>Reading and writing large spatial data</h1>
 
 
-      <p class="date">2026-12-12</p>
+      <p class="date">2026-12-13</p>
 
       <small class="dont-index">Source: <a href="https://github.com/Cidree/duckspatial/blob/main/vignettes/io_large_data.qmd" class="external-link"><code>vignettes/io_large_data.qmd</code></a></small>
       <div class="d-none name"><code></code></div>
@@ -232,7 +232,7 @@
 <span>  <span class="fu"><a href="https://rdrr.io/r/base/system.file.html" class="external-link">system.file</a></span><span class="op">(</span><span class="st">"spatial/countries.geojson"</span>, package <span class="op">=</span> <span class="st">"duckspatial"</span><span class="op">)</span></span>
 <span><span class="op">)</span></span>
 <span><span class="co">#&gt; duckdb keeps downloaded extensions and secrets in a temporary directory:</span></span>
-<span><span class="co">#&gt; ℹ /tmp/RtmpckFk9p/duckdb</span></span>
+<span><span class="co">#&gt; ℹ /tmp/RtmpoJgcnZ/duckdb</span></span>
 <span><span class="co">#&gt; This is removed when the R session ends.</span></span>
 <span><span class="co">#&gt; • Extensions are re-downloaded each session.</span></span>
 <span><span class="co">#&gt; • Secrets are lost.</span></span>
@@ -445,8 +445,8 @@
 <span><span class="co">#&gt; # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1018-aws:R 4.6.2/:memory:]</span></span>
 <span><span class="co">#&gt;   class     n</span></span>
 <span><span class="co">#&gt;   &lt;chr&gt; &lt;dbl&gt;</span></span>
-<span><span class="co">#&gt; 1 C       316</span></span>
-<span><span class="co">#&gt; 2 B       347</span></span>
+<span><span class="co">#&gt; 1 B       347</span></span>
+<span><span class="co">#&gt; 2 C       316</span></span>
 <span><span class="co">#&gt; 3 A       337</span></span></code></pre></div>
 </div>
 </section><section class="level2"><h3 id="other-formats">Other formats<a class="anchor" aria-label="anchor" href="#other-formats"></a>
@@ -469,7 +469,7 @@
 <span></span>
 <span><span class="va">conn</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ddbs_create_conn.html">ddbs_create_conn</a></span><span class="op">(</span><span class="va">db_path</span><span class="op">)</span></span>
 <span><span class="co">#&gt; duckdb keeps downloaded extensions and secrets in a temporary directory:</span></span>
-<span><span class="co">#&gt; ℹ /tmp/RtmpckFk9p/duckdb</span></span>
+<span><span class="co">#&gt; ℹ /tmp/RtmpoJgcnZ/duckdb</span></span>
 <span><span class="co">#&gt; This is removed when the R session ends.</span></span>
 <span><span class="co">#&gt; • Extensions are re-downloaded each session.</span></span>
 <span><span class="co">#&gt; • Secrets are lost.</span></span>
@@ -497,7 +497,7 @@
 <div class="sourceCode cell-code" id="cb18"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/ddbs_open_dataset.html">ddbs_open_dataset</a></span><span class="op">(</span><span class="va">db_path</span>, layer <span class="op">=</span> <span class="st">"europe"</span><span class="op">)</span></span>
 <span><span class="co">#&gt; duckdb keeps downloaded extensions and secrets in a temporary directory:</span></span>
-<span><span class="co">#&gt; ℹ /tmp/RtmpckFk9p/duckdb</span></span>
+<span><span class="co">#&gt; ℹ /tmp/RtmpoJgcnZ/duckdb</span></span>
 <span><span class="co">#&gt; This is removed when the R session ends.</span></span>
 <span><span class="co">#&gt; • Extensions are re-downloaded each session.</span></span>
 <span><span class="co">#&gt; • Secrets are lost.</span></span>
@@ -513,7 +513,7 @@
 <span><span class="co">#&gt; # Use ddbs_collect() or st_as_sf() to materialize to sf</span></span>
 <span><span class="co">#&gt; #</span></span>
 <span><span class="co">#&gt; # A query:  ?? x 4</span></span>
-<span><span class="co">#&gt; # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1018-aws:R 4.6.2//tmp/RtmpckFk9p/duckspatial-io/europe.duckdb]</span></span>
+<span><span class="co">#&gt; # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1018-aws:R 4.6.2//tmp/RtmpoJgcnZ/duckspatial-io/europe.duckdb]</span></span>
 <span><span class="co">#&gt;    NAME_ENGL      ISO3_CODE area_km2 geom                                       </span></span>
 <span><span class="co">#&gt;    &lt;chr&gt;          &lt;chr&gt;        &lt;dbl&gt; &lt;wk_wkb&gt;                                   </span></span>
 <span><span class="co">#&gt;  1 Spain          ESP        493511. &lt;POLYGON ((3367336 2324216, 3371029 231752…</span></span>
@@ -631,12 +631,38 @@
 <span>  <span class="fu"><a href="https://rdrr.io/r/base/cat.html" class="external-link">cat</a></span><span class="op">(</span><span class="va">tbl</span>, <span class="st">":"</span>, <span class="va">n</span>, <span class="st">"points |"</span>, <span class="fu">row_groups_scanned</span><span class="op">(</span><span class="va">tbl</span><span class="op">)</span>, <span class="st">"|"</span>,</span>
 <span>      <span class="fu"><a href="https://rspatial.github.io/terra/reference/math-generics.html" class="external-link">round</a></span><span class="op">(</span><span class="va">time</span><span class="op">[[</span><span class="st">"elapsed"</span><span class="op">]</span><span class="op">]</span>, <span class="fl">3</span><span class="op">)</span>, <span class="st">"seconds\n"</span><span class="op">)</span></span>
 <span><span class="op">}</span></span>
-<span><span class="co">#&gt; pts_unsorted : 1485 points | Row Groups Scanned: 9 / 9 | 0.066 seconds</span></span>
-<span><span class="co">#&gt; pts_hilbert : 1485 points | Row Groups Scanned: 2 / 9 | 0.008 seconds</span></span>
+<span><span class="co">#&gt; pts_unsorted : 1531 points | Row Groups Scanned: 9 / 9 | 0.066 seconds</span></span>
+<span><span class="co">#&gt; pts_hilbert : 1531 points | Row Groups Scanned: 2 / 9 | 0.008 seconds</span></span></code></pre></div>
+</div>
+<p>Both tables return the same points, but the sorted table only reads the row groups around the box, and the query is much faster. The difference grows with the size of the data.</p>
+<p><code><a href="../reference/ddbs_filter.html">ddbs_filter()</a></code> takes advantage of the sort too: before testing the predicate, it keeps only the features whose bounding box intersects the extent of <code>y</code>, and DuckDB checks that against the bounding box of each row group:</p>
+<div class="cell">
+<div class="sourceCode cell-code" id="cb24"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">pts_hilbert</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/as_duckspatial_df.html">as_duckspatial_df</a></span><span class="op">(</span><span class="fu">dplyr</span><span class="fu">::</span><span class="fu"><a href="https://dplyr.tidyverse.org/reference/tbl.html" class="external-link">tbl</a></span><span class="op">(</span><span class="va">conn</span>, <span class="st">"pts_hilbert"</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">box</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ddbs_make_envelope.html">ddbs_make_envelope</a></span><span class="op">(</span><span class="op">-</span><span class="fl">5</span>, <span class="fl">35</span>, <span class="fl">5</span>, <span class="fl">45</span>, conn <span class="op">=</span> <span class="va">conn</span><span class="op">)</span></span>
+<span></span>
+<span><span class="fu"><a href="../reference/ddbs_filter.html">ddbs_filter</a></span><span class="op">(</span><span class="va">pts_hilbert</span>, <span class="va">box</span>, mode <span class="op">=</span> <span class="st">"sf"</span><span class="op">)</span></span>
+<span><span class="co">#&gt; Simple feature collection with 1531 features and 1 field</span></span>
+<span><span class="co">#&gt; Geometry type: POINT</span></span>
+<span><span class="co">#&gt; Dimension:     XY</span></span>
+<span><span class="co">#&gt; Bounding box:  xmin: -4.997257 ymin: 35.00704 xmax: 4.996029 ymax: 44.99068</span></span>
+<span><span class="co">#&gt; Geodetic CRS:  WGS 84</span></span>
+<span><span class="co">#&gt; First 10 features:</span></span>
+<span><span class="co">#&gt;        id                        geom</span></span>
+<span><span class="co">#&gt; 1  221529 POINT (-0.3849244 44.83065)</span></span>
+<span><span class="co">#&gt; 2   61913 POINT (-0.6665236 44.95949)</span></span>
+<span><span class="co">#&gt; 3   32512  POINT (-0.7667525 44.9636)</span></span>
+<span><span class="co">#&gt; 4  987992 POINT (-0.7976308 44.89728)</span></span>
+<span><span class="co">#&gt; 5  674893  POINT (-1.274729 44.93071)</span></span>
+<span><span class="co">#&gt; 6  771853 POINT (-0.8592791 44.67258)</span></span>
+<span><span class="co">#&gt; 7  228924  POINT (-0.8447571 44.6041)</span></span>
+<span><span class="co">#&gt; 8  926706 POINT (-0.9063284 44.50014)</span></span>
+<span><span class="co">#&gt; 9  329526  POINT (-1.218075 44.46626)</span></span>
+<span><span class="co">#&gt; 10 925964 POINT (-0.6610497 44.32666)</span></span>
 <span></span>
 <span><span class="fu"><a href="../reference/ddbs_stop_conn.html">ddbs_stop_conn</a></span><span class="op">(</span><span class="va">conn</span><span class="op">)</span></span></code></pre></div>
 </div>
-<p>Both tables return the same points, but the sorted table only reads the row groups around the box, and the query is much faster. The difference grows with the size of the data.</p>
+<p>If you filter with <code><a href="https://dplyr.tidyverse.org/reference/filter.html" class="external-link">dplyr::filter()</a></code> instead, add <code>ST_Intersects_Extent()</code> with the same geometry before <code>ST_Intersects()</code>, as in <code>filter(x, ST_Intersects_Extent(geom, box), ST_Intersects(geom, box))</code>. Datasets opened with <code><a href="../reference/ddbs_open_dataset.html">ddbs_open_dataset()</a></code>, and the results of most duckspatial functions, are views, and DuckDB can’t use the row-group bounding boxes for <code>ST_Intersects()</code> through a view, but it can for <code>ST_Intersects_Extent()</code>.</p>
 </section><section class="level2"><h3 id="when-to-use-it">When to use it<a class="anchor" aria-label="anchor" href="#when-to-use-it"></a>
 </h3>
 <p>Sorting is worth it for large datasets that will be queried by location later, especially when they are written once and read many times. It is not worth it for small datasets, for data that is always read in full, or for a file that is written once and read once: writing is slower, because the whole dataset has to be sorted first. <code>sort</code> is ignored with <code>ddbs_write_table(temp_view = TRUE)</code>, because Arrow views have no row group summaries.</p>

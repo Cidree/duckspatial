@@ -43,7 +43,7 @@ countries_ddbs <- ddbs_open_dataset(
   system.file("spatial/countries.geojson", package = "duckspatial")
 )
 #> duckdb keeps downloaded extensions and secrets in a temporary directory:
-#> ℹ /tmp/RtmpckFk9p/duckdb
+#> ℹ /tmp/RtmpoJgcnZ/duckdb
 #> This is removed when the R session ends.
 #> • Extensions are re-downloaded each session.
 #> • Secrets are lost.
@@ -333,8 +333,8 @@ ddbs_open_dataset(
 #> # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1018-aws:R 4.6.2/:memory:]
 #>   class     n
 #>   <chr> <dbl>
-#> 1 C       316
-#> 2 B       347
+#> 1 B       347
+#> 2 C       316
 #> 3 A       337
 ```
 
@@ -367,7 +367,7 @@ db_path <- file.path(out_dir, "europe.duckdb")
 
 conn <- ddbs_create_conn(db_path)
 #> duckdb keeps downloaded extensions and secrets in a temporary directory:
-#> ℹ /tmp/RtmpckFk9p/duckdb
+#> ℹ /tmp/RtmpoJgcnZ/duckdb
 #> This is removed when the R session ends.
 #> • Extensions are re-downloaded each session.
 #> • Secrets are lost.
@@ -408,7 +408,7 @@ choosing the table with `layer`:
 
 ddbs_open_dataset(db_path, layer = "europe")
 #> duckdb keeps downloaded extensions and secrets in a temporary directory:
-#> ℹ /tmp/RtmpckFk9p/duckdb
+#> ℹ /tmp/RtmpoJgcnZ/duckdb
 #> This is removed when the R session ends.
 #> • Extensions are re-downloaded each session.
 #> • Secrets are lost.
@@ -424,7 +424,7 @@ ddbs_open_dataset(db_path, layer = "europe")
 #> # Use ddbs_collect() or st_as_sf() to materialize to sf
 #> #
 #> # A query:  ?? x 4
-#> # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1018-aws:R 4.6.2//tmp/RtmpckFk9p/duckspatial-io/europe.duckdb]
+#> # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1018-aws:R 4.6.2//tmp/RtmpoJgcnZ/duckspatial-io/europe.duckdb]
 #>    NAME_ENGL      ISO3_CODE area_km2 geom                                       
 #>    <chr>          <chr>        <dbl> <wk_wkb>                                   
 #>  1 Spain          ESP        493511. <POLYGON ((3367336 2324216, 3371029 231752…
@@ -595,15 +595,56 @@ for (tbl in c("pts_unsorted", "pts_hilbert")) {
   cat(tbl, ":", n, "points |", row_groups_scanned(tbl), "|",
       round(time[["elapsed"]], 3), "seconds\n")
 }
-#> pts_unsorted : 1485 points | Row Groups Scanned: 9 / 9 | 0.066 seconds
-#> pts_hilbert : 1485 points | Row Groups Scanned: 2 / 9 | 0.008 seconds
-
-ddbs_stop_conn(conn)
+#> pts_unsorted : 1531 points | Row Groups Scanned: 9 / 9 | 0.066 seconds
+#> pts_hilbert : 1531 points | Row Groups Scanned: 2 / 9 | 0.008 seconds
 ```
 
 Both tables return the same points, but the sorted table only reads the
 row groups around the box, and the query is much faster. The difference
 grows with the size of the data.
+
+[`ddbs_filter()`](https://cidree.github.io/duckspatial/reference/ddbs_filter.md)
+takes advantage of the sort too: before testing the predicate, it keeps
+only the features whose bounding box intersects the extent of `y`, and
+DuckDB checks that against the bounding box of each row group:
+
+``` r
+
+pts_hilbert <- as_duckspatial_df(dplyr::tbl(conn, "pts_hilbert"))
+box <- ddbs_make_envelope(-5, 35, 5, 45, conn = conn)
+
+ddbs_filter(pts_hilbert, box, mode = "sf")
+#> Simple feature collection with 1531 features and 1 field
+#> Geometry type: POINT
+#> Dimension:     XY
+#> Bounding box:  xmin: -4.997257 ymin: 35.00704 xmax: 4.996029 ymax: 44.99068
+#> Geodetic CRS:  WGS 84
+#> First 10 features:
+#>        id                        geom
+#> 1  221529 POINT (-0.3849244 44.83065)
+#> 2   61913 POINT (-0.6665236 44.95949)
+#> 3   32512  POINT (-0.7667525 44.9636)
+#> 4  987992 POINT (-0.7976308 44.89728)
+#> 5  674893  POINT (-1.274729 44.93071)
+#> 6  771853 POINT (-0.8592791 44.67258)
+#> 7  228924  POINT (-0.8447571 44.6041)
+#> 8  926706 POINT (-0.9063284 44.50014)
+#> 9  329526  POINT (-1.218075 44.46626)
+#> 10 925964 POINT (-0.6610497 44.32666)
+
+ddbs_stop_conn(conn)
+```
+
+If you filter with
+[`dplyr::filter()`](https://dplyr.tidyverse.org/reference/filter.html)
+instead, add `ST_Intersects_Extent()` with the same geometry before
+`ST_Intersects()`, as in
+`filter(x, ST_Intersects_Extent(geom, box), ST_Intersects(geom, box))`.
+Datasets opened with
+[`ddbs_open_dataset()`](https://cidree.github.io/duckspatial/reference/ddbs_open_dataset.md),
+and the results of most duckspatial functions, are views, and DuckDB
+can’t use the row-group bounding boxes for `ST_Intersects()` through a
+view, but it can for `ST_Intersects_Extent()`.
 
 ### When to use it
 
