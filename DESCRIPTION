@@ -49,6 +49,7 @@ Imports:
     tibble,
     tools,
     units,
+    utils,
     uuid,
     withr,
     wk

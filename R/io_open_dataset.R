@@ -303,7 +303,7 @@ ddbs_open_dataset <- function(path,
       }
       # Dedicated ST_ReadSHP path
       if (!is.null(shp_encoding)) {
-        view_from <- glue::glue("ST_ReadSHP({.ddbs_sql_string(NULL, path)}, encoding := '{shp_encoding}')")
+        view_from <- glue::glue("ST_ReadSHP({.ddbs_sql_string(NULL, path)}, encoding := {.ddbs_sql_string(NULL, shp_encoding)})")
       } else {
         view_from <- glue::glue("ST_ReadSHP({.ddbs_sql_string(NULL, path)})")
       }

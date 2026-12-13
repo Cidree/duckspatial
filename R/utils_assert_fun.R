@@ -159,9 +159,28 @@ NULL
 } # nocov end
 
 
+#' Check an extension name before it is written in INSTALL/LOAD
+#'
+#' Extension names are bare identifiers in SQL, so anything other than
+#' letters, digits and underscores is refused.
+#'
+#' @keywords internal
+#' @noRd
+assert_extension_name <- function(extension, ref = "extension", call = rlang::caller_env()) { # nocov start
+    .ddbs_assert_character_scalar(extension, ref, call = call)
+    if (is.na(extension) || !grepl("^[A-Za-z0-9_]+$", extension)) {
+        cli::cli_abort(
+            "{.arg {ref}} must be an extension name (letters, digits and underscores), not {.val {extension}}.",
+            call = call
+        )
+    }
+    invisible(TRUE)
+} # nocov end
+
+
 #' @rdname duckspatial-dev-assert
 #' @export
-.ddbs_assert_numeric <- function(arg, ref, call = rlang::caller_env()) { # nocov start
+.ddbs_assert_numeric <-function(arg, ref, call = rlang::caller_env()) { # nocov start
 
     if (!is.numeric(arg) || length(arg) != 1) {
         cli::cli_abort(
@@ -320,7 +339,7 @@ assert_crs <- function(conn, x, y) { # nocov start
 #' @export
 .ddbs_assert_col_exists <- function(conn, table, cols, ref, call = rlang::caller_env()) { # nocov start
 
-    avail <- DBI::dbGetQuery(conn, glue::glue("DESCRIBE {table}"))$column_name
+    avail <- DBI::dbGetQuery(conn, glue::glue("DESCRIBE {.ddbs_sql_table(table)}"))$column_name
     missing <- setdiff(cols, avail)
     if (length(missing) > 0) {
         # Rephrased to put the vector first, helping cli resolve pluralization quantity

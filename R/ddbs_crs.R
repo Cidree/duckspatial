@@ -87,7 +87,7 @@ ddbs_crs.tbl_duckdb_connection <- function(x, ...) {
     
     if (!is.null(table_name) && !inherits(table_name, "sql")) {
       result <- DBI::dbGetQuery(conn, glue::glue(
-        "SELECT sql FROM duckdb_views() WHERE view_name = '{table_name}'"
+        "SELECT sql FROM duckdb_views() WHERE view_name = {.ddbs_sql_string(conn, as.character(table_name))}"
       ))
       if (nrow(result) > 0) result$sql else NULL
     } else {
@@ -159,10 +159,10 @@ ddbs_crs.character <- function(x, conn, ...) {
     # Use SQL check to catch temporary views which might not show up in dbListTables
     check_query <- glue::glue("
       SELECT 1 FROM information_schema.tables 
-      WHERE table_schema = '{x_list$schema_name}' AND table_name = '{x_list$table_name}' 
+      WHERE table_schema = {.ddbs_sql_string(conn, x_list$schema_name)} AND table_name = {.ddbs_sql_string(conn, x_list$table_name)} 
       UNION 
       SELECT 1 FROM duckdb_views() 
-      WHERE schema_name = '{x_list$schema_name}' AND view_name = '{x_list$table_name}'
+      WHERE schema_name = {.ddbs_sql_string(conn, x_list$schema_name)} AND view_name = {.ddbs_sql_string(conn, x_list$table_name)}
       LIMIT 1
     ")
     
@@ -201,7 +201,7 @@ ddbs_crs.character <- function(x, conn, ...) {
       # Fallback: Try to auto-detect from view definition (like tbl_duckdb_connection method)
       view_sql <- tryCatch({
         result <- DBI::dbGetQuery(conn, glue::glue(
-          "SELECT sql FROM duckdb_views() WHERE view_name = '{x_list$table_name}'"
+          "SELECT sql FROM duckdb_views() WHERE view_name = {.ddbs_sql_string(conn, x_list$table_name)}"
         ))
         if (nrow(result) > 0) result$sql else NULL
       }, error = function(e) NULL)
@@ -566,7 +566,7 @@ ddbs_set_crs <- function(
 
 
     ## 2.4. Build the base query (depends on the output type - sf, duckspatial_df, table)
-    st_function <- glue::glue("ST_SetCRS({.ddbs_sql_ident(x_geom)}, '{y}')")
+    st_function <- glue::glue("ST_SetCRS({.ddbs_sql_ident(x_geom)}, {.ddbs_sql_string(target_conn, y)})")
   
     if (is.null(name) && mode == "sf") {
         ## If not creating a table, fallback to BLOB

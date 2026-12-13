@@ -79,6 +79,19 @@ describe("ddbs_install()", {
         "already loaded"
       )
     })
+
+    it("refuses extension names that are not bare identifiers", {
+      conn <- duckdb::dbConnect(duckdb::duckdb())
+      on.exit(duckdb::dbDisconnect(conn), add = TRUE)
+      ## would run a second statement if written as it is in INSTALL/LOAD
+      bad <- "spatial; CREATE TABLE injected AS SELECT 1"
+      expect_error(ddbs_install(conn, extension = bad), "extension name")
+      expect_error(ddbs_load(conn, extension = bad), "extension name")
+      expect_error(.ddbs_check_extension(conn, extension = bad), "extension name")
+      expect_error(ddbs_install(conn, extension = NA_character_), "extension name")
+      expect_error(ddbs_install(conn, extension = c("spatial", "h3")))
+      expect_false(DBI::dbExistsTable(conn, "injected"))
+    })
   })
 
   describe("repos argument", {
