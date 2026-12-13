@@ -91,6 +91,23 @@ describe("column names with spaces or reserved words (#168)", {
     expect_equal(.ddbs_sql_table("s1.out"), '"s1"."out"')
     expect_equal(.ddbs_sql_table(c("my schema", "my table")), '"my schema"."my table"')
     expect_equal(.ddbs_sql_table('"already quoted"'), '"already quoted"')
+    expect_equal(.ddbs_sql_table('"my schema"."my table"'), '"my schema"."my table"')
+    expect_equal(.ddbs_sql_table('"a ""quoted"" name"'), '"a ""quoted"" name"')
+  })
+
+  it("quotes names that only start with a quote in .ddbs_sql_table()", {
+    ## not a quoted identifier, so it must not reach the SQL as it is
+    bad <- '"a"; DROP TABLE b; --'
+    expect_equal(.ddbs_sql_table(bad), '"""a""; DROP TABLE b; --"')
+    expect_equal(.ddbs_sql_table('"unterminated'), '"""unterminated"')
+  })
+
+  it("writes a table whose name starts with a quote without running other SQL", {
+    DBI::dbExecute(conn_test, "CREATE OR REPLACE TABLE keep_me AS SELECT 1 AS a")
+    bad <- '"a"; DROP TABLE keep_me; --'
+    ddbs_area(squares_sf, conn = conn_test, name = bad, quiet = TRUE)
+    expect_true(DBI::dbExistsTable(conn_test, "keep_me"))
+    expect_true(DBI::dbExistsTable(conn_test, bad))
   })
 
   it("keep dotted schema.table output names working", {
