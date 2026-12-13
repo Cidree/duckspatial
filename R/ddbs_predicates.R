@@ -317,8 +317,10 @@ ddbs_predicate <- function(
         glue::glue("SELECT {y_id_expr} FROM {y_list$query_name}")
       )$id_y
       
+      ## ids are user data: quote them, as they may contain quotes
+      y_ids_sql <- .ddbs_sql_string(target_conn, as.character(y_ids))
       pivot_list <- paste(
-        glue::glue("SUM(CASE WHEN id_y = '{y_ids}' AND predicate THEN 1 ELSE 0 END)::BOOLEAN AS {.ddbs_sql_ident(y_ids)}"),
+        glue::glue("SUM(CASE WHEN id_y = {y_ids_sql} AND predicate THEN 1 ELSE 0 END)::BOOLEAN AS {.ddbs_sql_ident(y_ids)}"),
         collapse = ",\n"
       )
       
