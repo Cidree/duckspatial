@@ -50,6 +50,7 @@ ddbs_install <- function(
 
     # 1. Check connection
     .ddbs_conn_check(conn)
+    assert_extension_name(extension)
 
     # 2. Get extensions list
     ext <- DBI::dbGetQuery(conn, "SELECT * FROM duckdb_extensions();")
@@ -182,8 +183,9 @@ ddbs_load <- function(
 
     # 1. Checks
 
-    ## 1.1. Check connection
+    ## 1.1. Check connection and extension name
     .ddbs_conn_check(conn)
+    assert_extension_name(extension)
 
     ## 1.2. Get extensions list
     ext <- DBI::dbGetQuery(conn, "SELECT * FROM duckdb_extensions();")

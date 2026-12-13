@@ -96,7 +96,7 @@ ddbs_generate_points <- function(
     glue::glue("ST_GeneratePoints({{min_x: {bbox$xmin}, min_y: {bbox$ymin}, max_x: {bbox$xmax}, max_y: {bbox$ymax}}}::BOX_2D, {n}, {seed}) as geometry")
   }
   tmp.query   <- glue::glue("
-    CREATE TEMP VIEW '{view_name_tbl}' AS 
+    CREATE TEMP VIEW {.ddbs_sql_ident(view_name_tbl)} AS 
     SELECT
       ST_X(point) AS x,
       ST_Y(point) AS y,

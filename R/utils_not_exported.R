@@ -1666,7 +1666,7 @@ check_installed_extension <- function(conn = NULL, extension) {
   ## Resolve connection
   conn <- conn %||% ddbs_default_conn()
   .ddbs_conn_check(conn)
-  .ddbs_assert_character_scalar(extension, "extension")
+  assert_extension_name(extension)
 
   ## Must be installed before it can be loaded
   if (isFALSE(check_installed_extension(conn, extension))) {
@@ -1714,7 +1714,10 @@ ddbs_sfc_to_wkb <- function(x) { # nocov start
 #' @export
 .ddbs_sql_table <- function(x) { # nocov start
   x <- as.character(x)
-  if (length(x) == 1 && startsWith(x, '"')) return(x)
+  ## already quoted ("t" or "s"."t"): kept as is. Only well-formed quoted
+  ## names, so that e.g. '"a"; DROP TABLE b' is quoted as a whole
+  quoted <- '"([^"]|"")*"'
+  if (length(x) == 1 && grepl(paste0("^", quoted, "(\\.", quoted, ")?$"), x)) return(x)
   parts <- if (length(x) == 2) x else strsplit(x, ".", fixed = TRUE)[[1]]
   paste(.ddbs_sql_ident(parts), collapse = ".")
 } # nocov end
