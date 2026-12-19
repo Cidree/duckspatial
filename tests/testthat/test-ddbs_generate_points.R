@@ -70,6 +70,15 @@ describe("ddbs_generate_points()", {
       )
     })
 
+    it("accepts n and seed written in scientific notation", {
+      output <- ddbs_generate_points(argentina_ddbs, 1e5, seed = 1e6, quiet = TRUE)
+      expect_equal(dplyr::pull(dplyr::count(output), n), 1e5)
+      expect_equal(
+        ddbs_collect(ddbs_generate_points(argentina_ddbs, 1e2, seed = 1e6)),
+        ddbs_collect(ddbs_generate_points(argentina_ddbs, 100L, seed = 1000000L))
+      )
+    })
+
   })
 
   ### ERRORS ------------------------------------------------------------
@@ -78,6 +87,14 @@ describe("ddbs_generate_points()", {
 
     it("requires a valid connection when using table name", {
       expect_error(ddbs_generate_points("countries", conn = NULL))
+    })
+
+    it("requires n and seed to be whole numbers", {
+      expect_error(ddbs_generate_points(argentina_ddbs, 2.5), "whole number")
+      expect_error(ddbs_generate_points(argentina_ddbs, -1), "whole number")
+      expect_error(ddbs_generate_points(argentina_ddbs, NA_real_), "whole number")
+      expect_error(ddbs_generate_points(argentina_ddbs, 10, seed = 1.5), "whole number")
+      expect_error(ddbs_generate_points(argentina_ddbs, 10, seed = "a"), "numeric")
     })
 
     it("validates x argument type", {

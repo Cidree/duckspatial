@@ -16,7 +16,8 @@ the global verbosity set with \code{\link[=ddbs_options]{ddbs_options()}}.}
 \item{extension}{name of the extension to load, default is "spatial"}
 
 \item{create_macros}{if TRUE (default), it creates macros that allow
-some functions to be used within dplyr pipelines}
+some functions to be used within dplyr pipelines. They are not created
+again when the connection already has them}
 }
 \value{
 TRUE (invisibly) for successful installation
