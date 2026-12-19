@@ -386,3 +386,104 @@ describe("ddbs_filter() bounding-box pre-filter", {
 
   ddbs_stop_conn(conn)
 })
+
+
+describe("ddbs_filter() on a Parquet scan (#234)", {
+  conn <- ddbs_temp_conn()
+  ddbs_load(conn, quiet = TRUE)
+
+  ## Hilbert-sorted points in small row groups, as native GeoParquet v2
+  DBI::dbExecute(conn, "
+    CREATE TABLE pq_raw AS
+    SELECT range::INT AS id, ST_Point(random() * 360 - 180, random() * 180 - 90)::GEOMETRY('EPSG:4326') AS geom
+    FROM range(20000)
+  ")
+  path <- tempfile(fileext = ".parquet")
+  DBI::dbExecute(conn, glue::glue("
+    COPY (SELECT * FROM pq_raw ORDER BY ST_Hilbert(geom, ST_Extent(ST_MakeEnvelope(-180, -90, 180, 90))))
+    TO '{path}' (FORMAT parquet, ROW_GROUP_SIZE 2048, GEOPARQUET_VERSION 'V2')
+  "))
+  pts <- ddbs_open_dataset(path, conn = conn)
+  pts_sf <- ddbs_collect(pts)
+
+  ## a single, non-rectangular polygon (Argentina) and several features
+  arg <- argentina_sf[, 0]
+  several <- countries_sf[, 0]
+
+  expected <- function(y, pred) {
+    sf_pred <- get(paste0("st_", pred), asNamespace("sf"))
+    sort(sf::st_filter(pts_sf, y, .predicate = sf_pred)$id)
+  }
+
+  it("is only recorded for a plain Parquet scan", {
+    expect_type(attr(pts, "parquet_scan"), "list")
+    expect_match(attr(pts, "parquet_scan")$scan, "^read_parquet\\(")
+    boxed <- ddbs_open_dataset(path, conn = conn, spatial_filter_box = c(0, 0, 10, 10))
+    expect_null(attr(boxed, "parquet_scan"))
+    expect_null(attr(nc_ddbs, "parquet_scan"))
+  })
+
+  it("gives the same rows as the JOIN path for intersects-family predicates", {
+    for (pred in c("intersects", "within", "covered_by")) {
+      res <- ddbs_filter(pts, arg, predicate = pred, mode = "sf", quiet = TRUE)
+      expect_equal(sort(res$id), expected(arg, pred), info = pred)
+    }
+    ## duckspatial_df and name outputs
+    expect_equal(sort(dplyr::pull(ddbs_filter(pts, arg, quiet = TRUE), id)), expected(arg, "intersects"))
+    ddbs_filter(pts, arg, conn = conn, name = "pq_out", quiet = TRUE)
+    expect_equal(sort(DBI::dbGetQuery(conn, "SELECT id FROM pq_out")$id), expected(arg, "intersects"))
+  })
+
+  it("keeps the order of the Parquet rows", {
+    res <- ddbs_filter(pts, arg, mode = "sf", quiet = TRUE)
+    expect_equal(res$id, pts_sf$id[pts_sf$id %in% res$id])
+  })
+
+  it("puts the filter on the scan, so DuckDB skips row groups", {
+    src <- parquet_scan_filter_sql(conn, pts, .ddbs_get_query_list(pts, conn), "geom", ddbs_crs(pts), "ST_Intersects",
+                                   .ddbs_get_query_list(arg, conn), "geometry")
+    expect_match(src, "read_parquet\\(.*WHERE ST_Intersects")
+    plan <- paste(DBI::dbGetQuery(conn, paste("EXPLAIN ANALYZE SELECT COUNT(*) FROM", src))[[2]], collapse = "\n")
+    scanned <- as.integer(regmatches(plan, regexec("Row Groups Scanned: ([0-9]+) / ([0-9]+)", plan))[[1]][2:3])
+    expect_lt(scanned[1], scanned[2])
+  })
+
+  it("falls back to the JOIN path when it does not apply", {
+    y_list <- .ddbs_get_query_list(arg, conn)
+    ## several features in y
+    expect_null(parquet_scan_filter_sql(conn, pts, .ddbs_get_query_list(pts, conn), "geom", ddbs_crs(pts), "ST_Intersects",
+                                        .ddbs_get_query_list(several, conn), "geometry"))
+    ## predicates that match outside y
+    for (pred in c("ST_Disjoint", "ST_DWithin", "ST_Intersects_Extent")) {
+      expect_null(parquet_scan_filter_sql(conn, pts, .ddbs_get_query_list(pts, conn), "geom", ddbs_crs(pts), pred, y_list, "geometry"))
+    }
+    ## x transformed with dplyr
+    pts_f <- dplyr::filter(pts, id > 100)
+    expect_null(parquet_scan_filter_sql(conn, pts_f, .ddbs_get_query_list(pts_f, conn), "geom", ddbs_crs(pts), "ST_Intersects", y_list, "geometry"))
+
+    ## results are still right on these paths
+    expect_equal(
+      sort(ddbs_filter(pts, several, mode = "sf", quiet = TRUE)$id),
+      expected(several, "intersects")
+    )
+    expect_equal(
+      sort(ddbs_filter(pts_f, arg, mode = "sf", quiet = TRUE)$id),
+      setdiff(expected(arg, "intersects"), 0:100)
+    )
+    expect_equal(
+      sort(ddbs_filter(pts, arg, predicate = "disjoint", mode = "sf", quiet = TRUE)$id),
+      expected(arg, "disjoint")
+    )
+  })
+
+  it("keeps a CRS given when opening", {
+    pts_crs <- ddbs_open_dataset(path, conn = conn, crs = "EPSG:4258")
+    expect_true(attr(pts_crs, "parquet_scan")$crs_wrapped)
+    arg_4258 <- sf::st_set_crs(sf::st_set_crs(arg, NA), 4258)
+    res <- ddbs_filter(pts_crs, arg_4258, quiet = TRUE)
+    expect_equal(ddbs_crs(res), sf::st_crs("EPSG:4258"))
+    expect_equal(sort(dplyr::pull(res, id)), expected(arg, "intersects"))
+  })
+
+  ddbs_stop_conn(conn)
+})

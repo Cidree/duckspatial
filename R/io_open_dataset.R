@@ -550,7 +550,7 @@ ddbs_open_dataset <- function(path,
     # returns a bare GEOMETRY even when a .prj exists, and a `crs` override
     # must replace the file's CRS), so that SQL-level consumers such as
     # GeoParquet export see the same CRS as the R attribute
-    ddbs_set_view_geometry_crs(
+    crs_wrapped <- ddbs_set_view_geometry_crs(
       conn = conn,
       view_name = view_name,
       view_from = view_from,
@@ -561,12 +561,21 @@ ddbs_open_dataset <- function(path,
 
     # Return duckspatial if there's geometry col
     result <- new_duckspatial_df(
-      duck_tbl, 
-      crs = crs, 
-      geom_col = geom_col, 
+      duck_tbl,
+      crs = crs,
+      geom_col = geom_col,
       source_table = view_name,
       source_conn = conn
-    )    
+    )
+
+    # A plain Parquet scan with a GEOMETRY column: ddbs_filter() puts its
+    # filter directly on the scan, as DuckDB only checks it against the
+    # row-group statistics there (see parquet_scan_filter_sql())
+    geom_type <- view_cols$column_type[view_cols$column_name == geom_col][1]
+    if (is_likely_parquet && identical(as.character(view_from), as.character(scan_query)) &&
+        grepl("^GEOMETRY(\\(|$)", geom_type, ignore.case = TRUE)) {
+      attr(result, "parquet_scan") <- list(scan = scan_query, crs_wrapped = isTRUE(crs_wrapped))
+    }
 
     return(result)
 }

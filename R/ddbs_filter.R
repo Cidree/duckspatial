@@ -168,17 +168,32 @@ ddbs_filter <- function(
     ## v1 share the same numbering.
     ## The bounding-box pre-filter (see bbox_prefilter_sql()) lets DuckDB skip
     ## the row groups of x that are far from y, e.g. in Hilbert-sorted data.
-    prefilter <- bbox_prefilter_sql(target_conn, sel_pred, x_geom, y_list, y_geom)
-    base.query <- glue::glue("
-        WITH v1 AS MATERIALIZED (SELECT *, row_number() OVER () AS ddbs_rid_x FROM {x_list$query_name}{prefilter})
-        SELECT
-            v1.* EXCLUDE (ddbs_rid_x) REPLACE({.ddbs_sql_geom(st_function, name, crs_x, mode)} AS {.ddbs_sql_ident(x_geom)})
-        FROM v1
-        WHERE v1.ddbs_rid_x IN (
-            SELECT v1.ddbs_rid_x FROM v1 JOIN {y_list$query_name} v2 ON {st_predicate}
-        )
-        ORDER BY v1.ddbs_rid_x
-    ")
+    ## When x is a plain Parquet scan and y a single geometry, the scan itself
+    ## is filtered with ST_Intersects() (see parquet_scan_filter_sql()). For
+    ## intersects that is the whole answer, so the JOIN is skipped.
+    scan_src <- parquet_scan_filter_sql(target_conn, x, x_list, x_geom, crs_x, sel_pred, y_list, y_geom)
+    if (!is.null(scan_src) && sel_pred == "ST_Intersects") {
+        base.query <- glue::glue("
+            SELECT * REPLACE({.ddbs_sql_geom(.ddbs_sql_ident(x_geom), name, crs_x, mode)} AS {.ddbs_sql_ident(x_geom)})
+            FROM {scan_src}
+        ")
+    } else {
+        x_src <- if (is.null(scan_src)) {
+            paste0(x_list$query_name, bbox_prefilter_sql(target_conn, sel_pred, x_geom, y_list, y_geom))
+        } else {
+            scan_src
+        }
+        base.query <- glue::glue("
+            WITH v1 AS MATERIALIZED (SELECT *, row_number() OVER () AS ddbs_rid_x FROM {x_src})
+            SELECT
+                v1.* EXCLUDE (ddbs_rid_x) REPLACE({.ddbs_sql_geom(st_function, name, crs_x, mode)} AS {.ddbs_sql_ident(x_geom)})
+            FROM v1
+            WHERE v1.ddbs_rid_x IN (
+                SELECT v1.ddbs_rid_x FROM v1 JOIN {y_list$query_name} v2 ON {st_predicate}
+            )
+            ORDER BY v1.ddbs_rid_x
+        ")
+    }
 
 
     # 3. Table creation if name is provided, or 
@@ -234,4 +249,63 @@ bbox_prefilter_sql <- function(conn, predicate, x_geom, y_list, y_geom) {
     if (is.null(ext) || nrow(ext) != 1 || anyNA(ext) || !all(is.finite(unlist(ext)))) return("")
     coords <- paste(sprintf("%.17g", unlist(ext[1, c("xmin", "ymin", "xmax", "ymax")])), collapse = ", ")
     glue::glue(" WHERE ST_Intersects_Extent({.ddbs_sql_ident(x_geom)}, ST_MakeEnvelope({coords}))")
+}
+
+
+
+#' Spatial filter on the Parquet scan of x, for ddbs_filter()
+#'
+#' When `x` is a Parquet dataset opened with `ddbs_open_dataset()` and not
+#' transformed since, and `y` is a single geometry, builds the scan of `x`
+#' with `ST_Intersects()` against the constant WKB of `y` in its `WHERE`. In
+#' DuckDB 2.0.1 only a filter in the same `SELECT` as `read_parquet()` is
+#' checked against the row-group statistics: behind a view or a subquery it
+#' is not. The CRS set on the view by `ddbs_open_dataset()` is set again on
+#' top; the constant has no CRS, so it can be compared with any.
+#'
+#' @param conn DuckDB connection.
+#' @param x Input `x` of `ddbs_filter()`, after `.ddbs_resolve_conn()`.
+#' @param x_list,y_list Query lists of `x` and `y`, from `.ddbs_get_query_list()`.
+#' @param x_geom,y_geom Geometry column names of `x` and `y`.
+#' @param crs_x CRS of `x`.
+#' @param predicate DuckDB predicate function, from `get_st_predicate()`.
+#' @returns A parenthesized subquery to use as the source of `x`, or `NULL`
+#'   when it does not apply: `x` is not a plain Parquet scan, the predicate
+#'   can match features that do not intersect `y`, or `y` has not exactly one
+#'   non-empty geometry.
+#' @keywords internal
+#' @noRd
+parquet_scan_filter_sql <- function(conn, x, x_list, x_geom, crs_x, predicate, y_list, y_geom) {
+    scan <- attr(x, "parquet_scan")
+    if (is.null(scan) || !identical(attr(x, "source_conn"), conn)) return(NULL)
+    ## a transformed x is rendered to a new view, not its source table
+    source_table <- attr(x, "source_table")
+    if (is.null(source_table) ||
+        !identical(x_list$query_name, .ddbs_get_query_name(source_table)$query_name)) return(NULL)
+    ## predicates that imply ST_Intersects()
+    intersecting <- c(
+        "ST_Intersects", "ST_Covers", "ST_Touches", "ST_Contains", "ST_ContainsProperly",
+        "ST_Within", "ST_WithinProperly", "ST_Equals", "ST_Overlaps", "ST_Crosses", "ST_CoveredBy"
+    )
+    if (!predicate %in% intersecting) return(NULL)
+
+    g <- .ddbs_sql_ident(y_geom)
+    hex <- tryCatch(
+        DBI::dbGetQuery(conn, glue::glue("
+            SELECT hex(ST_AsWKB({g})) AS h FROM {y_list$query_name}
+            WHERE {g} IS NOT NULL AND NOT ST_IsEmpty({g}) LIMIT 2
+        "))$h,
+        error = function(e) NULL
+    )
+    if (length(hex) != 1) return(NULL)
+
+    q_geom <- .ddbs_sql_ident(x_geom)
+    src <- glue::glue(
+        "(SELECT * FROM {scan$scan} WHERE ST_Intersects({q_geom}, ST_GeomFromWKB(from_hex('{hex}'))))"
+    )
+    if (isTRUE(scan$crs_wrapped)) {
+        q_crs <- .ddbs_sql_string(conn, crs_to_duckdb_literal(crs_x)$literal)
+        src <- glue::glue("(SELECT * REPLACE (ST_SetCRS({q_geom}, {q_crs}) AS {q_geom}) FROM {src})")
+    }
+    src
 }

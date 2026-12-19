@@ -17,6 +17,8 @@
 
 * `ddbs_open_dataset()` opens files 3 to 4 times faster: it opens the file fewer times to read its columns and CRS, and no longer re-creates the SQL macros on every call. With a 200,000-point file, a GeoParquet opens in 12 ms instead of 48 ms, and a GeoJSON, which GDAL parses in full each time it is opened, in 0.6 s instead of 2.3 s. `ddbs_load()`, and so `ddbs_write_dataset()`, also skip the macros when the connection already has them.
 
+* `ddbs_filter()` applies `ST_Intersects()` directly on the Parquet scan when `x` is a Parquet dataset from `ddbs_open_dataset()`, not transformed since, and `y` is a single geometry, so DuckDB skips the row groups outside `y`. With `predicate = "intersects"` it is as fast as `ddbs_open_dataset(spatial_filter = ...)`: for 4 million Hilbert-sorted points and a 4,096-segment polygon (608,346 matches), 0.4 s instead of 2.3 s. The other predicates that imply an intersection (`"within"`, `"touches"`, …) use it as a pre-filter (#234).
+
 ## BUG FIXES
 
 * `ddbs_open_dataset()` now reads the CRS of the layer given in `layer` from the file metadata; previously it always read the CRS of the first layer.
