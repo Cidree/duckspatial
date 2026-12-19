@@ -71,7 +71,7 @@
 
 * `ddbs_filter()` now first keeps only the features of `x` whose bounding box intersects the extent of `y` (except for `disjoint` and `dwithin`). DuckDB can check this against the bounding box of each row group, so on Hilbert-sorted tables and GeoParquet files `ddbs_filter()` reads only the row groups near `y` (#226).
 
-* `ddbs_open_dataset()` gains `spatial_filter` and `spatial_filter_box`, which now also work for Parquet files. The filter is applied directly on the file scan, so with native-geometry Parquet (`geoparquet_version = "v2"`) DuckDB skips the row groups outside it, best with `sort = "hilbert"`. `gdal_spatial_filter` and `gdal_spatial_filter_box` are deprecated in favour of them (#228).
+* `ddbs_open_dataset()` gains `spatial_filter` and `spatial_filter_box`, which now also work for Parquet files. The filter is applied directly on the file scan, so with native-geometry Parquet (`geoparquet_version = "v2"`) DuckDB skips the row groups outside it, best with `sort = "hilbert"`. For GeoParquet 1.1 files that declare a bounding-box column (`covering`, as in Overture Maps), the filter is also checked against that column, so DuckDB can skip row groups of plain-WKB files too (#223). `gdal_spatial_filter` and `gdal_spatial_filter_box` are deprecated in favour of them (#228).
 
 * `ddbs_options()` gains `verbosity` (`"quiet"`, `"info"` or `"debug"`) to control informational messages globally. The default `"info"` shows useful notes but not success confirmations; `quiet = TRUE` still silences a single call, and warnings are always shown (#81).
 

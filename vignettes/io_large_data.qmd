@@ -282,14 +282,14 @@ ddbs_write_dataset(
   buildings_ddbs,
   "buildings.parquet",
   sort = "hilbert",
-  geoparquet_version = "v2",
+  geoparquet_version = "both",
   parquet_row_group_size = 10000
 )
 ```
 
 Two other arguments matter here:
 
-* `geoparquet_version = "v2"` stores geometries with the native Parquet `GEOMETRY` type, which keeps a bounding box for each row group. Readers such as DuckDB use it to skip row groups. Some older readers cannot read this type yet.
+* `geoparquet_version = "both"` (or `"v2"`) stores geometries with the native Parquet `GEOMETRY` type, which keeps a bounding box for each row group. Readers such as DuckDB use it to skip row groups. `"both"` also writes GeoParquet 1.0 metadata, so readers that only understand GeoParquet 1.x can still find the geometry column, but some older readers cannot read the native type yet. With DuckDB's default (GeoParquet 1.0, plain WKB) there are no geometry statistics, so every row group is read. You don't need to add a bounding-box column to the data: with the native type it makes the file larger without skipping more row groups.
 * `parquet_row_group_size` sets the number of rows per row group. Smaller row groups cover smaller areas, so a filter can skip more of the file, but they make the file slightly larger.
 
 The order is lost when the output is split into several files, so `sort` is ignored (with a warning) with `partitioning` or the options that split the output.
@@ -352,7 +352,7 @@ ddbs_stop_conn(conn)
 
 If you filter with `dplyr::filter()` instead, add `ST_Intersects_Extent()` with the same geometry before `ST_Intersects()`, as in `filter(x, ST_Intersects_Extent(geom, box), ST_Intersects(geom, box))`. Datasets opened with `ddbs_open_dataset()`, and the results of most duckspatial functions, are views, and DuckDB can't use the row-group bounding boxes for `ST_Intersects()` through a view, but it can for `ST_Intersects_Extent()`.
 
-If you only need one area of a large file, you can also filter it when opening it. With `spatial_filter_box` (or `spatial_filter`, a WKB geometry), `ddbs_open_dataset()` puts the filter directly on the file scan, so DuckDB skips the row groups outside the box. For a remote file, those row groups are never downloaded:
+If you only need one area of a large file, you can also filter it when opening it. With `spatial_filter_box` (or `spatial_filter`, a WKB geometry), `ddbs_open_dataset()` puts the filter directly on the file scan, so DuckDB skips the row groups outside the box. For a remote file, those row groups are never downloaded. GeoParquet 1.1 files written by other tools (e.g. Overture Maps) often store plain WKB with a bounding-box column declared in their metadata (`covering`). `ddbs_open_dataset()` then also compares that column with the filter, so DuckDB can skip row groups in these files too:
 
 ```{r}
 #| eval: false

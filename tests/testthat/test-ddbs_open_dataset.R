@@ -929,6 +929,64 @@ describe("ddbs_open_dataset() spatial filters", {
     )
   })
 
+  it("uses the bounding-box column declared by GeoParquet 1.1 (covering)", {
+    conn <- ddbs_temp_conn()
+    ddbs_load(conn, quiet = TRUE)
+    # Hilbert-sorted WKB points with a bbox column, as in Overture files.
+    # Plain WKB has no geometry statistics: only the bbox column can skip
+    # row groups
+    src <- "
+      SELECT i AS id, ST_AsWKB(g) AS geometry,
+             struct_pack(xmin := ST_XMin(g), ymin := ST_YMin(g),
+                         xmax := ST_XMax(g), ymax := ST_YMax(g)) AS bbox
+      FROM (SELECT i, ST_Point((i % 300) / 3, (i // 300) / 3) AS g FROM range(90000) t(i))
+      ORDER BY ST_Hilbert(g, ST_MakeBox2D(ST_Point(0, 0), ST_Point(100, 100)))
+    "
+    geo <- paste0(
+      '{"version":"1.1.0","primary_column":"geometry","columns":{"geometry":',
+      '{"encoding":"WKB","geometry_types":["Point"],"covering":{"bbox":{',
+      '"xmin":["bbox","xmin"],"ymin":["bbox","ymin"],',
+      '"xmax":["bbox","xmax"],"ymax":["bbox","ymax"]}}}}}'
+    )
+    f_cov <- tempfile(fileext = ".parquet")
+    f_plain <- tempfile(fileext = ".parquet")
+    on.exit(unlink(c(f_cov, f_plain)), add = TRUE)
+    DBI::dbExecute(conn, glue::glue(
+      "COPY ({src}) TO '{f_cov}' (FORMAT parquet, ROW_GROUP_SIZE 3000, KV_METADATA {{geo: '{geo}'}})"
+    ))
+    DBI::dbExecute(conn, glue::glue(
+      "COPY (SELECT id, geometry FROM '{f_cov}') TO '{f_plain}' (FORMAT parquet, ROW_GROUP_SIZE 3000)"
+    ))
+
+    scanned <- function(ds) {
+      plan <- paste(DBI::dbGetQuery(conn, paste0(
+        "EXPLAIN ANALYZE ", dbplyr::sql_render(dplyr::count(ds))
+      ))[[2]], collapse = "\n")
+      as.integer(regmatches(plan, regexec("Row Groups Scanned: ([0-9]+) / ([0-9]+)", plan))[[1]][2:3])
+    }
+    circle <- DBI::dbGetQuery(conn, "SELECT ST_AsWKB(ST_Buffer(ST_Point(40.5, 40.5), 0.5)) w")$w[[1]]
+    filters <- list(
+      list(spatial_filter_box = c(40, 40, 41, 41)),
+      list(spatial_filter = circle),
+      list(spatial_filter = circle, spatial_filter_box = c(40, 40, 40.6, 41))
+    )
+    for (args in filters) {
+      ds_cov <- do.call(ddbs_open_dataset, c(list(f_cov, conn = conn), args))
+      ds_plain <- do.call(ddbs_open_dataset, c(list(f_plain, conn = conn), args))
+      # bbox alone would keep extra rows: the exact filter must still apply
+      ids <- sort(dplyr::pull(ds_cov, id))
+      expect_gt(length(ids), 0)
+      expect_identical(ids, sort(dplyr::pull(ds_plain, id)))
+      expect_lt(scanned(ds_cov)[1], scanned(ds_cov)[2])
+      expect_identical(scanned(ds_plain)[1], scanned(ds_plain)[2])
+    }
+
+    # union_by_name could give NULL bounds for files without the column
+    ds <- ddbs_open_dataset(f_cov, conn = conn, spatial_filter_box = c(40, 40, 41, 41),
+                            parquet_union_by_name = TRUE)
+    expect_identical(scanned(ds)[1], scanned(ds)[2])
+  })
+
   it("warns that the filters are ignored for DuckDB database files", {
     f <- tempfile(fileext = ".duckdb")
     on.exit(unlink(f), add = TRUE)

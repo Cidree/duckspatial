@@ -57,7 +57,10 @@
 #'     the row groups whose bounding box is outside the filter. This works best
 #'     when rows are spatially sorted (\code{sort = "hilbert"}), and for remote
 #'     files the skipped row groups are never downloaded. GeoParquet 1.0 files
-#'     are filtered too, but every row group is read.
+#'     are filtered too, but every row group is read, unless the file declares
+#'     a bounding-box column (GeoParquet 1.1 \code{covering}, as in Overture
+#'     Maps files): the filter is then also checked against that column, which
+#'     lets DuckDB skip row groups.
 #' }
 #' They are ignored (with a warning) for Shapefiles read with
 #' \code{read_shp_mode = "ST_ReadSHP"} and for DuckDB database files.
@@ -275,10 +278,14 @@ ddbs_open_dataset <- function(path,
           DBI::dbGetQuery(conn, glue::glue("DESCRIBE SELECT * FROM {scan_query}"))
       }, error = function(e) NULL)
 
+      # GeoParquet `geo` metadata (only the file footer), kept for the
+      # spatial filters below
+      geo_meta <- NULL
       if (is.null(geom_col)) {
          # GeoParquet declares its primary geometry column, which need not
          # be the first one
-         primary <- get_parquet_geometry_metadata(path, conn)$primary_column
+         geo_meta <- get_parquet_geometry_metadata(path, conn)
+         primary <- geo_meta$primary_column
          if (!is.null(primary) && !is.null(try_cols) &&
              primary %in% try_cols$column_name) {
              geom_col <- ddbs_describe_geometry_col(try_cols, primary)
@@ -334,13 +341,24 @@ ddbs_open_dataset <- function(path,
           } else {
               try_cols$column_type[try_cols$column_name == geom_col][1]
           }
+          # A bounding-box column declared by GeoParquet 1.1 (`covering`, as
+          # in Overture) has min/max statistics, so comparing it lets DuckDB
+          # skip row groups of files without native geometry statistics.
+          # Not with union_by_name: files without the column would give NULL
+          # bounds and lose their rows
+          covering <- NULL
+          if (!isTRUE(parquet_union_by_name)) {
+              geo_meta <- geo_meta %||% get_parquet_geometry_metadata(path, conn)
+              covering <- parquet_covering_bbox(geo_meta, geom_col, try_cols$column_name)
+          }
           spatial_where <- spatial_filter_sql(
               conn = conn,
               geom_col = geom_col,
               filter = spatial_filter,
               box = spatial_filter_box,
               keep_wkb = grepl("BLOB", geom_type %||% "", ignore.case = TRUE),
-              call = fn_call
+              call = fn_call,
+              covering = covering
           )
           view_from <- glue::glue("(SELECT * FROM {view_from} WHERE {spatial_where})")
       }
@@ -621,9 +639,14 @@ validate_spatial_filters <- function(filter, box, call) {
 #' @param geom_col Name of the geometry column of the scan.
 #' @param keep_wkb Whether the geometry column is WKB (`gdal_keep_wkb = TRUE`,
 #'   or a plain BLOB column in Parquet).
+#' @param covering Bounding-box columns of a GeoParquet 1.1 file, from
+#'   `parquet_covering_bbox()`, or `NULL`. When given, each filter is preceded
+#'   by a comparison of these columns with its extent, which DuckDB checks
+#'   against their row-group statistics. The exact filter is kept after it.
 #' @return SQL condition (character), or `NULL` when no filter is set.
 #' @noRd
-spatial_filter_sql <- function(conn, geom_col, filter, box, keep_wkb, call) {
+spatial_filter_sql <- function(conn, geom_col, filter, box, keep_wkb, call,
+                               covering = NULL) {
   if (is.null(filter) && is.null(box)) return(NULL)
 
   if (is.null(geom_col) || is.na(geom_col)) {
@@ -636,16 +659,63 @@ spatial_filter_sql <- function(conn, geom_col, filter, box, keep_wkb, call) {
   g <- as.character(DBI::dbQuoteIdentifier(conn, geom_col))
   g <- if (keep_wkb) glue::glue("ST_GeomFromWKB({g})") else glue::glue("{g}::GEOMETRY")
 
+  # Comparison of the covering columns with a c(xmin, ymin, xmax, ymax) extent
+  covering_cond <- function(ext) {
+    if (is.null(covering) || length(ext) != 4 || !all(is.finite(ext))) return(NULL)
+    col <- vapply(covering, function(p) {
+      paste(DBI::dbQuoteIdentifier(conn, p), collapse = ".")
+    }, character(1))
+    xy <- sprintf("%.17g", ext)
+    glue::glue(
+      "{col['xmin']} <= {xy[3]} AND {col['xmax']} >= {xy[1]} AND ",
+      "{col['ymin']} <= {xy[4]} AND {col['ymax']} >= {xy[2]}"
+    )
+  }
+
   conds <- character()
   if (!is.null(box)) {
     xy <- sprintf("%.17g", box)
+    conds <- c(conds, covering_cond(box))
     conds <- c(conds, glue::glue("{g} && ST_MakeEnvelope({xy[1]}, {xy[2]}, {xy[3]}, {xy[4]})"))
   }
   if (!is.null(filter)) {
     hex <- if (is.raw(filter)) paste0(as.character(filter), collapse = "") else filter
-    conds <- c(conds, glue::glue("ST_Intersects({g}, ST_GeomFromWKB(from_hex('{hex}')))"))
+    wkb <- glue::glue("ST_GeomFromWKB(from_hex('{hex}'))")
+    if (!is.null(covering)) {
+      ext <- tryCatch(
+        unlist(DBI::dbGetQuery(conn, glue::glue(
+          "SELECT ST_XMin(g), ST_YMin(g), ST_XMax(g), ST_YMax(g) FROM (SELECT {wkb} AS g)"
+        ))[1, ]),
+        error = function(e) NULL
+      )
+      conds <- c(conds, covering_cond(ext))
+    }
+    conds <- c(conds, glue::glue("ST_Intersects({g}, {wkb})"))
   }
   paste(conds, collapse = " AND ")
+}
+
+#' Bounding-box columns declared by GeoParquet 1.1 metadata
+#'
+#' GeoParquet 1.1 can declare, for a geometry column, a struct column with the
+#' bounding box of each row (`covering.bbox`). Each bound is a path, e.g.
+#' `["bbox", "xmin"]`.
+#'
+#' @param meta Parsed `geo` metadata, from `get_parquet_geometry_metadata()`.
+#' @param geom_col Geometry column.
+#' @param cols Column names of the scan.
+#' @return A named list (`xmin`, `ymin`, `xmax`, `ymax`) of character paths, or
+#'   `NULL` when the column declares none or the declared column is missing.
+#' @noRd
+parquet_covering_bbox <- function(meta, geom_col, cols) {
+  if (is.null(geom_col) || is.na(geom_col)) return(NULL)
+  bbox <- meta$columns[[geom_col]]$covering$bbox
+  keys <- c("xmin", "ymin", "xmax", "ymax")
+  if (!is.list(bbox) || !all(keys %in% names(bbox))) return(NULL)
+  paths <- lapply(bbox[keys], function(p) as.character(unlist(p)))
+  valid <- vapply(paths, function(p) length(p) >= 1 && !anyNA(p) && all(nzchar(p)), logical(1))
+  if (!all(valid) || !all(vapply(paths, `[`, character(1), 1) %in% cols)) return(NULL)
+  paths
 }
 
 #' Columns of a temporary view, from the catalog

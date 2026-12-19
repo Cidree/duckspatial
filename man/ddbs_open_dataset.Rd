@@ -111,7 +111,10 @@ with \code{ddbs_write_dataset(geoparquet_version = "v2")}), DuckDB skips
 the row groups whose bounding box is outside the filter. This works best
 when rows are spatially sorted (\code{sort = "hilbert"}), and for remote
 files the skipped row groups are never downloaded. GeoParquet 1.0 files
-are filtered too, but every row group is read.
+are filtered too, but every row group is read, unless the file declares
+a bounding-box column (GeoParquet 1.1 \code{covering}, as in Overture
+Maps files): the filter is then also checked against that column, which
+lets DuckDB skip row groups.
 }
 They are ignored (with a warning) for Shapefiles read with
 \code{read_shp_mode = "ST_ReadSHP"} and for DuckDB database files.
