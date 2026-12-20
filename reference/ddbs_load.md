@@ -29,7 +29,8 @@ ddbs_load(conn, quiet = FALSE, extension = "spatial", create_macros = TRUE)
 - create_macros:
 
   if TRUE (default), it creates macros that allow some functions to be
-  used within dplyr pipelines
+  used within dplyr pipelines. They are not created again when the
+  connection already has them
 
 ## Value
 

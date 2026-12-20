@@ -315,9 +315,12 @@ formats.</p></dd>
 <dd><p>Spatial row order (Parquet only). <code>NULL</code> (default) keeps the
 current order; <code>"hilbert"</code> orders rows along a Hilbert curve over the
 extent of <code>data</code> (<code>ST_Hilbert()</code>), so nearby features are stored
-together. Combine with <code>geoparquet_version = "v2"</code> and a smaller
-<code>parquet_row_group_size</code> so readers can skip row groups outside a
-bounding box. Writing is slower because the data is fully sorted.
+together. Combine with <code>geoparquet_version = "both"</code> (or <code>"v2"</code>) and a
+smaller <code>parquet_row_group_size</code> so readers can skip row groups outside a
+bounding box: the native <code>GEOMETRY</code> type stores the bounding box of each
+row group, so no extra bounding-box column is needed. GeoParquet 1.0
+files (<code>"v1"</code>, the default) have no geometry statistics, and readers
+read every row group. Writing is slower because the data is fully sorted.
 Ignored (with a warning) for other formats and for writes split into
 several files (partitioning, <code>PER_THREAD_OUTPUT</code>, <code>FILE_SIZE_BYTES</code>).</p></dd>
 

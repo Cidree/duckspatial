@@ -195,7 +195,7 @@
       <img src="../logo.png" class="logo" alt=""><h1>Reading and writing large spatial data</h1>
 
 
-      <p class="date">2026-12-13</p>
+      <p class="date">2026-12-20</p>
 
       <small class="dont-index">Source: <a href="https://github.com/Cidree/duckspatial/blob/main/vignettes/io_large_data.qmd" class="external-link"><code>vignettes/io_large_data.qmd</code></a></small>
       <div class="d-none name"><code></code></div>
@@ -232,7 +232,7 @@
 <span>  <span class="fu"><a href="https://rdrr.io/r/base/system.file.html" class="external-link">system.file</a></span><span class="op">(</span><span class="st">"spatial/countries.geojson"</span>, package <span class="op">=</span> <span class="st">"duckspatial"</span><span class="op">)</span></span>
 <span><span class="op">)</span></span>
 <span><span class="co">#&gt; duckdb keeps downloaded extensions and secrets in a temporary directory:</span></span>
-<span><span class="co">#&gt; ℹ /tmp/Rtmp45LKTy/duckdb</span></span>
+<span><span class="co">#&gt; ℹ /tmp/RtmppuCgrq/duckdb</span></span>
 <span><span class="co">#&gt; This is removed when the R session ends.</span></span>
 <span><span class="co">#&gt; • Extensions are re-downloaded each session.</span></span>
 <span><span class="co">#&gt; • Secrets are lost.</span></span>
@@ -250,7 +250,7 @@
 <span><span class="co">#&gt; # Use ddbs_collect() or st_as_sf() to materialize to sf</span></span>
 <span><span class="co">#&gt; #</span></span>
 <span><span class="co">#&gt; # A query:  ?? x 8</span></span>
-<span><span class="co">#&gt; # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1020-azure:R 4.6.2/:memory:]</span></span>
+<span><span class="co">#&gt; # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1021-aws:R 4.6.2/:memory:]</span></span>
 <span><span class="co">#&gt;    OGC_FID CNTR_ID NAME_ENGL          ISO3_CODE CNTR_NAME FID   date       geom </span></span>
 <span><span class="co">#&gt;      &lt;dbl&gt; &lt;chr&gt;   &lt;chr&gt;              &lt;chr&gt;     &lt;chr&gt;     &lt;chr&gt; &lt;date&gt;     &lt;wk_&gt;</span></span>
 <span><span class="co">#&gt;  1       0 AR      Argentina          ARG       Argentina AR    2021-01-01 &lt;POL…</span></span>
@@ -330,7 +330,7 @@
 <span><span class="co">#&gt; # Use ddbs_collect() or st_as_sf() to materialize to sf</span></span>
 <span><span class="co">#&gt; #</span></span>
 <span><span class="co">#&gt; # A query:  ?? x 4</span></span>
-<span><span class="co">#&gt; # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1020-azure:R 4.6.2/:memory:]</span></span>
+<span><span class="co">#&gt; # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1021-aws:R 4.6.2/:memory:]</span></span>
 <span><span class="co">#&gt;    NAME_ENGL      ISO3_CODE area_km2 geom                                       </span></span>
 <span><span class="co">#&gt;    &lt;chr&gt;          &lt;chr&gt;        &lt;dbl&gt; &lt;wk_wkb&gt;                                   </span></span>
 <span><span class="co">#&gt;  1 Spain          ESP        493511. &lt;POLYGON ((3367336 2324216, 3371029 231752…</span></span>
@@ -400,7 +400,7 @@
 <span><span class="co">#&gt; # Use ddbs_collect() or st_as_sf() to materialize to sf</span></span>
 <span><span class="co">#&gt; #</span></span>
 <span><span class="co">#&gt; # A query:  ?? x 4</span></span>
-<span><span class="co">#&gt; # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1020-azure:R 4.6.2/:memory:]</span></span>
+<span><span class="co">#&gt; # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1021-aws:R 4.6.2/:memory:]</span></span>
 <span><span class="co">#&gt;    NAME_ENGL      ISO3_CODE area_km2 geom                                       </span></span>
 <span><span class="co">#&gt;    &lt;chr&gt;          &lt;chr&gt;        &lt;dbl&gt; &lt;wk_wkb&gt;                                   </span></span>
 <span><span class="co">#&gt;  1 Spain          ESP        493511. &lt;POLYGON ((3367336 2324216, 3371029 231752…</span></span>
@@ -442,7 +442,7 @@
 <span><span class="op">)</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/count.html" class="external-link">count</a></span><span class="op">(</span><span class="va">class</span><span class="op">)</span></span>
 <span><span class="co">#&gt; # A query:  ?? x 2</span></span>
-<span><span class="co">#&gt; # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1020-azure:R 4.6.2/:memory:]</span></span>
+<span><span class="co">#&gt; # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1021-aws:R 4.6.2/:memory:]</span></span>
 <span><span class="co">#&gt;   class     n</span></span>
 <span><span class="co">#&gt;   &lt;chr&gt; &lt;dbl&gt;</span></span>
 <span><span class="co">#&gt; 1 C       316</span></span>
@@ -469,7 +469,7 @@
 <span></span>
 <span><span class="va">conn</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ddbs_create_conn.html">ddbs_create_conn</a></span><span class="op">(</span><span class="va">db_path</span><span class="op">)</span></span>
 <span><span class="co">#&gt; duckdb keeps downloaded extensions and secrets in a temporary directory:</span></span>
-<span><span class="co">#&gt; ℹ /tmp/Rtmp45LKTy/duckdb</span></span>
+<span><span class="co">#&gt; ℹ /tmp/RtmppuCgrq/duckdb</span></span>
 <span><span class="co">#&gt; This is removed when the R session ends.</span></span>
 <span><span class="co">#&gt; • Extensions are re-downloaded each session.</span></span>
 <span><span class="co">#&gt; • Secrets are lost.</span></span>
@@ -497,7 +497,7 @@
 <div class="sourceCode cell-code" id="cb18"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/ddbs_open_dataset.html">ddbs_open_dataset</a></span><span class="op">(</span><span class="va">db_path</span>, layer <span class="op">=</span> <span class="st">"europe"</span><span class="op">)</span></span>
 <span><span class="co">#&gt; duckdb keeps downloaded extensions and secrets in a temporary directory:</span></span>
-<span><span class="co">#&gt; ℹ /tmp/Rtmp45LKTy/duckdb</span></span>
+<span><span class="co">#&gt; ℹ /tmp/RtmppuCgrq/duckdb</span></span>
 <span><span class="co">#&gt; This is removed when the R session ends.</span></span>
 <span><span class="co">#&gt; • Extensions are re-downloaded each session.</span></span>
 <span><span class="co">#&gt; • Secrets are lost.</span></span>
@@ -513,7 +513,7 @@
 <span><span class="co">#&gt; # Use ddbs_collect() or st_as_sf() to materialize to sf</span></span>
 <span><span class="co">#&gt; #</span></span>
 <span><span class="co">#&gt; # A query:  ?? x 4</span></span>
-<span><span class="co">#&gt; # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1020-azure:R 4.6.2//tmp/Rtmp45LKTy/duckspatial-io/europe.duckdb]</span></span>
+<span><span class="co">#&gt; # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1021-aws:R 4.6.2//tmp/RtmppuCgrq/duckspatial-io/europe.duckdb]</span></span>
 <span><span class="co">#&gt;    NAME_ENGL      ISO3_CODE area_km2 geom                                       </span></span>
 <span><span class="co">#&gt;    &lt;chr&gt;          &lt;chr&gt;        &lt;dbl&gt; &lt;wk_wkb&gt;                                   </span></span>
 <span><span class="co">#&gt;  1 Spain          ESP        493511. &lt;POLYGON ((3367336 2324216, 3371029 231752…</span></span>
@@ -584,13 +584,13 @@
 <span>  <span class="va">buildings_ddbs</span>,</span>
 <span>  <span class="st">"buildings.parquet"</span>,</span>
 <span>  sort <span class="op">=</span> <span class="st">"hilbert"</span>,</span>
-<span>  geoparquet_version <span class="op">=</span> <span class="st">"v2"</span>,</span>
+<span>  geoparquet_version <span class="op">=</span> <span class="st">"both"</span>,</span>
 <span>  parquet_row_group_size <span class="op">=</span> <span class="fl">10000</span></span>
 <span><span class="op">)</span></span></code></pre></div>
 <p>Two other arguments matter here:</p>
 <ul>
 <li>
-<code>geoparquet_version = "v2"</code> stores geometries with the native Parquet <code>GEOMETRY</code> type, which keeps a bounding box for each row group. Readers such as DuckDB use it to skip row groups. Some older readers cannot read this type yet.</li>
+<code>geoparquet_version = "both"</code> (or <code>"v2"</code>) stores geometries with the native Parquet <code>GEOMETRY</code> type, which keeps a bounding box for each row group. Readers such as DuckDB use it to skip row groups. <code>"both"</code> also writes GeoParquet 1.0 metadata, so readers that only understand GeoParquet 1.x can still find the geometry column, but some older readers cannot read the native type yet. With DuckDB’s default (GeoParquet 1.0, plain WKB) there are no geometry statistics, so every row group is read. You don’t need to add a bounding-box column to the data: with the native type it makes the file larger without skipping more row groups.</li>
 <li>
 <code>parquet_row_group_size</code> sets the number of rows per row group. Smaller row groups cover smaller areas, so a filter can skip more of the file, but they make the file slightly larger.</li>
 </ul>
@@ -631,8 +631,8 @@
 <span>  <span class="fu"><a href="https://rdrr.io/r/base/cat.html" class="external-link">cat</a></span><span class="op">(</span><span class="va">tbl</span>, <span class="st">":"</span>, <span class="va">n</span>, <span class="st">"points |"</span>, <span class="fu">row_groups_scanned</span><span class="op">(</span><span class="va">tbl</span><span class="op">)</span>, <span class="st">"|"</span>,</span>
 <span>      <span class="fu"><a href="https://rspatial.github.io/terra/reference/math-generics.html" class="external-link">round</a></span><span class="op">(</span><span class="va">time</span><span class="op">[[</span><span class="st">"elapsed"</span><span class="op">]</span><span class="op">]</span>, <span class="fl">3</span><span class="op">)</span>, <span class="st">"seconds\n"</span><span class="op">)</span></span>
 <span><span class="op">}</span></span>
-<span><span class="co">#&gt; pts_unsorted : 1505 points | Row Groups Scanned: 9 / 9 | 0.039 seconds</span></span>
-<span><span class="co">#&gt; pts_hilbert : 1505 points | Row Groups Scanned: 2 / 9 | 0.009 seconds</span></span></code></pre></div>
+<span><span class="co">#&gt; pts_unsorted : 1596 points | Row Groups Scanned: 9 / 9 | 0.075 seconds</span></span>
+<span><span class="co">#&gt; pts_hilbert : 1596 points | Row Groups Scanned: 2 / 9 | 0.008 seconds</span></span></code></pre></div>
 </div>
 <p>Both tables return the same points, but the sorted table only reads the row groups around the box, and the query is much faster. The difference grows with the size of the data.</p>
 <p><code><a href="../reference/ddbs_filter.html">ddbs_filter()</a></code> takes advantage of the sort too: before testing the predicate, it keeps only the features whose bounding box intersects the extent of <code>y</code>, and DuckDB checks that against the bounding box of each row group:</p>
@@ -642,27 +642,35 @@
 <span><span class="va">box</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ddbs_make_envelope.html">ddbs_make_envelope</a></span><span class="op">(</span><span class="op">-</span><span class="fl">5</span>, <span class="fl">35</span>, <span class="fl">5</span>, <span class="fl">45</span>, conn <span class="op">=</span> <span class="va">conn</span><span class="op">)</span></span>
 <span></span>
 <span><span class="fu"><a href="../reference/ddbs_filter.html">ddbs_filter</a></span><span class="op">(</span><span class="va">pts_hilbert</span>, <span class="va">box</span>, mode <span class="op">=</span> <span class="st">"sf"</span><span class="op">)</span></span>
-<span><span class="co">#&gt; Simple feature collection with 1505 features and 1 field</span></span>
+<span><span class="co">#&gt; Simple feature collection with 1596 features and 1 field</span></span>
 <span><span class="co">#&gt; Geometry type: POINT</span></span>
 <span><span class="co">#&gt; Dimension:     XY</span></span>
-<span><span class="co">#&gt; Bounding box:  xmin: -4.996329 ymin: 35.0064 xmax: 4.981526 ymax: 44.99929</span></span>
+<span><span class="co">#&gt; Bounding box:  xmin: -4.990915 ymin: 35.001 xmax: 4.996939 ymax: 44.99647</span></span>
 <span><span class="co">#&gt; Geodetic CRS:  WGS 84</span></span>
 <span><span class="co">#&gt; First 10 features:</span></span>
 <span><span class="co">#&gt;        id                        geom</span></span>
-<span><span class="co">#&gt; 1  627000 POINT (-0.2117909 44.86925)</span></span>
-<span><span class="co">#&gt; 2  514245 POINT (-0.3620509 44.86056)</span></span>
-<span><span class="co">#&gt; 3  627392 POINT (-0.7942226 44.99277)</span></span>
-<span><span class="co">#&gt; 4  286754  POINT (-1.073147 44.95886)</span></span>
-<span><span class="co">#&gt; 5  382725   POINT (-1.34591 44.84334)</span></span>
-<span><span class="co">#&gt; 6  525017  POINT (-1.319044 44.84414)</span></span>
-<span><span class="co">#&gt; 7  522567  POINT (-1.161273 44.83974)</span></span>
-<span><span class="co">#&gt; 8  846845   POINT (-1.194247 44.7848)</span></span>
-<span><span class="co">#&gt; 9  795874  POINT (-1.229864 44.74199)</span></span>
-<span><span class="co">#&gt; 10 953770 POINT (-0.9482241 44.70282)</span></span>
+<span><span class="co">#&gt; 1  389734 POINT (-0.1616399 44.77718)</span></span>
+<span><span class="co">#&gt; 2  568149 POINT (-0.4051221 44.68804)</span></span>
+<span><span class="co">#&gt; 3  427624 POINT (-0.5374936 44.69795)</span></span>
+<span><span class="co">#&gt; 4  365658  POINT (-0.596063 44.92522)</span></span>
+<span><span class="co">#&gt; 5  441745  POINT (-1.229861 44.86268)</span></span>
+<span><span class="co">#&gt; 6  971875  POINT (-1.061849 44.80542)</span></span>
+<span><span class="co">#&gt; 7  772859   POINT (-1.063606 44.7382)</span></span>
+<span><span class="co">#&gt; 8  534298 POINT (-0.3498195 44.37369)</span></span>
+<span><span class="co">#&gt; 9  763987 POINT (-0.4396715 44.40403)</span></span>
+<span><span class="co">#&gt; 10 747174   POINT (-0.6619087 44.564)</span></span>
 <span></span>
 <span><span class="fu"><a href="../reference/ddbs_stop_conn.html">ddbs_stop_conn</a></span><span class="op">(</span><span class="va">conn</span><span class="op">)</span></span></code></pre></div>
 </div>
 <p>If you filter with <code><a href="https://dplyr.tidyverse.org/reference/filter.html" class="external-link">dplyr::filter()</a></code> instead, add <code>ST_Intersects_Extent()</code> with the same geometry before <code>ST_Intersects()</code>, as in <code>filter(x, ST_Intersects_Extent(geom, box), ST_Intersects(geom, box))</code>. Datasets opened with <code><a href="../reference/ddbs_open_dataset.html">ddbs_open_dataset()</a></code>, and the results of most duckspatial functions, are views, and DuckDB can’t use the row-group bounding boxes for <code>ST_Intersects()</code> through a view, but it can for <code>ST_Intersects_Extent()</code>.</p>
+<p>If you only need one area of a large file, you can also filter it when opening it. With <code>spatial_filter_box</code> (or <code>spatial_filter</code>, a WKB geometry), <code><a href="../reference/ddbs_open_dataset.html">ddbs_open_dataset()</a></code> puts the filter directly on the file scan, so DuckDB skips the row groups outside the box. For a remote file, those row groups are never downloaded. GeoParquet 1.1 files written by other tools (e.g. Overture Maps) often store plain WKB with a bounding-box column declared in their metadata (<code>covering</code>). <code><a href="../reference/ddbs_open_dataset.html">ddbs_open_dataset()</a></code> then also compares that column with the filter, so DuckDB can skip row groups in these files too:</p>
+<div class="cell">
+<div class="sourceCode cell-code" id="cb25"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">iberia</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ddbs_open_dataset.html">ddbs_open_dataset</a></span><span class="op">(</span></span>
+<span>  <span class="st">"points_hilbert.parquet"</span>,</span>
+<span>  spatial_filter_box <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="op">-</span><span class="fl">10</span>, <span class="fl">35</span>, <span class="fl">5</span>, <span class="fl">44</span><span class="op">)</span></span>
+<span><span class="op">)</span></span></code></pre></div>
+</div>
 </section><section class="level2"><h3 id="when-to-use-it">When to use it<a class="anchor" aria-label="anchor" href="#when-to-use-it"></a>
 </h3>
 <p>Sorting is worth it for large datasets that will be queried by location later, especially when they are written once and read many times. It is not worth it for small datasets, for data that is always read in full, or for a file that is written once and read once: writing is slower, because the whole dataset has to be sorted first. <code>sort</code> is ignored with <code>ddbs_write_table(temp_view = TRUE)</code>, because Arrow views have no row group summaries.</p>

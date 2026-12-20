@@ -189,13 +189,15 @@ native Parquet reader, returning a <code>duckspatial_df</code> object for lazy p
 <span>  read_shp_mode <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"ST_ReadSHP"</span>, <span class="st">"GDAL"</span><span class="op">)</span>,</span>
 <span>  read_osm_mode <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"GDAL"</span>, <span class="st">"ST_ReadOSM"</span><span class="op">)</span>,</span>
 <span>  shp_encoding <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  gdal_spatial_filter <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  gdal_spatial_filter_box <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  spatial_filter <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  spatial_filter_box <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  gdal_keep_wkb <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  gdal_max_batch_size <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  gdal_sibling_files <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  gdal_allowed_drivers <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  gdal_open_options <span class="op">=</span> <span class="cn">NULL</span></span>
+<span>  gdal_open_options <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  gdal_spatial_filter <span class="op">=</span> <span class="fu">lifecycle</span><span class="fu">::</span><span class="fu"><a href="https://lifecycle.r-lib.org/reference/deprecated.html" class="external-link">deprecated</a></span><span class="op">(</span><span class="op">)</span>,</span>
+<span>  gdal_spatial_filter_box <span class="op">=</span> <span class="fu">lifecycle</span><span class="fu">::</span><span class="fu"><a href="https://lifecycle.r-lib.org/reference/deprecated.html" class="external-link">deprecated</a></span><span class="op">(</span><span class="op">)</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -269,15 +271,16 @@ auto-detection.</p></dd>
 <dd><p>Encoding for Shapefiles when using "ST_ReadSHP" (e.g., "UTF-8", "ISO-8859-1").</p></dd>
 
 
-<dt id="arg-gdal-spatial-filter">gdal_spatial_filter<a class="anchor" aria-label="anchor" href="#arg-gdal-spatial-filter"></a></dt>
+<dt id="arg-spatial-filter">spatial_filter<a class="anchor" aria-label="anchor" href="#arg-spatial-filter"></a></dt>
 <dd><p>Optional WKB geometry (as raw vector or hex
-string). Only rows whose geometry intersects it are kept (ST_Read only).</p></dd>
+string). Only rows whose geometry intersects it are kept. Works for Parquet
+and for files read with ST_Read (see Details).</p></dd>
 
 
-<dt id="arg-gdal-spatial-filter-box">gdal_spatial_filter_box<a class="anchor" aria-label="anchor" href="#arg-gdal-spatial-filter-box"></a></dt>
+<dt id="arg-spatial-filter-box">spatial_filter_box<a class="anchor" aria-label="anchor" href="#arg-spatial-filter-box"></a></dt>
 <dd><p>Optional bounding box as a numeric vector
 <code>c(xmin, ymin, xmax, ymax)</code>. Only rows whose bounding box intersects
-it are kept (ST_Read only).</p></dd>
+it are kept. Works for Parquet and for files read with ST_Read (see Details).</p></dd>
 
 
 <dt id="arg-gdal-keep-wkb">gdal_keep_wkb<a class="anchor" aria-label="anchor" href="#arg-gdal-keep-wkb"></a></dt>
@@ -299,6 +302,11 @@ it are kept (ST_Read only).</p></dd>
 <dt id="arg-gdal-open-options">gdal_open_options<a class="anchor" aria-label="anchor" href="#arg-gdal-open-options"></a></dt>
 <dd><p>Character vector. Driver-specific open options (ST_Read only).</p></dd>
 
+
+<dt id="arg-gdal-spatial-filter-gdal-spatial-filter-box">gdal_spatial_filter, gdal_spatial_filter_box<a class="anchor" aria-label="anchor" href="#arg-gdal-spatial-filter-gdal-spatial-filter-box"></a></dt>
+<dd><p><a href="https://lifecycle.r-lib.org/articles/stages.html#deprecated" class="external-link"><img src="figures/lifecycle-deprecated.svg" alt="[Deprecated]"></a>
+Use <code>spatial_filter</code> and <code>spatial_filter_box</code> instead.</p></dd>
+
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
@@ -307,10 +315,22 @@ when no geometry column is found (e.g. a non-spatial Parquet or CSV file).</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
-    <p><code>gdal_spatial_filter</code> and <code>gdal_spatial_filter_box</code> are applied
-lazily as a <code>WHERE</code> clause on the result of <code>ST_Read()</code>, which
-DuckDB pushes down to GDAL. They are ignored (with a warning) for Parquet
-files and for Shapefiles read with <code>read_shp_mode = "ST_ReadSHP"</code>.</p>
+    <p><code>spatial_filter</code> and <code>spatial_filter_box</code> are applied lazily as a
+<code>WHERE</code> clause directly on the file scan, so the dataset only contains
+the rows in that area:</p><ul><li><p>With <code>ST_Read()</code> (GDAL formats), DuckDB pushes the filter down
+to GDAL, which can use the format's spatial index (e.g. the R-tree of a
+GeoPackage).</p></li>
+<li><p>With Parquet files that use the native geometry type (e.g. written
+with <code>ddbs_write_dataset(geoparquet_version = "v2")</code>), DuckDB skips
+the row groups whose bounding box is outside the filter. This works best
+when rows are spatially sorted (<code>sort = "hilbert"</code>), and for remote
+files the skipped row groups are never downloaded. GeoParquet 1.0 files
+are filtered too, but every row group is read, unless the file declares
+a bounding-box column (GeoParquet 1.1 <code>covering</code>, as in Overture
+Maps files): the filter is then also checked against that column, which
+lets DuckDB skip row groups.</p></li>
+</ul><p>They are ignored (with a warning) for Shapefiles read with
+<code>read_shp_mode = "ST_ReadSHP"</code> and for DuckDB database files.</p>
     </div>
     <div class="section level2">
     <h2 id="references">References<a class="anchor" aria-label="anchor" href="#references"></a></h2>

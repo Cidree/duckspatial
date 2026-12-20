@@ -43,7 +43,7 @@ countries_ddbs <- ddbs_open_dataset(
   system.file("spatial/countries.geojson", package = "duckspatial")
 )
 #> duckdb keeps downloaded extensions and secrets in a temporary directory:
-#> ℹ /tmp/Rtmp45LKTy/duckdb
+#> ℹ /tmp/RtmppuCgrq/duckdb
 #> This is removed when the R session ends.
 #> • Extensions are re-downloaded each session.
 #> • Secrets are lost.
@@ -61,7 +61,7 @@ countries_ddbs
 #> # Use ddbs_collect() or st_as_sf() to materialize to sf
 #> #
 #> # A query:  ?? x 8
-#> # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1020-azure:R 4.6.2/:memory:]
+#> # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1021-aws:R 4.6.2/:memory:]
 #>    OGC_FID CNTR_ID NAME_ENGL          ISO3_CODE CNTR_NAME FID   date       geom 
 #>      <dbl> <chr>   <chr>              <chr>     <chr>     <chr> <date>     <wk_>
 #>  1       0 AR      Argentina          ARG       Argentina AR    2021-01-01 <POL…
@@ -169,7 +169,7 @@ europe_ddbs
 #> # Use ddbs_collect() or st_as_sf() to materialize to sf
 #> #
 #> # A query:  ?? x 4
-#> # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1020-azure:R 4.6.2/:memory:]
+#> # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1021-aws:R 4.6.2/:memory:]
 #>    NAME_ENGL      ISO3_CODE area_km2 geom                                       
 #>    <chr>          <chr>        <dbl> <wk_wkb>                                   
 #>  1 Spain          ESP        493511. <POLYGON ((3367336 2324216, 3371029 231752…
@@ -273,7 +273,7 @@ ddbs_open_dataset(europe_path)
 #> # Use ddbs_collect() or st_as_sf() to materialize to sf
 #> #
 #> # A query:  ?? x 4
-#> # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1020-azure:R 4.6.2/:memory:]
+#> # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1021-aws:R 4.6.2/:memory:]
 #>    NAME_ENGL      ISO3_CODE area_km2 geom                                       
 #>    <chr>          <chr>        <dbl> <wk_wkb>                                   
 #>  1 Spain          ESP        493511. <POLYGON ((3367336 2324216, 3371029 231752…
@@ -330,7 +330,7 @@ ddbs_open_dataset(
 ) |>
   count(class)
 #> # A query:  ?? x 2
-#> # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1020-azure:R 4.6.2/:memory:]
+#> # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1021-aws:R 4.6.2/:memory:]
 #>   class     n
 #>   <chr> <dbl>
 #> 1 C       316
@@ -367,7 +367,7 @@ db_path <- file.path(out_dir, "europe.duckdb")
 
 conn <- ddbs_create_conn(db_path)
 #> duckdb keeps downloaded extensions and secrets in a temporary directory:
-#> ℹ /tmp/Rtmp45LKTy/duckdb
+#> ℹ /tmp/RtmppuCgrq/duckdb
 #> This is removed when the R session ends.
 #> • Extensions are re-downloaded each session.
 #> • Secrets are lost.
@@ -408,7 +408,7 @@ choosing the table with `layer`:
 
 ddbs_open_dataset(db_path, layer = "europe")
 #> duckdb keeps downloaded extensions and secrets in a temporary directory:
-#> ℹ /tmp/Rtmp45LKTy/duckdb
+#> ℹ /tmp/RtmppuCgrq/duckdb
 #> This is removed when the R session ends.
 #> • Extensions are re-downloaded each session.
 #> • Secrets are lost.
@@ -424,7 +424,7 @@ ddbs_open_dataset(db_path, layer = "europe")
 #> # Use ddbs_collect() or st_as_sf() to materialize to sf
 #> #
 #> # A query:  ?? x 4
-#> # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1020-azure:R 4.6.2//tmp/Rtmp45LKTy/duckspatial-io/europe.duckdb]
+#> # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1021-aws:R 4.6.2//tmp/RtmppuCgrq/duckspatial-io/europe.duckdb]
 #>    NAME_ENGL      ISO3_CODE area_km2 geom                                       
 #>    <chr>          <chr>        <dbl> <wk_wkb>                                   
 #>  1 Spain          ESP        493511. <POLYGON ((3367336 2324216, 3371029 231752…
@@ -531,17 +531,23 @@ ddbs_write_dataset(
   buildings_ddbs,
   "buildings.parquet",
   sort = "hilbert",
-  geoparquet_version = "v2",
+  geoparquet_version = "both",
   parquet_row_group_size = 10000
 )
 ```
 
 Two other arguments matter here:
 
-- `geoparquet_version = "v2"` stores geometries with the native Parquet
-  `GEOMETRY` type, which keeps a bounding box for each row group.
-  Readers such as DuckDB use it to skip row groups. Some older readers
-  cannot read this type yet.
+- `geoparquet_version = "both"` (or `"v2"`) stores geometries with the
+  native Parquet `GEOMETRY` type, which keeps a bounding box for each
+  row group. Readers such as DuckDB use it to skip row groups. `"both"`
+  also writes GeoParquet 1.0 metadata, so readers that only understand
+  GeoParquet 1.x can still find the geometry column, but some older
+  readers cannot read the native type yet. With DuckDB’s default
+  (GeoParquet 1.0, plain WKB) there are no geometry statistics, so every
+  row group is read. You don’t need to add a bounding-box column to the
+  data: with the native type it makes the file larger without skipping
+  more row groups.
 - `parquet_row_group_size` sets the number of rows per row group.
   Smaller row groups cover smaller areas, so a filter can skip more of
   the file, but they make the file slightly larger.
@@ -595,8 +601,8 @@ for (tbl in c("pts_unsorted", "pts_hilbert")) {
   cat(tbl, ":", n, "points |", row_groups_scanned(tbl), "|",
       round(time[["elapsed"]], 3), "seconds\n")
 }
-#> pts_unsorted : 1505 points | Row Groups Scanned: 9 / 9 | 0.039 seconds
-#> pts_hilbert : 1505 points | Row Groups Scanned: 2 / 9 | 0.009 seconds
+#> pts_unsorted : 1596 points | Row Groups Scanned: 9 / 9 | 0.075 seconds
+#> pts_hilbert : 1596 points | Row Groups Scanned: 2 / 9 | 0.008 seconds
 ```
 
 Both tables return the same points, but the sorted table only reads the
@@ -614,23 +620,23 @@ pts_hilbert <- as_duckspatial_df(dplyr::tbl(conn, "pts_hilbert"))
 box <- ddbs_make_envelope(-5, 35, 5, 45, conn = conn)
 
 ddbs_filter(pts_hilbert, box, mode = "sf")
-#> Simple feature collection with 1505 features and 1 field
+#> Simple feature collection with 1596 features and 1 field
 #> Geometry type: POINT
 #> Dimension:     XY
-#> Bounding box:  xmin: -4.996329 ymin: 35.0064 xmax: 4.981526 ymax: 44.99929
+#> Bounding box:  xmin: -4.990915 ymin: 35.001 xmax: 4.996939 ymax: 44.99647
 #> Geodetic CRS:  WGS 84
 #> First 10 features:
 #>        id                        geom
-#> 1  627000 POINT (-0.2117909 44.86925)
-#> 2  514245 POINT (-0.3620509 44.86056)
-#> 3  627392 POINT (-0.7942226 44.99277)
-#> 4  286754  POINT (-1.073147 44.95886)
-#> 5  382725   POINT (-1.34591 44.84334)
-#> 6  525017  POINT (-1.319044 44.84414)
-#> 7  522567  POINT (-1.161273 44.83974)
-#> 8  846845   POINT (-1.194247 44.7848)
-#> 9  795874  POINT (-1.229864 44.74199)
-#> 10 953770 POINT (-0.9482241 44.70282)
+#> 1  389734 POINT (-0.1616399 44.77718)
+#> 2  568149 POINT (-0.4051221 44.68804)
+#> 3  427624 POINT (-0.5374936 44.69795)
+#> 4  365658  POINT (-0.596063 44.92522)
+#> 5  441745  POINT (-1.229861 44.86268)
+#> 6  971875  POINT (-1.061849 44.80542)
+#> 7  772859   POINT (-1.063606 44.7382)
+#> 8  534298 POINT (-0.3498195 44.37369)
+#> 9  763987 POINT (-0.4396715 44.40403)
+#> 10 747174   POINT (-0.6619087 44.564)
 
 ddbs_stop_conn(conn)
 ```
@@ -645,6 +651,27 @@ Datasets opened with
 and the results of most duckspatial functions, are views, and DuckDB
 can’t use the row-group bounding boxes for `ST_Intersects()` through a
 view, but it can for `ST_Intersects_Extent()`.
+
+If you only need one area of a large file, you can also filter it when
+opening it. With `spatial_filter_box` (or `spatial_filter`, a WKB
+geometry),
+[`ddbs_open_dataset()`](https://cidree.github.io/duckspatial/reference/ddbs_open_dataset.md)
+puts the filter directly on the file scan, so DuckDB skips the row
+groups outside the box. For a remote file, those row groups are never
+downloaded. GeoParquet 1.1 files written by other tools (e.g. Overture
+Maps) often store plain WKB with a bounding-box column declared in their
+metadata (`covering`).
+[`ddbs_open_dataset()`](https://cidree.github.io/duckspatial/reference/ddbs_open_dataset.md)
+then also compares that column with the filter, so DuckDB can skip row
+groups in these files too:
+
+``` r
+
+iberia <- ddbs_open_dataset(
+  "points_hilbert.parquet",
+  spatial_filter_box = c(-10, 35, 5, 44)
+)
+```
 
 ### When to use it
 

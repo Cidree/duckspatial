@@ -22,13 +22,15 @@ ddbs_open_dataset(
   read_shp_mode = c("ST_ReadSHP", "GDAL"),
   read_osm_mode = c("GDAL", "ST_ReadOSM"),
   shp_encoding = NULL,
-  gdal_spatial_filter = NULL,
-  gdal_spatial_filter_box = NULL,
+  spatial_filter = NULL,
+  spatial_filter_box = NULL,
   gdal_keep_wkb = NULL,
   gdal_max_batch_size = NULL,
   gdal_sibling_files = NULL,
   gdal_allowed_drivers = NULL,
-  gdal_open_options = NULL
+  gdal_open_options = NULL,
+  gdal_spatial_filter = lifecycle::deprecated(),
+  gdal_spatial_filter_box = lifecycle::deprecated()
 )
 ```
 
@@ -104,15 +106,17 @@ ddbs_open_dataset(
   Encoding for Shapefiles when using "ST_ReadSHP" (e.g., "UTF-8",
   "ISO-8859-1").
 
-- gdal_spatial_filter:
+- spatial_filter:
 
   Optional WKB geometry (as raw vector or hex string). Only rows whose
-  geometry intersects it are kept (ST_Read only).
+  geometry intersects it are kept. Works for Parquet and for files read
+  with ST_Read (see Details).
 
-- gdal_spatial_filter_box:
+- spatial_filter_box:
 
   Optional bounding box as a numeric vector `c(xmin, ymin, xmax, ymax)`.
-  Only rows whose bounding box intersects it are kept (ST_Read only).
+  Only rows whose bounding box intersects it are kept. Works for Parquet
+  and for files read with ST_Read (see Details).
 
 - gdal_keep_wkb:
 
@@ -135,6 +139,11 @@ ddbs_open_dataset(
 
   Character vector. Driver-specific open options (ST_Read only).
 
+- gdal_spatial_filter, gdal_spatial_filter_box:
+
+  **\[deprecated\]** Use `spatial_filter` and `spatial_filter_box`
+  instead.
+
 ## Value
 
 A `duckspatial_df` object, or a lazy `tbl_duckdb_connection` when no
@@ -142,10 +151,26 @@ geometry column is found (e.g. a non-spatial Parquet or CSV file).
 
 ## Details
 
-`gdal_spatial_filter` and `gdal_spatial_filter_box` are applied lazily
-as a `WHERE` clause on the result of `ST_Read()`, which DuckDB pushes
-down to GDAL. They are ignored (with a warning) for Parquet files and
-for Shapefiles read with `read_shp_mode = "ST_ReadSHP"`.
+`spatial_filter` and `spatial_filter_box` are applied lazily as a
+`WHERE` clause directly on the file scan, so the dataset only contains
+the rows in that area:
+
+- With `ST_Read()` (GDAL formats), DuckDB pushes the filter down to
+  GDAL, which can use the format's spatial index (e.g. the R-tree of a
+  GeoPackage).
+
+- With Parquet files that use the native geometry type (e.g. written
+  with `ddbs_write_dataset(geoparquet_version = "v2")`), DuckDB skips
+  the row groups whose bounding box is outside the filter. This works
+  best when rows are spatially sorted (`sort = "hilbert"`), and for
+  remote files the skipped row groups are never downloaded. GeoParquet
+  1.0 files are filtered too, but every row group is read, unless the
+  file declares a bounding-box column (GeoParquet 1.1 `covering`, as in
+  Overture Maps files): the filter is then also checked against that
+  column, which lets DuckDB skip row groups.
+
+They are ignored (with a warning) for Shapefiles read with
+`read_shp_mode = "ST_ReadSHP"` and for DuckDB database files.
 
 ## References
 
