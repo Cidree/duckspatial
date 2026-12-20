@@ -12,3 +12,4 @@ private
 inst/doc
 **/.quarto/
 .positai
+.claude/settings.local.json
