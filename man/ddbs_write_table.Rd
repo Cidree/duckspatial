@@ -11,6 +11,7 @@ ddbs_write_table(
   overwrite = FALSE,
   temp_view = FALSE,
   sort = NULL,
+  index = FALSE,
   quiet = FALSE
 )
 }
@@ -40,6 +41,13 @@ bounding box per row group, so spatial filters on the table (e.g.
 \code{ST_Intersects()} with a small area) can skip row groups and run much
 faster. Writing is slower because the data is fully sorted. Ignored (with
 a warning) when \code{temp_view = TRUE}.}
+
+\item{index}{If \code{TRUE}, creates an R-tree index on each geometry column of
+the table with \code{\link[=ddbs_create_index]{ddbs_create_index()}}, so selective spatial queries on it
+(e.g. \code{\link[=ddbs_filter]{ddbs_filter()}} with a small area) don't scan the whole table.
+Building the index takes time and memory: it pays off for tables that are
+queried many times. Defaults to \code{FALSE}. Ignored (with a warning) when
+\code{temp_view = TRUE}.}
 
 \item{quiet}{A logical value. If \code{TRUE}, suppresses any informational messages
 for this call. Defaults to \code{FALSE}, in which case messages follow
@@ -83,6 +91,9 @@ ddbs_write_table(conn, sf_points, "points")
 
 ## store the rows in Hilbert curve order (faster spatial filters)
 ddbs_write_table(conn, sf_points, "points_sorted", sort = "hilbert")
+
+## also create a spatial index on the geometry column
+ddbs_write_table(conn, sf_points, "points_indexed", sort = "hilbert", index = TRUE)
 
 ## read data back into R
 ddbs_read_table(conn, "points")

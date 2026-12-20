@@ -111,6 +111,12 @@ most commonly used ones, taking two geometries a and b:
 \item \code{"ST_CoveredBy"}: Whether a is covered by b
 \item \code{"ST_DWithin"}: Whether a is within distance \code{distance} of b
 }
+
+When \code{x} or \code{y} is a table that is queried many times, an R-tree index on
+its geometry column (\code{\link[=ddbs_create_index]{ddbs_create_index()}}, or
+\code{ddbs_write_table(index = TRUE)}) lets DuckDB read only the rows that can
+match, instead of the whole table. It is used by every predicate above
+except \code{"ST_Disjoint"}.
 }
 \examples{
 \dontrun{

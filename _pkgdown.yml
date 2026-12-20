@@ -333,6 +333,7 @@ reference:
 - title: Database Utilities
   desc: Helper functions for managing DuckDB schemas and metadata
   contents:
+  - ddbs_create_index
   - ddbs_create_schema
   - ddbs_crs
   - ddbs_drivers

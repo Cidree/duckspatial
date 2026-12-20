@@ -24,6 +24,12 @@
 #'   `ST_Intersects()` with a small area) can skip row groups and run much
 #'   faster. Writing is slower because the data is fully sorted. Ignored (with
 #'   a warning) when `temp_view = TRUE`.
+#' @param index If `TRUE`, creates an R-tree index on each geometry column of
+#'   the table with [ddbs_create_index()], so selective spatial queries on it
+#'   (e.g. [ddbs_filter()] with a small area) don't scan the whole table.
+#'   Building the index takes time and memory: it pays off for tables that are
+#'   queried many times. Defaults to `FALSE`. Ignored (with a warning) when
+#'   `temp_view = TRUE`.
 #' @template quiet
 #'
 #' @returns TRUE (invisibly) for successful import
@@ -54,6 +60,9 @@
 #' ## store the rows in Hilbert curve order (faster spatial filters)
 #' ddbs_write_table(conn, sf_points, "points_sorted", sort = "hilbert")
 #'
+#' ## also create a spatial index on the geometry column
+#' ddbs_write_table(conn, sf_points, "points_indexed", sort = "hilbert", index = TRUE)
+#'
 #' ## read data back into R
 #' ddbs_read_table(conn, "points")
 #'
@@ -67,18 +76,23 @@ ddbs_write_table <- function(
     overwrite = FALSE,
     temp_view = FALSE,
     sort = NULL,
+    index = FALSE,
     quiet = FALSE
 ) {
     # 1. Checks
     ## Check if connection is correct
     .ddbs_conn_check(conn)
     sort <- ddbs_match_sort(sort)
+    .ddbs_assert_logic(index, "index")
     input_crs <- ddbs_input_crs_for_write(data, conn)
 
     ## Handle temp_view
     if (temp_view) {
         if (!is.null(sort)) {
             cli::cli_warn("{.arg sort} is ignored when {.code temp_view = TRUE}.")
+        }
+        if (index) {
+            cli::cli_warn("{.arg index} is ignored when {.code temp_view = TRUE}.")
         }
         return(ddbs_register_table(conn, data, name, overwrite, quiet))
     }
@@ -87,6 +101,16 @@ ddbs_write_table <- function(
     sorted_source <- function(sql_source, geom_col = NULL) {
         if (is.null(sort)) return(sql_source)
         ddbs_hilbert_order_sql(conn, sql_source, geom_col)
+    }
+
+    ## Index every geometry column of the written table, and return
+    finish <- function() {
+        if (index) {
+            for (g in .ddbs_get_geom_name(conn, .ddbs_get_query_name(name)$query_name)) {
+                ddbs_create_index(conn, name, geom_col = g, overwrite = overwrite, quiet = quiet)
+            }
+        }
+        invisible(TRUE)
     }
 
     # Handle duckspatial_df/tbl_lazy - try cross-connection import first
@@ -146,7 +170,7 @@ ddbs_write_table <- function(
                     geom_col = geom_col,
                     crs = input_crs
                 )
-                return(invisible(TRUE))
+                return(finish())
             }
         }
         
@@ -175,7 +199,7 @@ ddbs_write_table <- function(
             }
             ddbs_write_legacy_crs_comment_if_needed(conn, name_list$query_name, crs = input_crs)
             ddbs_success("Table {name_list$query_name} successfully imported", quiet = quiet)
-            return(invisible(TRUE))
+            return(finish())
         }
 
         # Fallback: collect to sf and re-upload (slow but always works)
@@ -288,7 +312,7 @@ ddbs_write_table <- function(
     # 6. User feedback
     ddbs_success("Table {name_list$query_name} successfully imported", quiet = quiet)
 
-    return(invisible(TRUE))
+    return(finish())
 
 }
 
