@@ -124,9 +124,12 @@ formats.}
 \item{sort}{Spatial row order (Parquet only). \code{NULL} (default) keeps the
 current order; \code{"hilbert"} orders rows along a Hilbert curve over the
 extent of \code{data} (\code{ST_Hilbert()}), so nearby features are stored
-together. Combine with \code{geoparquet_version = "v2"} and a smaller
-\code{parquet_row_group_size} so readers can skip row groups outside a
-bounding box. Writing is slower because the data is fully sorted.
+together. Combine with \code{geoparquet_version = "both"} (or \code{"v2"}) and a
+smaller \code{parquet_row_group_size} so readers can skip row groups outside a
+bounding box: the native \code{GEOMETRY} type stores the bounding box of each
+row group, so no extra bounding-box column is needed. GeoParquet 1.0
+files (\code{"v1"}, the default) have no geometry statistics, and readers
+read every row group. Writing is slower because the data is fully sorted.
 Ignored (with a warning) for other formats and for writes split into
 several files (partitioning, \code{PER_THREAD_OUTPUT}, \code{FILE_SIZE_BYTES}).}
 

@@ -13,7 +13,17 @@
 
 * duckspatial now exports a documented developer API so other packages can build on it without `:::`: input helpers (`.ddbs_normalize_input()`, `.ddbs_resolve_conn()`, `.ddbs_get_query_list()`, …), SQL and output helpers (`.ddbs_sql_ident()`, `.ddbs_sql_geom()`, `.ddbs_handle_query()`, `.ddbs_create_table()`, …), assertions (`.ddbs_assert_*()`) and the `new_duckspatial_df()` constructor. See `vignette("extending-duckspatial")` (#214).
 
+## PERFORMANCE
+
+* `ddbs_open_dataset()` opens files 3 to 4 times faster: it opens the file fewer times to read its columns and CRS, and no longer re-creates the SQL macros on every call. With a 200,000-point file, a GeoParquet opens in 12 ms instead of 48 ms, and a GeoJSON, which GDAL parses in full each time it is opened, in 0.6 s instead of 2.3 s. `ddbs_load()`, and so `ddbs_write_dataset()`, also skip the macros when the connection already has them.
+
+* `ddbs_filter()` applies `ST_Intersects()` directly on the Parquet scan when `x` is a Parquet dataset from `ddbs_open_dataset()`, not transformed since, and `y` is a single geometry, so DuckDB skips the row groups outside `y`. With `predicate = "intersects"` it is as fast as `ddbs_open_dataset(spatial_filter = ...)`: for 4 million Hilbert-sorted points and a 4,096-segment polygon (608,346 matches), 0.4 s instead of 2.3 s. The other predicates that imply an intersection (`"within"`, `"touches"`, …) use it as a pre-filter (#234).
+
 ## BUG FIXES
+
+* `ddbs_open_dataset()` now reads the CRS of the layer given in `layer` from the file metadata; previously it always read the CRS of the first layer.
+
+* `ddbs_generate_points()` accepts `n` and `seed` written in scientific notation, such as `n = 1e6`, which failed with a Binder Error. `n` must now be a non-negative whole number and `seed` a whole number.
 
 * Values written into SQL are now always escaped: `ddbs_install()` and `ddbs_load()` refuse `extension` names that are not bare identifiers, `.ddbs_sql_table()` only returns names unchanged when they are well-formed quoted identifiers (`"t"` or `"s"."t"`), and `ddbs_set_crs()`, `ddbs_crs()`, `ddbs_open_dataset(shp_encoding)` and `.ddbs_assert_col_exists()` quote the values they write into SQL. Values with quotes no longer break the query or run other SQL statements (#231).
 
@@ -62,6 +72,8 @@
 * `ddbs_write_table()` gains `sort = "hilbert"` to store rows in Hilbert curve order. DuckDB keeps a bounding box per row group, so spatial filters on the table can skip row groups and run much faster.
 
 * `ddbs_filter()` now first keeps only the features of `x` whose bounding box intersects the extent of `y` (except for `disjoint` and `dwithin`). DuckDB can check this against the bounding box of each row group, so on Hilbert-sorted tables and GeoParquet files `ddbs_filter()` reads only the row groups near `y` (#226).
+
+* `ddbs_open_dataset()` gains `spatial_filter` and `spatial_filter_box`, which now also work for Parquet files. The filter is applied directly on the file scan, so with native-geometry Parquet (`geoparquet_version = "v2"`) DuckDB skips the row groups outside it, best with `sort = "hilbert"`. For GeoParquet 1.1 files that declare a bounding-box column (`covering`, as in Overture Maps), the filter is also checked against that column, so DuckDB can skip row groups of plain-WKB files too (#223). `gdal_spatial_filter` and `gdal_spatial_filter_box` are deprecated in favour of them (#228).
 
 * `ddbs_options()` gains `verbosity` (`"quiet"`, `"info"` or `"debug"`) to control informational messages globally. The default `"info"` shows useful notes but not success confirmations; `quiet = TRUE` still silences a single call, and warnings are always shown (#81).
 

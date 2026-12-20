@@ -153,7 +153,8 @@ ddbs_install <- function(
 #' @template quiet
 #' @param extension name of the extension to load, default is "spatial"
 #' @param create_macros if TRUE (default), it creates macros that allow
-#'   some functions to be used within dplyr pipelines
+#'   some functions to be used within dplyr pipelines. They are not created
+#'   again when the connection already has them
 #'
 #' @returns TRUE (invisibly) for successful installation
 #' @export
@@ -214,7 +215,11 @@ ddbs_load <- function(
     }
 
     ## 2.2. Activate macros
-    if (isTRUE(create_macros)) create_duckspatial_macros(conn)
+    ## skipped when the connection already has them: re-creating them on
+    ## every call is slow (ddbs_open_dataset() and others call ddbs_load())
+    if (isTRUE(create_macros) && !duckspatial_macros_current(conn)) {
+        create_duckspatial_macros(conn)
+    }
   
     ## 1.4. For DuckDB v2.0.0
     DBI::dbExecute(conn, "SET geometry_always_xy = true")

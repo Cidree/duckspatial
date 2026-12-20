@@ -447,3 +447,49 @@ testthat::describe("Macros on the default connection", {
   })
 
 })
+
+
+testthat::describe("ddbs_load() and the macros", {
+
+  testthat::it("does not create the macros again when the connection has them", {
+    conn <- ddbs_create_conn()
+    on.exit(ddbs_stop_conn(conn), add = TRUE)
+    testthat::expect_true(duckspatial_macros_current(conn))
+
+    testthat::local_mocked_bindings(
+      create_duckspatial_macros = function(conn) stop("macros re-created")
+    )
+    testthat::expect_no_error(ddbs_load(conn, quiet = TRUE))
+    testthat::expect_no_error(ddbs_open_dataset(
+      system.file("spatial/argentina.geojson", package = "duckspatial"),
+      conn = conn
+    ))
+  })
+
+  testthat::it("creates them again when they are missing or out of date", {
+    conn <- duckdb::dbConnect(duckdb::duckdb())
+    on.exit(duckdb::dbDisconnect(conn), add = TRUE)
+    ddbs_load(conn, quiet = TRUE)
+    testthat::expect_true(duckspatial_macros_current(conn))
+
+    ## a connection with macros from another duckspatial version
+    DBI::dbExecute(conn, "CREATE OR REPLACE MACRO duckspatial_macros_version() AS 'old'")
+    DBI::dbExecute(conn, "DROP MACRO ddbs_area")
+    testthat::expect_false(duckspatial_macros_current(conn))
+
+    ddbs_load(conn, quiet = TRUE)
+    testthat::expect_true(duckspatial_macros_current(conn))
+    testthat::expect_equal(
+      DBI::dbGetQuery(conn, "SELECT ddbs_area(ST_MakeEnvelope(0, 0, 1, 1)) AS a")$a,
+      1
+    )
+  })
+
+  testthat::it("does not create them with create_macros = FALSE", {
+    conn <- duckdb::dbConnect(duckdb::duckdb())
+    on.exit(duckdb::dbDisconnect(conn), add = TRUE)
+    ddbs_load(conn, quiet = TRUE, create_macros = FALSE)
+    testthat::expect_false(duckspatial_macros_current(conn))
+  })
+
+})

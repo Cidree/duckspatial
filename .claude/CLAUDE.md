@@ -2,6 +2,16 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
+## Working Principles
+
+Apply the **karpathy-guidelines** skill always and **ponytail** at `lite` level. Don't use caveman.
+
+- **Think first**: state assumptions; if a request is ambiguous, ask instead of guessing. Flag anything that changes the public API (`ddbs_*` or `.ddbs_*`), since duckh3/duckraster depend on it.
+- **Keep it simple**: no new `Imports`/`Suggests`, exported functions, or arguments unless asked. No helpers for single-use code. Simple never means skipping tests, input assertions or roxygen docs.
+- **Surgical changes**: touch only what the task needs. No reformatting, renaming or comment rewrites outside its scope.
+- **Verifiable goals**: for a bug fix, write a failing test first, then fix it. A task is done when `devtools::test()` passes and `devtools::check(vignettes = FALSE)` gives 0 errors/warnings/notes.
+- **Report**: end each task with what changed, what wasn't checked, and any risk.
+
 ## Package Overview
 
 **duckspatial** is an R package that bridges DuckDB's spatial extension with R's spatial ecosystem (primarily `sf`). It exposes 100+ functions under the `ddbs_*` naming convention and introduces a `duckspatial_df` class — a lazy spatial data frame backed by temporary DuckDB tables/views with `dbplyr`.
