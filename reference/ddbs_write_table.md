@@ -14,6 +14,7 @@ ddbs_write_table(
   overwrite = FALSE,
   temp_view = FALSE,
   sort = NULL,
+  index = FALSE,
   quiet = FALSE
 )
 ```
@@ -59,6 +60,18 @@ ddbs_write_table(
   table (e.g. `ST_Intersects()` with a small area) can skip row groups
   and run much faster. Writing is slower because the data is fully
   sorted. Ignored (with a warning) when `temp_view = TRUE`.
+
+- index:
+
+  If `TRUE`, creates an R-tree index on each geometry column of the
+  table with
+  [`ddbs_create_index()`](https://cidree.github.io/duckspatial/reference/ddbs_create_index.md),
+  so selective spatial queries on it (e.g.
+  [`ddbs_filter()`](https://cidree.github.io/duckspatial/reference/ddbs_filter.md)
+  with a small area) don't scan the whole table. Building the index
+  takes time and memory: it pays off for tables that are queried many
+  times. Defaults to `FALSE`. Ignored (with a warning) when
+  `temp_view = TRUE`.
 
 - quiet:
 
@@ -107,6 +120,9 @@ ddbs_write_table(conn, sf_points, "points")
 
 ## store the rows in Hilbert curve order (faster spatial filters)
 ddbs_write_table(conn, sf_points, "points_sorted", sort = "hilbert")
+
+## also create a spatial index on the geometry column
+ddbs_write_table(conn, sf_points, "points_indexed", sort = "hilbert", index = TRUE)
 
 ## read data back into R
 ddbs_read_table(conn, "points")

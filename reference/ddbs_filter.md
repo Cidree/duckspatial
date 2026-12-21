@@ -162,6 +162,13 @@ overview of the most commonly used ones, taking two geometries a and b:
 
 - `"ST_DWithin"`: Whether a is within distance `distance` of b
 
+When `x` or `y` is a table that is queried many times, an R-tree index
+on its geometry column
+([`ddbs_create_index()`](https://cidree.github.io/duckspatial/reference/ddbs_create_index.md),
+or `ddbs_write_table(index = TRUE)`) lets DuckDB read only the rows that
+can match, instead of the whole table. It is used by every predicate
+above except `"ST_Disjoint"`.
+
 ## Examples
 
 ``` r

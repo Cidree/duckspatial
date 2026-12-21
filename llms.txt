@@ -420,6 +420,8 @@ Calculate areas, distances, lengths, perimeters, and bearings
 
 Helper functions for managing DuckDB schemas and metadata
 
+- [`ddbs_create_index()`](https://cidree.github.io/duckspatial/reference/ddbs_create_index.md)
+  : Create a spatial index on a table
 - [`ddbs_create_schema()`](https://cidree.github.io/duckspatial/reference/ddbs_create_schema.md)
   : Check and create schema
 - [`ddbs_crs()`](https://cidree.github.io/duckspatial/reference/ddbs_crs.md)
