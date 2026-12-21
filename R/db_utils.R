@@ -56,6 +56,139 @@ ddbs_create_schema <- function(conn, name, quiet = FALSE) {
 
 
 
+#' Create a spatial index on a table
+#'
+#' Creates an R-tree index on a geometry column of a DuckDB table, so that
+#' selective spatial queries on it (e.g. [ddbs_filter()] or [ddbs_join()]
+#' with a small area) only read the matching rows instead of the whole table.
+#'
+#' The index is used by `ST_Intersects()`, `ST_Within()`, `ST_Contains()`,
+#' `ST_DWithin()`, `ST_Intersects_Extent()` and the other spatial predicates
+#' when one side is the indexed column, also through plain views of the table.
+#' It is not used by the `&&` operator. DuckDB keeps it up to date on
+#' `INSERT`, and drops it with the table.
+#'
+#' Building the index takes about as long as a few full scans of the table,
+#' and the index is kept in memory: it pays off for tables that are queried
+#' many times. It can be combined with `ddbs_write_table(sort = "hilbert")`.
+#' The index can be created on persistent and temporary tables, but not on
+#' views.
+#'
+#' @template conn
+#' @param name A character string with the name of the table, or
+#'   `"schema.table"`.
+#' @param geom_col Name of the geometry column to index. If `NULL` (default),
+#'   the only `GEOMETRY` column of the table.
+#' @param index_name Name of the index. If `NULL` (default),
+#'   `"{table}_{geom_col}_rtree"`.
+#' @param overwrite Boolean. If `TRUE`, an existing index with the same name
+#'   is dropped first. Defaults to `FALSE`.
+#' @template quiet
+#'
+#' @returns TRUE (invisibly) for successful index creation
+#' @export
+#'
+#' @examples
+#' \dontrun{
+#' library(duckspatial)
+#'
+#' conn <- ddbs_create_conn(dbdir = "memory")
+#'
+#' countries <- ddbs_open_dataset(
+#'   system.file("spatial/countries.geojson", package = "duckspatial")
+#' )
+#' ddbs_write_table(conn, countries, "countries")
+#'
+#' ## create the index
+#' ddbs_create_index(conn, "countries")
+#'
+#' ## check the indexes of the database
+#' DBI::dbGetQuery(conn, "SELECT index_name, table_name FROM duckdb_indexes()")
+#'
+#' ddbs_stop_conn(conn)
+#' }
+ddbs_create_index <- function(conn,
+                              name,
+                              geom_col = NULL,
+                              index_name = NULL,
+                              overwrite = FALSE,
+                              quiet = FALSE) {
+
+    # 1. Checks
+    .ddbs_conn_check(conn)
+    if (is.null(name)) cli::cli_abort("{.arg name} must be a character string.")
+    .ddbs_assert_name(name)
+    .ddbs_assert_name(geom_col, ref = "geom_col", allow_schema = FALSE)
+    .ddbs_assert_name(index_name, ref = "index_name", allow_schema = FALSE)
+    .ddbs_assert_logic(overwrite, "overwrite")
+    .ddbs_assert_logic(quiet, "quiet")
+
+    ## The table, resolved as DuckDB does: temporary tables first
+    name_list <- .ddbs_get_query_name(name)
+    params    <- list(name_list$schema_name, name_list$table_name)
+    table_db  <- DBI::dbGetQuery(conn, "
+        SELECT database_name FROM duckdb_tables()
+        WHERE schema_name = ? AND table_name = ?
+          AND database_name IN ('temp', current_database())
+        ORDER BY database_name = 'temp' DESC
+        LIMIT 1
+    ", params = params)$database_name
+    if (length(table_db) == 0) {
+        is_view <- DBI::dbGetQuery(conn, "
+            SELECT 1 FROM duckdb_views() WHERE schema_name = ? AND view_name = ?
+        ", params = params)
+        if (nrow(is_view) > 0) {
+            cli::cli_abort("{.val {name_list$query_name}} is a view. An index can only be created on a table.")
+        }
+        cli::cli_abort("The table {.val {name_list$query_name}} does not exist.")
+    }
+
+    ## The geometry column
+    geom_cols <- .ddbs_get_geom_name(conn, name_list$query_name)
+    if (is.null(geom_col)) {
+        if (length(geom_cols) == 0) {
+            cli::cli_abort("The table {.val {name_list$query_name}} has no geometry column.")
+        }
+        if (length(geom_cols) > 1) {
+            cli::cli_abort(c(
+                "The table {.val {name_list$query_name}} has several geometry columns.",
+                "i" = "Choose one with {.arg geom_col}: {.val {geom_cols}}."
+            ))
+        }
+        geom_col <- geom_cols
+    } else if (!geom_col %in% geom_cols) {
+        cli::cli_abort("{.arg geom_col} must be a GEOMETRY column of {.val {name_list$query_name}}.")
+    }
+
+    ## The index name, unique within the schema of the table
+    index_name <- index_name %||% paste0(name_list$table_name, "_", geom_col, "_rtree")
+    index_exists <- nrow(DBI::dbGetQuery(conn, "
+        SELECT 1 FROM duckdb_indexes()
+        WHERE database_name = ? AND schema_name = ? AND index_name = ?
+    ", params = list(table_db, name_list$schema_name, index_name))) > 0
+    if (index_exists && !overwrite) {
+        cli::cli_abort("The index {.val {index_name}} already exists. Use {.code overwrite = TRUE} to replace it.")
+    }
+
+    # 2. Create the index
+    if (index_exists) {
+        DBI::dbExecute(conn, glue::glue(
+            "DROP INDEX {.ddbs_sql_ident(table_db)}.{.ddbs_sql_ident(name_list$schema_name)}.{.ddbs_sql_ident(index_name)}"
+        ))
+    }
+    DBI::dbExecute(conn, glue::glue(
+        "CREATE INDEX {.ddbs_sql_ident(index_name)} ON {name_list$sql_name} USING RTREE ({.ddbs_sql_ident(geom_col)})"
+    ))
+
+    ddbs_success("Index {index_name} created on {name_list$query_name}", quiet = quiet)
+    return(invisible(TRUE))
+
+}
+
+
+
+
+
 #' Check tables and schemas inside a database
 #'
 #' @template conn

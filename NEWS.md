@@ -11,6 +11,8 @@
 
 ## NEW FEATURES
 
+* `ddbs_create_index()`: creates an R-tree index on a geometry column of a table, also a temporary one, so that selective spatial queries such as `ddbs_filter()` and `ddbs_join()` only read the matching rows. `ddbs_write_table()` gains `index = TRUE` to create it when writing the table. For 5 million points in a database file, filtering with a small box takes 45 ms instead of 340 ms, and joining with 200 small polygons 18 ms instead of 360 ms (#235).
+
 * duckspatial now exports a documented developer API so other packages can build on it without `:::`: input helpers (`.ddbs_normalize_input()`, `.ddbs_resolve_conn()`, `.ddbs_get_query_list()`, …), SQL and output helpers (`.ddbs_sql_ident()`, `.ddbs_sql_geom()`, `.ddbs_handle_query()`, `.ddbs_create_table()`, …), assertions (`.ddbs_assert_*()`) and the `new_duckspatial_df()` constructor. See `vignette("extending-duckspatial")` (#214).
 
 ## PERFORMANCE

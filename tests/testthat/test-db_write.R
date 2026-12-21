@@ -551,3 +551,73 @@ describe("ddbs_write_table() sort argument", {
     expect_false("nc_bad" %in% ddbs_list_tables(conn)$table_name)
   })
 })
+
+
+# ddbs_write_table(index = ) ----
+
+describe("ddbs_write_table() index argument", {
+  conn <- ddbs_temp_conn()
+  ddbs_load(conn, quiet = TRUE)
+
+  indexes <- function(table) {
+    DBI::dbGetQuery(conn, glue::glue(
+      "SELECT index_name FROM duckdb_indexes() WHERE table_name = '{table}'"
+    ))$index_name
+  }
+
+  it("does not create an index by default", {
+    ddbs_write_table(conn, nc_sf, "nc_noidx", quiet = TRUE)
+    expect_length(indexes("nc_noidx"), 0)
+  })
+
+  it("creates an R-tree index for sf input, also when sorted", {
+    ddbs_write_table(conn, nc_sf, "nc_idx", index = TRUE, quiet = TRUE)
+    expect_equal(indexes("nc_idx"), "nc_idx_geometry_rtree")
+    ddbs_write_table(conn, nc_sf, "nc_idx_sorted", sort = "hilbert", index = TRUE, quiet = TRUE)
+    expect_equal(indexes("nc_idx_sorted"), "nc_idx_sorted_geometry_rtree")
+  })
+
+  it("creates the index for lazy input on the same and on another connection", {
+    ddbs_write_table(conn, dplyr::tbl(conn, "nc_noidx"), "nc_same", index = TRUE, quiet = TRUE)
+    expect_equal(indexes("nc_same"), "nc_same_geometry_rtree")
+    ddbs_write_table(conn, nc_ddbs, "nc_cross", index = TRUE, quiet = TRUE)
+    expect_equal(indexes("nc_cross"), "nc_cross_geom_rtree")
+  })
+
+  it("creates the index for file input", {
+    nc_path <- system.file("shape/nc.shp", package = "sf")
+    ddbs_write_table(conn, nc_path, "nc_file", index = TRUE, quiet = TRUE)
+    expect_equal(indexes("nc_file"), "nc_file_geom_rtree")
+  })
+
+  it("re-creates the index with overwrite = TRUE", {
+    ddbs_write_table(conn, nc_sf, "nc_idx", index = TRUE, overwrite = TRUE, quiet = TRUE)
+    expect_equal(indexes("nc_idx"), "nc_idx_geometry_rtree")
+  })
+
+  it("indexes every geometry column", {
+    DBI::dbExecute(conn, "
+      CREATE TABLE two_geoms AS
+      SELECT 1 AS id,
+             ST_SetCRS(ST_Point(1, 2), 'EPSG:4326') AS geom_a,
+             ST_SetCRS(ST_Point(3, 4), 'EPSG:4326') AS geom_b
+    ")
+    ## CRS auto-detection warns for a table with two geometry columns
+    suppressWarnings(
+      ddbs_write_table(conn, dplyr::tbl(conn, "two_geoms"), "two_geoms_idx", index = TRUE, quiet = TRUE)
+    )
+    expect_setequal(indexes("two_geoms_idx"), c("two_geoms_idx_geom_a_rtree", "two_geoms_idx_geom_b_rtree"))
+  })
+
+  it("warns that index is ignored with temp_view = TRUE", {
+    expect_warning(
+      ddbs_write_table(conn, nc_sf, "nc_view_idx", temp_view = TRUE, index = TRUE, quiet = TRUE),
+      "ignored"
+    )
+  })
+
+  it("errors with a non-logical index and writes nothing", {
+    expect_error(ddbs_write_table(conn, nc_sf, "nc_bad", index = "yes", quiet = TRUE), "index")
+    expect_false("nc_bad" %in% ddbs_list_tables(conn)$table_name)
+  })
+})
