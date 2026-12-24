@@ -224,7 +224,7 @@ crs_measure_info <- function(crs, call = rlang::caller_env()) {  # nocov start
 
 #' Import a view/table from one connection to another
 #'
-#' Enables cross-connection operations by importing views using one of three strategies.
+#' Enables cross-connection operations by importing views using one of four strategies. SQL-based strategies are only used when both connections share the same database.
 #'
 #' @param target_conn Target DuckDB connection
 #' @param source_conn Source DuckDB connection  
@@ -239,11 +239,13 @@ import_view_to_connection <- function(target_conn, source_conn, source_object, t
     target_name <- paste0("imported_", gsub("-", "_", uuid::UUIDgenerate()))
   }
   
-  # Track cleanup actions
-  cleanup_actions <- list()
-  
+  # Strategies 1 and 2 run the source's SQL on the target, so they are only
+  # correct when both connections share the database instance. Otherwise a
+  # table with the same name in the target would be read silently.
+  same_db <- identical(source_conn@driver@database_ref, target_conn@driver@database_ref)
+
   # STRATEGY 1: SQL recreation (same DB, direct view reference)
-  if (inherits(source_object, c("duckspatial_df", "tbl_duckdb_connection", "tbl_lazy"))) {
+  if (same_db && inherits(source_object, c("duckspatial_df", "tbl_duckdb_connection", "tbl_lazy"))) {
     source_table <- dbplyr::remote_name(source_object)
     
     if (!is.null(source_table) && !inherits(source_table, "sql")) {
@@ -280,7 +282,7 @@ import_view_to_connection <- function(target_conn, source_conn, source_object, t
   }
   
   # STRATEGY 2: SQL render (same DB, lazy query)
-  if (inherits(source_object, c("tbl_lazy", "tbl_duckdb_connection"))) {
+  if (same_db && inherits(source_object, c("tbl_lazy", "tbl_duckdb_connection"))) {
     query_sql <- tryCatch({
       as.character(dbplyr::sql_render(source_object, con = source_conn))
     }, error = function(e) NULL)
@@ -346,42 +348,9 @@ import_view_to_connection <- function(target_conn, source_conn, source_object, t
     }
   }
   
-  # STRATEGY 4: Nanoarrow streaming (cross-DB)
-  # Materialize into target to avoid Arrow lifecycle issues
-  if (inherits(source_object, c("tbl_lazy", "tbl_duckdb_connection", "duckspatial_df"))) {
-    query_sql <- tryCatch({
-      as.character(dbplyr::sql_render(source_object, con = source_conn))
-    }, error = function(e) NULL)
-    
-    if (!is.null(query_sql)) {
-      tryCatch({
-        res <- DBI::dbSendQuery(source_conn, query_sql, arrow = TRUE)
-        
-        reader <- duckdb::duckdb_fetch_arrow(res)
-        stream <- nanoarrow::as_nanoarrow_array_stream(reader)
-        
-        # Register temporarily, then materialize into a view
-        temp_arrow_name <- paste0("temp_arrow_", gsub("-", "_", uuid::UUIDgenerate()))
-        duckdb::duckdb_register_arrow(target_conn, temp_arrow_name, stream)
-        
-        # Create permanent view from Arrow data (materializes)
-        DBI::dbExecute(target_conn, glue::glue(
-          "CREATE OR REPLACE TEMPORARY VIEW {target_name} AS SELECT * FROM {temp_arrow_name}"
-        ))
-        
-        # Cleanup Arrow registration
-        DBI::dbClearResult(res)
-        tryCatch(duckdb::duckdb_unregister_arrow(target_conn, temp_arrow_name), error = function(e) NULL)
-        
-        ddbs_debug("Imported via nanoarrow streaming (zero R materialization)", quiet = quiet)
-        return(list(name = target_name, method = "nanoarrow", cleanup = function() NULL))
-      }, error = function(e) {
-        ddbs_debug("Strategy 4 (nanoarrow) failed: {conditionMessage(e)}", quiet = quiet)
-      })
-    }
-  }
-  
-  # STRATEGY 5: Collect + register (last resort)
+  # STRATEGY 4: Collect + register (last resort). An Arrow stream between
+  # databases was tried here, but DuckDB cannot export GEOMETRY('EPSG:...')
+  # to Arrow and the target could not consume the source's stream.
   df <- dplyr::collect(source_object)
   
   if (inherits(df, "sf")) {
@@ -420,7 +389,7 @@ import_view_to_connection <- function(target_conn, source_conn, source_object, t
     if (isTRUE(collapse)) {
       if (length(other_cols) > 0) {
         prefix <- if (is.null(table_id)) "" else paste0(table_id, ".")
-        other_cols <- paste0(prefix, '"', other_cols, '"', collapse = ', ')
+        other_cols <- paste0(prefix, .ddbs_sql_ident(other_cols), collapse = ', ')
         other_cols <- paste0(other_cols, ", ") # trailing comma for SELECT {rest} something
       } else {
         other_cols <- ""
@@ -1496,6 +1465,7 @@ generate_predicate_clause <- function(
           cli::cli_warn("{.val distance} wasn't specified. Using {.code distance = 0}.")
           distance <- 0
       }
+      .ddbs_assert_positive_numeric(distance, "distance", call = rlang::caller_env())
 
       ## geographic CRS: spheroid (distance in metres);
       ## projected CRS: planar (distance in CRS units)

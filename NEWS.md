@@ -23,6 +23,14 @@
 
 ## BUG FIXES
 
+* Operations on inputs from two different DuckDB databases no longer read the wrong data. When a table with the same name existed in both, e.g. `ddbs_join(as_duckspatial_df("pts", conn1), as_duckspatial_df("pts", conn2))`, the second input was read from the first connection. Inputs are now imported from their own database. The import through an Arrow stream, which never worked, is removed.
+
+* `as_duckspatial_df()` and every `ddbs_*()` function now detect the geometry column of a `dplyr::tbl()` when it is not named `geometry` or `geom` (e.g. `shape`); previously they assumed `geom`, so `ddbs_collect()` returned a tibble and operations failed with a Binder Error.
+
+* `ddbs_join()`, `ddbs_filter()` and `ddbs_predicate()` with `"dwithin"` now check that `distance` is a single non-negative number; previously any value was written into the SQL query.
+
+* Column names containing a double quote (`"`) no longer break `ddbs_glimpse()`, `ddbs_read_table()` on Arrow views, the `...` columns of `ddbs_point()`, and the `coords` and `wkt` arguments of `ddbs_as_points()` and `as_duckspatial_df()`.
+
 * `ddbs_open_dataset()` now reads the CRS of the layer given in `layer` from the file metadata; previously it always read the CRS of the first layer.
 
 * `ddbs_generate_points()` accepts `n` and `seed` written in scientific notation, such as `n = 1e6`, which failed with a Binder Error. `n` must now be a non-negative whole number and `seed` a whole number.

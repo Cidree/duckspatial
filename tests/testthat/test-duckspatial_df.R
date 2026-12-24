@@ -72,6 +72,17 @@ test_that("as_duckspatial_df.tbl_duckdb_connection works correctly", {
   expect_true(.ddbs_crs_equal(attr(result, "crs"), sf::st_crs(nc_sf)))
 })
 
+test_that("as_duckspatial_df.tbl_duckdb_connection detects a geometry column with another name", {
+  conn <- duckspatial:::ddbs_temp_conn()
+  DBI::dbExecute(conn, "CREATE TABLE t AS SELECT 1 AS id, ST_Point(1, 2)::GEOMETRY('EPSG:3857') AS shape")
+
+  result <- as_duckspatial_df(dplyr::tbl(conn, "t"))
+
+  expect_equal(attr(result, "sf_column"), "shape")
+  expect_s3_class(ddbs_collect(result), "sf")
+  expect_s3_class(ddbs_centroid(dplyr::tbl(conn, "t"), mode = "sf"), "sf")
+})
+
 test_that("as_duckspatial_df.tbl_lazy works correctly", {
   conn <- duckspatial:::ddbs_temp_conn()
   ddbs_write_table(conn, nc_sf, "nc_test", quiet = TRUE)

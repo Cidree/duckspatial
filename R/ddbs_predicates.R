@@ -229,6 +229,7 @@ ddbs_predicate <- function(
       cli::cli_warn("{.val distance} wasn't specified. Using {.code distance = 0}.")
       distance <- 0
     }
+    .ddbs_assert_positive_numeric(distance, "distance")
 
     ## geographic CRS: spheroid (distance in metres);
     ## projected CRS: planar (distance in CRS units)

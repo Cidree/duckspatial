@@ -197,13 +197,23 @@ as_duckspatial_df.tbl_duckdb_connection <- function(
     crs <- ddbs_crs(x, conn)
   }
   
-  # Auto-detect geometry column
+  # Column types, for the geometry column and the collect optimization
+  desc <- tryCatch(
+    DBI::dbGetQuery(conn, glue::glue("DESCRIBE {dbplyr::sql_render(x)}")),
+    error = function(e) NULL
+  )
+
+  # Auto-detect geometry column: "geometry" or "geom" first, else the first
+  # GEOMETRY column (e.g. "shape")
   if (is.null(geom_col)) {
     cols <- colnames(x)
+    geom_cols <- desc$column_name[grepl("^GEOMETRY", desc$column_type, ignore.case = TRUE)]
     if ("geometry" %in% cols) {
       geom_col <- "geometry"
     } else if ("geom" %in% cols) {
       geom_col <- "geom"
+    } else if (length(geom_cols) > 0) {
+      geom_col <- geom_cols[1]
     } else {
       geom_col <- "geom"
     }
@@ -218,10 +228,8 @@ as_duckspatial_df.tbl_duckdb_connection <- function(
   )
   
   # Auto-detect geometry type for collect optimization
-  geom_type <- tryCatch({
-    desc <- DBI::dbGetQuery(conn, glue::glue("DESCRIBE {dbplyr::sql_render(x)}"))
-    desc$column_type[desc$column_name == geom_col]
-  }, error = function(e) NULL)
+  geom_type <- desc$column_type[desc$column_name == geom_col]
+  if (length(geom_type) == 0) geom_type <- NULL
   
   res <- new_duckspatial_df(
     x, 
@@ -433,7 +441,7 @@ handle_heterogeneous_ingestion <- function(x, conn, crs, geom_col, ...) {
       cli::cli_abort("{.arg coords} must be a character vector of length 2.")
     }
     crs <- crs %||% "EPSG:4326"
-    coords_quoted <- paste0('"', coords, '"')
+    coords_quoted <- .ddbs_sql_ident(coords)
     
     tryCatch({
       DBI::dbExecute(target_conn, glue::glue("SELECT {paste0(coords_quoted, collapse = ', ')} FROM {x_list$query_name} WHERE 1=0"))
@@ -475,7 +483,7 @@ handle_heterogeneous_ingestion <- function(x, conn, crs, geom_col, ...) {
     .ddbs_assert_character_scalar(wkt, "wkt")
     
     # 2. Validation
-    wkt_quoted <- paste0('"', wkt, '"')
+    wkt_quoted <- .ddbs_sql_ident(wkt)
     tryCatch({
       DBI::dbExecute(target_conn, glue::glue("SELECT {wkt_quoted} FROM {x_list$query_name} WHERE 1=0"))
     }, error = function(e) {

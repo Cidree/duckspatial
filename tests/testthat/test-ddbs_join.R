@@ -243,3 +243,11 @@ testthat::test_that("dwithin join uses CRS units for projected non-metre CRSs (#
   expect_error(ddbs_join(no_crs, no_crs, join = "dwithin", distance = 1), "ddbs_set_crs")
   expect_no_error(ddbs_join(no_crs, no_crs, join = "intersects", mode = "sf"))
 })
+
+testthat::test_that("dwithin validates distance in ddbs_join() and ddbs_filter()", {
+  pts_ft <- suppressWarnings(sf::st_centroid(sf::st_transform(nc_sf[1:3, ], 2264)))
+
+  expect_error(ddbs_join(pts_ft, pts_ft, join = "dwithin", distance = "1) OR (1=1"), "distance")
+  expect_error(ddbs_join(pts_ft, pts_ft, join = "dwithin", distance = c(1, 2)), "distance")
+  expect_error(ddbs_filter(pts_ft, pts_ft, predicate = "dwithin", distance = "1"), "distance")
+})

@@ -82,13 +82,12 @@ test_that("Strategy 3: ATTACH works for file-based cross-connection", {
   res <- import_view_to_connection(target_conn, source_conn, tbl_ref, "attached_view")
   
   # Accept any successful method
-  expect_true(res$method %in% c("attach", "nanoarrow", "duckdb_register"))
+  expect_true(res$method %in% c("attach", "duckdb_register"))
 })
 
-test_that("Strategy 4: Nanoarrow streaming works for cross-memory-DB", {
+test_that("Strategy 4: Collect+register works for cross-memory-DB", {
 
   skip_if_not_installed("duckdb")
-  skip_if_not_installed("nanoarrow")
   
   conn1 <- ddbs_temp_conn()
   conn2 <- ddbs_temp_conn()
@@ -103,10 +102,10 @@ test_that("Strategy 4: Nanoarrow streaming works for cross-memory-DB", {
     "Imported via"
   )
   
-  expect_true(res$method %in% c("nanoarrow", "duckdb_register"))
+  expect_equal(res$method, "duckdb_register")
 })
 
-test_that("Strategy 5: Collect+sf works for duckspatial_df", {
+test_that("Strategy 4: Collect+sf works for duckspatial_df", {
 
   skip_if_not_installed("duckdb")
   skip_if_not_installed("sf")
@@ -124,7 +123,7 @@ test_that("Strategy 5: Collect+sf works for duckspatial_df", {
     "Imported via collection"
   )
   
-  expect_true(res$method %in% c("nanoarrow", "collect_and_write"))
+  expect_equal(res$method, "collect_and_write")
 })
 
 test_that("Quoted identifiers work correctly", {

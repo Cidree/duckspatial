@@ -164,6 +164,13 @@ describe("table names with spaces or reserved words (#168)", {
     expect_equal(nrow(ddbs_collect(as_duckspatial_df("group", conn = conn_test))), 4)
   })
 
+  it("work as column names containing a double quote", {
+    DBI::dbExecute(conn_test, 'CREATE OR REPLACE TABLE quoted_col AS SELECT 1 AS "a""b", * FROM squares')
+    expect_no_error(utils::capture.output(ddbs_glimpse(conn_test, "quoted_col")))
+    expect_true('a"b' %in% names(ddbs_read_table(conn_test, "quoted_col")))
+    DBI::dbExecute(conn_test, "DROP TABLE quoted_col")
+  })
+
   it("do not leave temporary views behind for character input", {
     views <- function() DBI::dbGetQuery(conn_test, "SELECT count(*) AS n FROM duckdb_views() WHERE NOT internal")$n
     before <- views()
