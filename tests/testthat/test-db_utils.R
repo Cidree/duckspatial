@@ -63,6 +63,11 @@ describe("ddbs_list_tables()", {
     expect_named(res_empty, expected_cols)
   })
 
+  it("errors when conn is not a DuckDB connection", {
+    expect_error(ddbs_list_tables(NULL), "conn")
+    expect_error(ddbs_list_tables("conn"), "conn")
+  })
+
   it("keeps the same tables as information_schema.tables", {
     info <- DBI::dbGetQuery(conn, "
       SELECT table_schema, table_name, table_type

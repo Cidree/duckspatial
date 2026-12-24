@@ -227,6 +227,8 @@ ddbs_create_index <- function(conn,
 #' }
 ddbs_list_tables <- function(conn, geom_type = FALSE) {
 
+  if (!.ddbs_conn_check(conn)) cli::cli_abort("{.arg conn} must be a {.cls duckdb_connection}.")
+
   ## 1. One metadata query: tables + geometry columns
   meta <- DBI::dbGetQuery(conn, "
       SELECT
