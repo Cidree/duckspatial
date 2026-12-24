@@ -1,7 +1,8 @@
 # Import a view/table from one connection to another
 
-Enables cross-connection operations by importing views using one of
-three strategies.
+Enables cross-connection operations by importing views using one of four
+strategies. SQL-based strategies are only used when both connections
+share the same database.
 
 ## Usage
 

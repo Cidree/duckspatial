@@ -152,7 +152,7 @@ argentina <- ddbs_open_dataset(
   system.file("spatial/argentina.geojson", package = "duckspatial")
 )
 #> duckdb keeps downloaded extensions and secrets in a temporary directory:
-#> ℹ /tmp/RtmpMcyReo/duckdb
+#> ℹ /tmp/RtmpjDCTPs/duckdb
 #> This is removed when the R session ends.
 #> • Extensions are re-downloaded each session.
 #> • Secrets are lost.
@@ -191,7 +191,7 @@ my_centroid(argentina, mode = "sf")
 ## table name in, new table out
 conn <- ddbs_create_conn()
 #> duckdb keeps downloaded extensions and secrets in a temporary directory:
-#> ℹ /tmp/RtmpMcyReo/duckdb
+#> ℹ /tmp/RtmpjDCTPs/duckdb
 #> This is removed when the R session ends.
 #> • Extensions are re-downloaded each session.
 #> • Secrets are lost.
@@ -199,6 +199,7 @@ conn <- ddbs_create_conn()
 #> ℹ Run duckdb(shared_home = FALSE) to accept the temporary directory (and silence this message).
 #> ℹ See ?duckdb_storage for details and alternatives.
 ddbs_write_table(conn, argentina, "argentina")
+#> Warning: Imported via collection (materialized to R, then uploaded)
 my_centroid("argentina", conn = conn, name = "argentina_centroid")
 ddbs_read_table(conn, "argentina_centroid")
 #> Simple feature collection with 1 feature and 7 fields

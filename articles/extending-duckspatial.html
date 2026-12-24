@@ -195,7 +195,7 @@
       <img src="../logo.png" class="logo" alt=""><h1>Extending duckspatial</h1>
 
 
-      <p class="date">2026-12-21</p>
+      <p class="date">2026-12-24</p>
 
       <small class="dont-index">Source: <a href="https://github.com/Cidree/duckspatial/blob/main/vignettes/extending-duckspatial.qmd" class="external-link"><code>vignettes/extending-duckspatial.qmd</code></a></small>
       <div class="d-none name"><code></code></div>
@@ -331,7 +331,7 @@
 <span>  <span class="fu"><a href="https://rdrr.io/r/base/system.file.html" class="external-link">system.file</a></span><span class="op">(</span><span class="st">"spatial/argentina.geojson"</span>, package <span class="op">=</span> <span class="st">"duckspatial"</span><span class="op">)</span></span>
 <span><span class="op">)</span></span>
 <span><span class="co">#&gt; duckdb keeps downloaded extensions and secrets in a temporary directory:</span></span>
-<span><span class="co">#&gt; ℹ /tmp/RtmpMcyReo/duckdb</span></span>
+<span><span class="co">#&gt; ℹ /tmp/RtmpjDCTPs/duckdb</span></span>
 <span><span class="co">#&gt; This is removed when the R session ends.</span></span>
 <span><span class="co">#&gt; • Extensions are re-downloaded each session.</span></span>
 <span><span class="co">#&gt; • Secrets are lost.</span></span>
@@ -370,7 +370,7 @@
 <span><span class="co">## table name in, new table out</span></span>
 <span><span class="va">conn</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ddbs_create_conn.html">ddbs_create_conn</a></span><span class="op">(</span><span class="op">)</span></span>
 <span><span class="co">#&gt; duckdb keeps downloaded extensions and secrets in a temporary directory:</span></span>
-<span><span class="co">#&gt; ℹ /tmp/RtmpMcyReo/duckdb</span></span>
+<span><span class="co">#&gt; ℹ /tmp/RtmpjDCTPs/duckdb</span></span>
 <span><span class="co">#&gt; This is removed when the R session ends.</span></span>
 <span><span class="co">#&gt; • Extensions are re-downloaded each session.</span></span>
 <span><span class="co">#&gt; • Secrets are lost.</span></span>
@@ -378,6 +378,7 @@
 <span><span class="co">#&gt; ℹ Run duckdb(shared_home = FALSE) to accept the temporary directory (and silence this message).</span></span>
 <span><span class="co">#&gt; ℹ See ?duckdb_storage for details and alternatives.</span></span>
 <span><span class="fu"><a href="../reference/ddbs_write_table.html">ddbs_write_table</a></span><span class="op">(</span><span class="va">conn</span>, <span class="va">argentina</span>, <span class="st">"argentina"</span><span class="op">)</span></span>
+<span><span class="co">#&gt; Warning: Imported via collection (materialized to R, then uploaded)</span></span>
 <span><span class="fu">my_centroid</span><span class="op">(</span><span class="st">"argentina"</span>, conn <span class="op">=</span> <span class="va">conn</span>, name <span class="op">=</span> <span class="st">"argentina_centroid"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/ddbs_read_table.html">ddbs_read_table</a></span><span class="op">(</span><span class="va">conn</span>, <span class="st">"argentina_centroid"</span><span class="op">)</span></span>
 <span><span class="co">#&gt; Simple feature collection with 1 feature and 7 fields</span></span>

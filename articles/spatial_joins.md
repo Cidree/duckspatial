@@ -323,6 +323,7 @@ conn <- ddbs_create_conn()
 
 ddbs_write_table(conn, points_sf, "points")
 ddbs_write_table(conn, countries_ddbs, "countries")
+#> Warning: Imported via collection (materialized to R, then uploaded)
 
 ddbs_join(
   x    = "points",
@@ -373,7 +374,7 @@ ddbs_list_tables(conn)
 #> 1         main                                       countries      BASE TABLE
 #> 2         main                                          points      BASE TABLE
 #> 3         main                             points_in_countries      BASE TABLE
-#> 4         main temp_table_80939c2d_bf97_44ff_8a5c_48041bfa94e4 LOCAL TEMPORARY
+#> 4         main temp_table_dfdd193c_162c_48e5_9005_60183f99e9f3 LOCAL TEMPORARY
 #>   is_spatial geometry_column       crs geometry_type
 #> 1       TRUE            geom EPSG:4326          <NA>
 #> 2       TRUE        geometry EPSG:4326          <NA>

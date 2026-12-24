@@ -43,7 +43,7 @@ countries_ddbs <- ddbs_open_dataset(
   system.file("spatial/countries.geojson", package = "duckspatial")
 )
 #> duckdb keeps downloaded extensions and secrets in a temporary directory:
-#> ℹ /tmp/Rtmplj4Qtg/duckdb
+#> ℹ /tmp/RtmprHkqDu/duckdb
 #> This is removed when the R session ends.
 #> • Extensions are re-downloaded each session.
 #> • Secrets are lost.
@@ -367,7 +367,7 @@ db_path <- file.path(out_dir, "europe.duckdb")
 
 conn <- ddbs_create_conn(db_path)
 #> duckdb keeps downloaded extensions and secrets in a temporary directory:
-#> ℹ /tmp/Rtmplj4Qtg/duckdb
+#> ℹ /tmp/RtmprHkqDu/duckdb
 #> This is removed when the R session ends.
 #> • Extensions are re-downloaded each session.
 #> • Secrets are lost.
@@ -378,6 +378,7 @@ conn <- ddbs_create_conn(db_path)
 ddbs_write_table(conn, europe_ddbs, "europe", overwrite = TRUE)
 #> Warning: Imported via collection (materialized to R, then uploaded)
 ddbs_write_table(conn, points_ddbs, "points", overwrite = TRUE)
+#> Warning: Imported via collection (materialized to R, then uploaded)
 
 ddbs_list_tables(conn)
 #>   table_schema table_name table_type is_spatial geometry_column       crs
@@ -408,7 +409,7 @@ choosing the table with `layer`:
 
 ddbs_open_dataset(db_path, layer = "europe")
 #> duckdb keeps downloaded extensions and secrets in a temporary directory:
-#> ℹ /tmp/Rtmplj4Qtg/duckdb
+#> ℹ /tmp/RtmprHkqDu/duckdb
 #> This is removed when the R session ends.
 #> • Extensions are re-downloaded each session.
 #> • Secrets are lost.
@@ -424,7 +425,7 @@ ddbs_open_dataset(db_path, layer = "europe")
 #> # Use ddbs_collect() or st_as_sf() to materialize to sf
 #> #
 #> # A query:  ?? x 4
-#> # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1024-azure:R 4.6.2//tmp/Rtmplj4Qtg/duckspatial-io/europe.duckdb]
+#> # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1024-azure:R 4.6.2//tmp/RtmprHkqDu/duckspatial-io/europe.duckdb]
 #>    NAME_ENGL      ISO3_CODE area_km2 geom                                       
 #>    <chr>          <chr>        <dbl> <wk_wkb>                                   
 #>  1 Spain          ESP        493511. <POLYGON ((3367336 2324216, 3371029 231752…
@@ -601,8 +602,8 @@ for (tbl in c("pts_unsorted", "pts_hilbert")) {
   cat(tbl, ":", n, "points |", row_groups_scanned(tbl), "|",
       round(time[["elapsed"]], 3), "seconds\n")
 }
-#> pts_unsorted : 1540 points | Row Groups Scanned: 9 / 9 | 0.037 seconds
-#> pts_hilbert : 1540 points | Row Groups Scanned: 2 / 9 | 0.008 seconds
+#> pts_unsorted : 1586 points | Row Groups Scanned: 9 / 9 | 0.047 seconds
+#> pts_hilbert : 1586 points | Row Groups Scanned: 2 / 9 | 0.009 seconds
 ```
 
 Both tables return the same points, but the sorted table only reads the
@@ -620,23 +621,23 @@ pts_hilbert <- as_duckspatial_df(dplyr::tbl(conn, "pts_hilbert"))
 box <- ddbs_make_envelope(-5, 35, 5, 45, conn = conn)
 
 ddbs_filter(pts_hilbert, box, mode = "sf")
-#> Simple feature collection with 1540 features and 1 field
+#> Simple feature collection with 1586 features and 1 field
 #> Geometry type: POINT
 #> Dimension:     XY
-#> Bounding box:  xmin: -4.986063 ymin: 35.01963 xmax: 4.99992 ymax: 44.99964
+#> Bounding box:  xmin: -4.995688 ymin: 35.00256 xmax: 4.999372 ymax: 44.99996
 #> Geodetic CRS:  WGS 84
 #> First 10 features:
 #>        id                         geom
-#> 1  972185 POINT (-0.08003785 44.66879)
-#> 2  505726  POINT (-0.4485398 44.68894)
-#> 3  504892  POINT (-0.5727168 44.98152)
-#> 4  556531  POINT (-0.9759659 44.82833)
-#> 5   71947  POINT (-0.9044296 44.99964)
-#> 6  329754   POINT (-1.266772 44.76516)
-#> 7  781566  POINT (-0.7118836 44.72978)
-#> 8  427924   POINT (-0.745429 44.63704)
-#> 9  686356  POINT (-0.8943981 44.52281)
-#> 10 943627   POINT (-1.078849 44.43857)
+#> 1   20572  POINT (-0.2578186 44.86186)
+#> 2  244071 POINT (-0.02911819 44.67377)
+#> 3  179431  POINT (-0.3530597 44.81057)
+#> 4  477908  POINT (-0.4205294 44.79497)
+#> 5  928771  POINT (-0.5197712 44.70926)
+#> 6  810442  POINT (-0.8904702 44.99854)
+#> 7  570755   POINT (-1.368811 44.96926)
+#> 8  669816    POINT (-1.307305 44.9122)
+#> 9  506048   POINT (-1.068694 44.81874)
+#> 10 992366  POINT (-0.9509138 44.80642)
 
 ddbs_stop_conn(conn)
 ```

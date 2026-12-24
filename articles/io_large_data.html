@@ -195,7 +195,7 @@
       <img src="../logo.png" class="logo" alt=""><h1>Reading and writing large spatial data</h1>
 
 
-      <p class="date">2026-12-21</p>
+      <p class="date">2026-12-24</p>
 
       <small class="dont-index">Source: <a href="https://github.com/Cidree/duckspatial/blob/main/vignettes/io_large_data.qmd" class="external-link"><code>vignettes/io_large_data.qmd</code></a></small>
       <div class="d-none name"><code></code></div>
@@ -232,7 +232,7 @@
 <span>  <span class="fu"><a href="https://rdrr.io/r/base/system.file.html" class="external-link">system.file</a></span><span class="op">(</span><span class="st">"spatial/countries.geojson"</span>, package <span class="op">=</span> <span class="st">"duckspatial"</span><span class="op">)</span></span>
 <span><span class="op">)</span></span>
 <span><span class="co">#&gt; duckdb keeps downloaded extensions and secrets in a temporary directory:</span></span>
-<span><span class="co">#&gt; ℹ /tmp/Rtmplj4Qtg/duckdb</span></span>
+<span><span class="co">#&gt; ℹ /tmp/RtmprHkqDu/duckdb</span></span>
 <span><span class="co">#&gt; This is removed when the R session ends.</span></span>
 <span><span class="co">#&gt; • Extensions are re-downloaded each session.</span></span>
 <span><span class="co">#&gt; • Secrets are lost.</span></span>
@@ -469,7 +469,7 @@
 <span></span>
 <span><span class="va">conn</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ddbs_create_conn.html">ddbs_create_conn</a></span><span class="op">(</span><span class="va">db_path</span><span class="op">)</span></span>
 <span><span class="co">#&gt; duckdb keeps downloaded extensions and secrets in a temporary directory:</span></span>
-<span><span class="co">#&gt; ℹ /tmp/Rtmplj4Qtg/duckdb</span></span>
+<span><span class="co">#&gt; ℹ /tmp/RtmprHkqDu/duckdb</span></span>
 <span><span class="co">#&gt; This is removed when the R session ends.</span></span>
 <span><span class="co">#&gt; • Extensions are re-downloaded each session.</span></span>
 <span><span class="co">#&gt; • Secrets are lost.</span></span>
@@ -480,6 +480,7 @@
 <span><span class="fu"><a href="../reference/ddbs_write_table.html">ddbs_write_table</a></span><span class="op">(</span><span class="va">conn</span>, <span class="va">europe_ddbs</span>, <span class="st">"europe"</span>, overwrite <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
 <span><span class="co">#&gt; Warning: Imported via collection (materialized to R, then uploaded)</span></span>
 <span><span class="fu"><a href="../reference/ddbs_write_table.html">ddbs_write_table</a></span><span class="op">(</span><span class="va">conn</span>, <span class="va">points_ddbs</span>, <span class="st">"points"</span>, overwrite <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
+<span><span class="co">#&gt; Warning: Imported via collection (materialized to R, then uploaded)</span></span>
 <span></span>
 <span><span class="fu"><a href="../reference/ddbs_list_tables.html">ddbs_list_tables</a></span><span class="op">(</span><span class="va">conn</span><span class="op">)</span></span>
 <span><span class="co">#&gt;   table_schema table_name table_type is_spatial geometry_column       crs</span></span>
@@ -497,7 +498,7 @@
 <div class="sourceCode cell-code" id="cb18"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/ddbs_open_dataset.html">ddbs_open_dataset</a></span><span class="op">(</span><span class="va">db_path</span>, layer <span class="op">=</span> <span class="st">"europe"</span><span class="op">)</span></span>
 <span><span class="co">#&gt; duckdb keeps downloaded extensions and secrets in a temporary directory:</span></span>
-<span><span class="co">#&gt; ℹ /tmp/Rtmplj4Qtg/duckdb</span></span>
+<span><span class="co">#&gt; ℹ /tmp/RtmprHkqDu/duckdb</span></span>
 <span><span class="co">#&gt; This is removed when the R session ends.</span></span>
 <span><span class="co">#&gt; • Extensions are re-downloaded each session.</span></span>
 <span><span class="co">#&gt; • Secrets are lost.</span></span>
@@ -513,7 +514,7 @@
 <span><span class="co">#&gt; # Use ddbs_collect() or st_as_sf() to materialize to sf</span></span>
 <span><span class="co">#&gt; #</span></span>
 <span><span class="co">#&gt; # A query:  ?? x 4</span></span>
-<span><span class="co">#&gt; # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1024-azure:R 4.6.2//tmp/Rtmplj4Qtg/duckspatial-io/europe.duckdb]</span></span>
+<span><span class="co">#&gt; # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1024-azure:R 4.6.2//tmp/RtmprHkqDu/duckspatial-io/europe.duckdb]</span></span>
 <span><span class="co">#&gt;    NAME_ENGL      ISO3_CODE area_km2 geom                                       </span></span>
 <span><span class="co">#&gt;    &lt;chr&gt;          &lt;chr&gt;        &lt;dbl&gt; &lt;wk_wkb&gt;                                   </span></span>
 <span><span class="co">#&gt;  1 Spain          ESP        493511. &lt;POLYGON ((3367336 2324216, 3371029 231752…</span></span>
@@ -631,8 +632,8 @@
 <span>  <span class="fu"><a href="https://rdrr.io/r/base/cat.html" class="external-link">cat</a></span><span class="op">(</span><span class="va">tbl</span>, <span class="st">":"</span>, <span class="va">n</span>, <span class="st">"points |"</span>, <span class="fu">row_groups_scanned</span><span class="op">(</span><span class="va">tbl</span><span class="op">)</span>, <span class="st">"|"</span>,</span>
 <span>      <span class="fu"><a href="https://rspatial.github.io/terra/reference/math-generics.html" class="external-link">round</a></span><span class="op">(</span><span class="va">time</span><span class="op">[[</span><span class="st">"elapsed"</span><span class="op">]</span><span class="op">]</span>, <span class="fl">3</span><span class="op">)</span>, <span class="st">"seconds\n"</span><span class="op">)</span></span>
 <span><span class="op">}</span></span>
-<span><span class="co">#&gt; pts_unsorted : 1540 points | Row Groups Scanned: 9 / 9 | 0.037 seconds</span></span>
-<span><span class="co">#&gt; pts_hilbert : 1540 points | Row Groups Scanned: 2 / 9 | 0.008 seconds</span></span></code></pre></div>
+<span><span class="co">#&gt; pts_unsorted : 1586 points | Row Groups Scanned: 9 / 9 | 0.047 seconds</span></span>
+<span><span class="co">#&gt; pts_hilbert : 1586 points | Row Groups Scanned: 2 / 9 | 0.009 seconds</span></span></code></pre></div>
 </div>
 <p>Both tables return the same points, but the sorted table only reads the row groups around the box, and the query is much faster. The difference grows with the size of the data.</p>
 <p><code><a href="../reference/ddbs_filter.html">ddbs_filter()</a></code> takes advantage of the sort too: before testing the predicate, it keeps only the features whose bounding box intersects the extent of <code>y</code>, and DuckDB checks that against the bounding box of each row group:</p>
@@ -642,23 +643,23 @@
 <span><span class="va">box</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ddbs_make_envelope.html">ddbs_make_envelope</a></span><span class="op">(</span><span class="op">-</span><span class="fl">5</span>, <span class="fl">35</span>, <span class="fl">5</span>, <span class="fl">45</span>, conn <span class="op">=</span> <span class="va">conn</span><span class="op">)</span></span>
 <span></span>
 <span><span class="fu"><a href="../reference/ddbs_filter.html">ddbs_filter</a></span><span class="op">(</span><span class="va">pts_hilbert</span>, <span class="va">box</span>, mode <span class="op">=</span> <span class="st">"sf"</span><span class="op">)</span></span>
-<span><span class="co">#&gt; Simple feature collection with 1540 features and 1 field</span></span>
+<span><span class="co">#&gt; Simple feature collection with 1586 features and 1 field</span></span>
 <span><span class="co">#&gt; Geometry type: POINT</span></span>
 <span><span class="co">#&gt; Dimension:     XY</span></span>
-<span><span class="co">#&gt; Bounding box:  xmin: -4.986063 ymin: 35.01963 xmax: 4.99992 ymax: 44.99964</span></span>
+<span><span class="co">#&gt; Bounding box:  xmin: -4.995688 ymin: 35.00256 xmax: 4.999372 ymax: 44.99996</span></span>
 <span><span class="co">#&gt; Geodetic CRS:  WGS 84</span></span>
 <span><span class="co">#&gt; First 10 features:</span></span>
 <span><span class="co">#&gt;        id                         geom</span></span>
-<span><span class="co">#&gt; 1  972185 POINT (-0.08003785 44.66879)</span></span>
-<span><span class="co">#&gt; 2  505726  POINT (-0.4485398 44.68894)</span></span>
-<span><span class="co">#&gt; 3  504892  POINT (-0.5727168 44.98152)</span></span>
-<span><span class="co">#&gt; 4  556531  POINT (-0.9759659 44.82833)</span></span>
-<span><span class="co">#&gt; 5   71947  POINT (-0.9044296 44.99964)</span></span>
-<span><span class="co">#&gt; 6  329754   POINT (-1.266772 44.76516)</span></span>
-<span><span class="co">#&gt; 7  781566  POINT (-0.7118836 44.72978)</span></span>
-<span><span class="co">#&gt; 8  427924   POINT (-0.745429 44.63704)</span></span>
-<span><span class="co">#&gt; 9  686356  POINT (-0.8943981 44.52281)</span></span>
-<span><span class="co">#&gt; 10 943627   POINT (-1.078849 44.43857)</span></span>
+<span><span class="co">#&gt; 1   20572  POINT (-0.2578186 44.86186)</span></span>
+<span><span class="co">#&gt; 2  244071 POINT (-0.02911819 44.67377)</span></span>
+<span><span class="co">#&gt; 3  179431  POINT (-0.3530597 44.81057)</span></span>
+<span><span class="co">#&gt; 4  477908  POINT (-0.4205294 44.79497)</span></span>
+<span><span class="co">#&gt; 5  928771  POINT (-0.5197712 44.70926)</span></span>
+<span><span class="co">#&gt; 6  810442  POINT (-0.8904702 44.99854)</span></span>
+<span><span class="co">#&gt; 7  570755   POINT (-1.368811 44.96926)</span></span>
+<span><span class="co">#&gt; 8  669816    POINT (-1.307305 44.9122)</span></span>
+<span><span class="co">#&gt; 9  506048   POINT (-1.068694 44.81874)</span></span>
+<span><span class="co">#&gt; 10 992366  POINT (-0.9509138 44.80642)</span></span>
 <span></span>
 <span><span class="fu"><a href="../reference/ddbs_stop_conn.html">ddbs_stop_conn</a></span><span class="op">(</span><span class="va">conn</span><span class="op">)</span></span></code></pre></div>
 </div>
