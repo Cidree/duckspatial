@@ -125,7 +125,7 @@ ddbs_read_table <- function(
         }
 
         no_geom_cols <- setdiff(all_cols, geom_name) 
-        no_geom_cols <-  if (length(no_geom_cols) > 0) paste0('"', no_geom_cols, '",', collapse = ' ') else ""
+        no_geom_cols <-  if (length(no_geom_cols) > 0) paste0(.ddbs_sql_ident(no_geom_cols), ',', collapse = ' ') else ""
 
         # For Arrow views: Try ST_AsWKB directly first (geoarrow may already be recognized as GEOMETRY)
         # If that fails, ST_GeomFromWKB will be needed, but geoarrow registration makes it GEOMETRY type

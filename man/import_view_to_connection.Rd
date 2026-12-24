@@ -29,6 +29,6 @@ the global verbosity set with \code{\link[=ddbs_options]{ddbs_options()}}.}
 List with imported view name and cleanup function
 }
 \description{
-Enables cross-connection operations by importing views using one of three strategies.
+Enables cross-connection operations by importing views using one of four strategies. SQL-based strategies are only used when both connections share the same database.
 }
 \keyword{internal}

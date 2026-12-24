@@ -141,7 +141,7 @@ ddbs_point <- function(
 
     # 4. Build SELECT clause for extra columns
     extra_select <- if (length(dots) > 0) {
-        paste0(paste0('"', names(dots), '"', collapse = ", "), ", ")
+        paste0(paste0(.ddbs_sql_ident(names(dots)), collapse = ", "), ", ")
     } else {
         ""
     }
@@ -298,7 +298,7 @@ ddbs_as_points <- function(
 
     ## 2.1. Validate coordinates existence and NAs
     # Use double quotes for column names to handle spaces/special characters
-    coords_quoted <- paste0('"', coords, '"')
+    coords_quoted <- .ddbs_sql_ident(coords)
     
     # Check if columns exist
     tryCatch({

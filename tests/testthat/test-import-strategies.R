@@ -3,10 +3,11 @@ testthat::skip_on_cran()
 test_that("Strategy 1: SQL Recreation (View-to-View)", {
   skip_if_not_installed("sf")
   conn1 <- ddbs_create_conn()
-  conn2 <- ddbs_create_conn()
+  # second connection to the same in-memory database
+  conn2 <- DBI::dbConnect(conn1@driver)
   on.exit({
+    DBI::dbDisconnect(conn2)
     ddbs_stop_conn(conn1)
-    ddbs_stop_conn(conn2)
   })
 
   # Setup: Create a view in conn1 explicitly via SQL
@@ -26,33 +27,60 @@ test_that("Strategy 1: SQL Recreation (View-to-View)", {
 
 test_that("Strategy 2: SQL Render (Query-to-View)", {
   conn1 <- ddbs_create_conn()
+  # second connection to the same in-memory database
+  conn2 <- DBI::dbConnect(conn1@driver)
+  on.exit({
+    DBI::dbDisconnect(conn2)
+    ddbs_stop_conn(conn1)
+  })
+
+  DBI::dbWriteTable(conn1, "t1", data.frame(id = 1:5))
+  q <- dplyr::tbl(conn1, "t1") |> dplyr::filter(id > 2)
+
+  res <- duckspatial:::import_view_to_connection(conn2, conn1, q)
+
+  expect_equal(res$method, "sql_render")
+  n <- DBI::dbGetQuery(conn2, glue::glue("SELECT count(*)::int as n FROM {res$name}"))$n
+  expect_equal(n, 3)
+})
+
+test_that("SQL strategies are not used across databases with the same table name", {
+  conn1 <- ddbs_create_conn()
   conn2 <- ddbs_create_conn()
   on.exit({
     ddbs_stop_conn(conn1)
     ddbs_stop_conn(conn2)
   })
-  
-  # Ensure clean slate
-  # Strategy 2 relies on the query referencing tables that exist in the target
-  
-  # 1. Create a physical table in BOTH connections
-  # We use dbWriteTable to ensure it's a real table, not a view
-  df <- data.frame(id = 1:5)
-  DBI::dbWriteTable(conn1, "t1", df)
-  DBI::dbWriteTable(conn2, "t1", df)
 
-  # 2. Create lazy query in conn1
+  ## same table name, different data: the source data must be imported
+  DBI::dbWriteTable(conn1, "t1", data.frame(id = 1:5))
+  DBI::dbWriteTable(conn2, "t1", data.frame(id = 1:100))
   q <- dplyr::tbl(conn1, "t1") |> dplyr::filter(id > 2)
-  
-  # 3. Import to conn2
-  # Should use SQL render because "t1" exists in conn2 (same name)
-  res <- duckspatial:::import_view_to_connection(conn2, conn1, q)
-  
-  expect_equal(res$method, "sql_render")
-  
-  # Verify
+
+  suppressWarnings(res <- duckspatial:::import_view_to_connection(conn2, conn1, q))
+
+  expect_false(res$method %in% c("sql_recreation", "sql_render"))
   n <- DBI::dbGetQuery(conn2, glue::glue("SELECT count(*)::int as n FROM {res$name}"))$n
   expect_equal(n, 3)
+})
+
+test_that("ddbs_join() across databases uses the data of each connection", {
+  conn1 <- ddbs_create_conn()
+  conn2 <- ddbs_create_conn()
+  on.exit({
+    ddbs_stop_conn(conn1)
+    ddbs_stop_conn(conn2)
+  })
+
+  DBI::dbExecute(conn1, "CREATE TABLE pts AS SELECT i AS id, ST_Point(i, i)::GEOMETRY('EPSG:3857') AS geom FROM range(5) t(i)")
+  DBI::dbExecute(conn2, "CREATE TABLE pts AS SELECT i AS id, ST_Buffer(ST_Point(i + 100, i + 100), 0.5)::GEOMETRY('EPSG:3857') AS geom FROM range(2) t(i)")
+
+  x <- as_duckspatial_df("pts", conn1)
+  y <- as_duckspatial_df("pts", conn2)
+
+  ## y's polygons are far from x's points: no match
+  res <- suppressWarnings(ddbs_join(x, y, mode = "sf"))
+  expect_equal(nrow(res), 0)
 })
 
 test_that("Strategy 3: ATTACH (File-based DB)", {
@@ -103,41 +131,7 @@ test_that("Strategy 3: ATTACH (File-based DB)", {
   res$cleanup()
 })
 
-test_that("Strategy 4: Nanoarrow Streaming (Force fallback via mocks or specific conditions)", {
-  skip_if_not_installed("nanoarrow")
-  conn1 <- ddbs_create_conn()
-  conn2 <- ddbs_create_conn()
-  on.exit({
-    ddbs_stop_conn(conn1)
-    ddbs_stop_conn(conn2)
-  })
-  
-  # Strategy 1, 2, 3 must fail for 4 to trigger
-  # 1 fails: not a view
-  # 2 fails: table doesn't exist in target
-  # 3 fails: in-memory DB
-  
-  df <- data.frame(a = 1:10)
-  duckdb::duckdb_register(conn1, "local_table", df)
-  
-  q <- dplyr::tbl(conn1, "local_table") |> dplyr::filter(a < 5)
-  
-  # This should skip 1 (not view), skip 2 (local_table not in conn2), skip 3 (memory)
-  # And hit Strategy 4 (Nanoarrow)
-  
-  # NOTE: Depending on nanoarrow/duckdb versions, this might fail and hit Strategy 5
-  # We check if we got EITHER 4 or 5, but aim for 4 if environment supports it
-  
-  # Suppress the "Imported via..." info messages and warnings
-  suppressWarnings({
-     res <- duckspatial:::import_view_to_connection(conn2, conn1, q)
-  })
- 
-  # If nanoarrow works, method is "nanoarrow". If not, it falls back to "duckdb_register" (Strategy 5 for DF)
-  expect_true(res$method %in% c("nanoarrow", "duckdb_register", "collect_and_write"))
-})
-
-test_that("Strategy 5: Collect Fallback works", {
+test_that("Strategy 4: Collect Fallback works", {
   conn1 <- ddbs_create_conn()
   conn2 <- ddbs_create_conn()
   on.exit({
@@ -149,7 +143,7 @@ test_that("Strategy 5: Collect Fallback works", {
   # Easier: Just verify that if we pass a raw dataframe (not a remote source), it goes to strategy 5 logic
   # But import_view_to_connection takes a remote source.
   
-  # Verification: Strategy 5 is valid if it produces correct results
+  # Verification: Strategy 4 is valid if it produces correct results
   df <- data.frame(id = 1:3)
   duckdb::duckdb_register(conn1, "t5", df)
   

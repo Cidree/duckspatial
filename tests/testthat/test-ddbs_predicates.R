@@ -398,6 +398,9 @@ describe("ddbs_predicate()", {
     
     it("validates distance argument type for dwithin", {
       expect_error(ddbs_is_within_distance(argentina_ddbs, distance = "many kilometers"))
+      expect_error(ddbs_is_within_distance(points_sf, points_sf, distance = "1) OR (1=1"), "distance")
+      expect_error(ddbs_is_within_distance(points_sf, points_sf, distance = c(1, 2)), "distance")
+      expect_error(ddbs_is_within_distance(points_sf, points_sf, distance = -1), "distance")
     })
     
     it("validates x argument type", {
