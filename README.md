@@ -8,7 +8,7 @@
 [![CRAN
 status](https://www.r-pkg.org/badges/version/duckspatial)](https://CRAN.R-project.org/package=duckspatial)
 [![Lifecycle:
-experimental](https://img.shields.io/badge/lifecycle-experimental-orange.svg)](https://lifecycle.r-lib.org/articles/stages.html#experimental)
+stable](https://img.shields.io/badge/lifecycle-stable-brightgreen.svg)](https://lifecycle.r-lib.org/articles/stages.html#stable)
 [![Codecov test
 coverage](https://codecov.io/gh/Cidree/duckspatial/graph/badge.svg)](https://app.codecov.io/gh/Cidree/duckspatial)
 [![License: GPL
@@ -24,22 +24,6 @@ Downloads](https://cranlogs.r-pkg.org/badges/grand-total/duckspatial?color=green
 
 <!-- badges: end -->
 
-> As of **{duckspatial} v1.0.0**, the package uses the native CRS
-> support provided by the DuckDB Spatial extension (DuckDB ≥ 1.5). The
-> previous workaround of storing CRS information in a dedicated column
-> has been removed, and the `crs` and `crs_column` arguments are no
-> longer supported.
->
-> Spatial tables are now represented using the `duckspatial_df` class, a
-> lazy spatial table backed by a temporary DuckDB table. This allows
-> spatial workflows to remain in DuckDB until the results are explicitly
-> materialized with `ddbs_collect()`, enabling efficient processing
-> without eagerly loading data into R.
->
-> This release also introduces a number of new spatial functions and API
-> improvements, providing a more consistent and fully native integration
-> with DuckDB’s spatial capabilities.
-
 **{duckspatial}** provides fast, memory-efficient functions for
 analysing and manipulating large spatial vector datasets in R. It
 bridges [DuckDB’s spatial
@@ -50,23 +34,27 @@ workflow.
 
 ### How it works
 
-Starting from v1.0.0, {duckspatial} introduces a native S3 class called
-`duckspatial_df`: a `tibble`-like object with a geometry column that
-lives **outside R’s memory**. Data is read and evaluated lazily (similar
-to how `duckplyr` handles lazy tables) and is only loaded into R when
-you explicitly materialize it (e.g. with `ddbs_collect()`).
+{duckspatial} works with `duckspatial_df` objects: lazy spatial tables
+that behave like a `tibble` with a geometry column, but whose data stays
+**outside R’s memory**, in DuckDB.
 
-When the first `duckspatial_df` is created (either by reading a file or
-converting an `sf` object) a temporary view is registered in a default
-DuckDB connection with the spatial extension enabled. All spatial
-operations run inside that connection, letting DuckDB apply its own
-query optimizations before any data reaches R.
+- `ddbs_open_dataset()` opens a file without loading it into R, and
+  `as_duckspatial_df()` converts an `sf` object.
+- `ddbs_*()` functions run in DuckDB and store their result there as a
+  temporary table. `dplyr` verbs are translated to SQL and run only when
+  the result is needed.
+- `ddbs_collect()` brings the result into R as an `sf` object.
+
+All this happens in a default DuckDB connection that {duckspatial}
+creates for you. You can also use your own connection, for example to
+work with a persistent database. The coordinate reference system is
+stored with the geometry and carried through every operation.
 
 ### Naming conventions
 
-All spatial functions follow the `ddbs_*()` prefix (*DuckDB Spatial*),
-and their names deliberately mirror the **{sf}** package, so users
-already familiar with `sf` can get started immediately.
+Spatial functions start with `ddbs_` (*DuckDB Spatial*). Where an
+**{sf}** equivalent exists, the name mirrors it: `sf::st_buffer()` is
+`ddbs_buffer()`.
 
 ## Installation
 
@@ -77,18 +65,64 @@ Install the stable release from CRAN:
 pak::pak("duckspatial")
 ```
 
-Install the latest GitHub version (more features, fewer accumulated
-bugs):
+Install the development version from GitHub:
 
 ``` r
 pak::pak("Cidree/duckspatial")
 ```
 
-Install the development version (may be unstable):
+## Example
 
 ``` r
-pak::pak("Cidree/duckspatial@dev")
+library(duckspatial)
+library(dplyr)
+
+# Open a file without loading it into R
+countries <- ddbs_open_dataset(
+  system.file("spatial/countries.geojson", package = "duckspatial")
+)
+
+# Filter and measure inside DuckDB, then collect the result as sf
+countries |>
+  filter(CNTR_ID %in% c("PT", "ES", "FR", "IT")) |>
+  ddbs_area() |>
+  mutate(area_km2 = area / 1e6) |>
+  select(NAME_ENGL, area_km2) |>
+  ddbs_collect()
+#> Simple feature collection with 4 features and 2 fields
+#> Geometry type: POLYGON
+#> Dimension:     XY
+#> Bounding box:  xmin: -9.48699 ymin: 36.0227 xmax: 18.49693 ymax: 51.08938
+#> Geodetic CRS:  WGS 84
+#> # A tibble: 4 × 3
+#>   NAME_ENGL area_km2                                                        geom
+#> * <chr>        <dbl>                                               <POLYGON [°]>
+#> 1 Spain      493513. ((-1.78598 43.35048, -1.7289 43.29609, -1.38927 43.25812, …
+#> 2 France     540321. ((2.54601 51.08938, 2.57769 51.00052, 2.60704 50.91269, 2.…
+#> 3 Italy      251664. ((13.71419 46.5227, 13.68403 46.43747, 13.40087 46.31373, …
+#> 4 Portugal    89260. ((-7.40192 37.17483, -7.8877 36.97288, -8.17413 37.07981, …
 ```
+
+## Main features
+
+- **Read and write** GeoParquet, GeoPackage, GeoJSON, Shapefile and
+  other GDAL formats, with spatial filters applied while reading:
+  `ddbs_open_dataset()`, `ddbs_write_dataset()`
+- **Join and filter** by spatial relationship: `ddbs_join()`,
+  `ddbs_filter()`, `ddbs_intersects()`
+- **Process geometries**: `ddbs_buffer()`, `ddbs_union()`,
+  `ddbs_simplify()`, `ddbs_make_valid()`
+- **Measure**: `ddbs_area()`, `ddbs_length()`, `ddbs_distance()`
+- **Analyse**: clustering with `ddbs_cluster_dbscan()` and
+  `ddbs_cluster_kmeans()`, grids with `ddbs_make_grid()`, areal
+  interpolation with `ddbs_interpolate_aw()`
+- **Speed up repeated queries** on large tables with R-tree indexes and
+  Hilbert sorting: `ddbs_create_index()`, `ddbs_write_table()`
+- **Create vector tiles** for web maps: `ddbs_write_mbtiles()`
+
+See the [function
+reference](https://cidree.github.io/duckspatial/reference/index.html)
+for the full list.
 
 ## Core idea: flexible spatial workflows
 
@@ -109,6 +143,48 @@ This means you can keep data inside DuckDB for as long as possible,
 pulling results into R only when you need them. See the [Get Started
 vignette](https://Cidree.github.io/duckspatial/articles/duckspatial.html)
 for worked examples of each workflow.
+
+Functions return a `duckspatial_df` by default. Use `mode = "sf"` in a
+call, or `ddbs_options(mode = "sf")` for the whole session, to get `sf`
+objects, and `name` to write the result to a DuckDB table.
+
+## Performance
+
+| Operation           | duckspatial (s) | sf (s) | Speed-up |
+|:--------------------|----------------:|-------:|---------:|
+| `ddbs_join()`       |             2.1 |   74.7 |      36x |
+| `ddbs_filter()`     |             4.6 |   94.6 |      20x |
+| `ddbs_union_agg()`  |            15.8 |   81.6 |       5x |
+| `ddbs_intersects()` |             4.4 |   98.5 |      22x |
+
+Median times for 3 million points, starting from `sf` objects. The
+{duckspatial} times include moving the data into DuckDB, but not
+converting the result back to `sf`. See the [benchmark
+article](https://cidree.github.io/duckspatial/articles/benchmark.html)
+for the method and more operations.
+
+## Learn more
+
+- [Getting
+  started](https://cidree.github.io/duckspatial/articles/duckspatial.html)
+- [Reading and writing large
+  data](https://cidree.github.io/duckspatial/articles/io_large_data.html)
+- [Using duckspatial with
+  dplyr](https://cidree.github.io/duckspatial/articles/dplyr_integration.html)
+- [Geometry processing and
+  measurements](https://cidree.github.io/duckspatial/articles/geometry_ops.html)
+- [Spatial joins, filters and
+  predicates](https://cidree.github.io/duckspatial/articles/spatial_joins.html)
+- [Areal
+  interpolation](https://cidree.github.io/duckspatial/articles/aw_interpolation.html)
+- [Spatial
+  clustering](https://cidree.github.io/duckspatial/articles/clustering.html)
+
+## Extending duckspatial
+
+Other packages can build on {duckspatial} through its documented
+developer API. See [Extending
+duckspatial](https://cidree.github.io/duckspatial/articles/extending-duckspatial.html).
 
 ## Contributing
 
