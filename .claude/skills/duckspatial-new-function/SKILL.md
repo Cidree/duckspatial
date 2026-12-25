@@ -1,3 +1,8 @@
+---
+name: duckspatial-new-function
+description: Checklist for adding a new ddbs_* function to duckspatial (plan first, docs, tests, NEWS, commit format). Use whenever adding a new function.
+---
+
 # Adding a New Function
 
 Follow the `r-package-dev-workflow` skill. These are the duckspatial specifics. Step 0 takes precedence over the skill's "explore and clarify": write the plan and wait for approval before any code.
@@ -9,7 +14,7 @@ Before presenting the plan, verify the DuckDB function empirically (signature, r
 The plan covers:
 
 - **Name**: the proposed `ddbs_*` name, and whether it should follow an existing family convention (e.g. `ddbs_line_*` for linestring ops, `ddbs_get_n*` for counts) rather than a bare mirror of the `ST_*` name.
-- **R file**: which `R/` script it goes in (see Key File Map).
+- **R file**: which `R/` script it goes in (see `R/`).
 - **pkgdown**: which `reference:` section in `_pkgdown.yml` it belongs to.
 - **Macro**: whether to also register a DuckDB macro (in `R/utils_not_exported.R`) so it works inside `dplyr::mutate()`/`summarise()`.
 
